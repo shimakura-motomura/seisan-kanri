@@ -4659,13 +4659,14 @@
   }
   // 塗装の1セルを読む。本体の内面の処理なら {kind, mat, label}、対象外なら null
   function fmTreat(kind, raw) {
-    const s = fmNorm(raw);
+    let s = fmNorm(raw);
     if (!s) return null;
     if (kind === "FRP") {
       const m = s.match(/^外\s*[\(（]\s*(FRP[^)）]*)[\)）]/i);
       return m ? { kind, mat: "", label: m[1].trim() } : null;
     }
     if (!/^内/.test(s) || /^内管/.test(s)) return null;          // 内面以外・内管は対象外(架・脚もここで外れる)
+    s = s.split(/\s*[・、,]\s*外/)[0].trim();                    // 「内 304・外 304」のような外面の分は読まない
     const paren = s.match(/[\(（]([^)）]*)[\)）]/);
     if (paren) return { kind, mat: "", label: paren[1].trim() || kind };   // 例 内(エポ0.4) → エポ0.4
     const mat = s.replace(/^内被?/, "").trim();                    // 例 内被 304L → 304L
