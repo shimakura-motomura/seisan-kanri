@@ -937,6 +937,9 @@
         <div class="ich2-filter-group">
           <button type="button" id="ich2BuyOpenBtn">買入品表示</button>
         </div>
+        <div class="ich2-filter-group">
+          <button type="button" id="ich2FmCsvBtn" title="FileMakerの製作図面受付に取り込むCSVを保存します">FileMaker用CSV</button>
+        </div>
         <label class="ich2-sort-label">
           並び順
           <select class="input" id="ich2Sort">
@@ -1874,6 +1877,7 @@
     });
     document.getElementById("ich2Sort").addEventListener("change", e => { ich2State.sort = e.target.value; ich2RenderAll(); });
     document.getElementById("ich2ShowShipped").addEventListener("click", () => ich2SetArch(!ich2ArchMode));
+    document.getElementById("ich2FmCsvBtn").addEventListener("click", ich2ExportFmCsv);
     document.querySelectorAll(".ich2-jump-group button[data-jump]").forEach(btn => {
       btn.addEventListener("click", () => {
         const sc = document.getElementById("ich2Scroller");
@@ -4621,6 +4625,112 @@
       setTimeout(() => fr.remove(), 120000);
     } catch (e) {
       alert("印刷の準備に失敗しました: " + e.message + "\n\n右上の「新しいタブで開く」から印刷してください。");
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  }
+
+
+  // ================= FileMaker用CSV(製作図面受付へ進捗を取り込むためのファイル) =================
+  // 決まり(FileMaker対応表):
+  //  図受依頼日1=受注日 / 図受工場入荷1=完成日 / 実質納入日=搬入日
+  //  塗装:本体の内面の処理(内被・内・内(…))だけを対象。架・脚のメッキや「内管」の酸洗など部品だけの処理は対象外。外装・その他は対象外
+  //  業者:酸洗=小柴 研磨=宇田川 エポ=防蝕(当面固定) メッキ=大森 FRP=小山。内が複数なら「・」でつなぐ。FRPがあれば小山だけ
+  //  日付2:FRPがあれば外装日、なければ内装日の期間。「始め」を依頼日2、「終わり」を工場入荷2
+  //  備考:材質(セル内の文字)+処理名を区切らずにつなぐ。例 304L研磨 / エポ0.4 / FRP2
+  const FM_VENDOR = { "酸洗": "小柴", "研磨": "宇田川", "エポ": "防蝕", "メッキ": "大森", "FRP": "小山" };
+  const FM_SHIPPED_DAYS = 60;   // 出荷済みシートへ移った案件は、出荷日がこの日数以内のものだけ出す
+
+  function fmNorm(v) { return String(v == null ? "" : v).normalize("NFKC").trim(); }
+  function fmYmd(d) { return d.getFullYear() + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0"); }
+  // 1つの日付(年つき)にする。読めないもの・***は空欄
+  function fmDate(raw, ref) {
+    const f = ich2FullDate(raw, ref);
+    const m = String(f).match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+    return m ? f : "";
+  }
+  // 期間(9/19-9/30 など)を [始め, 終わり] にする。1つの日付だけなら [空, その日]
+  function fmRange(raw, ref) {
+    const f = ich2FullDate(raw, ref);
+    const m = String(f).match(/^(\d{4}\/\d{2}\/\d{2})-(\d{4}\/\d{2}\/\d{2})?$/);
+    if (m) return [m[1], m[2] || ""];
+    if (/^\d{4}\/\d{2}\/\d{2}$/.test(f)) return ["", f];
+    return ["", ""];
+  }
+  // 塗装の1セルを読む。本体の内面の処理なら {kind, mat, label}、対象外なら null
+  function fmTreat(kind, raw) {
+    const s = fmNorm(raw);
+    if (!s) return null;
+    if (kind === "FRP") {
+      const m = s.match(/^外\s*[\(（]\s*(FRP[^)）]*)[\)）]/i);
+      return m ? { kind, mat: "", label: m[1].trim() } : null;
+    }
+    if (!/^内/.test(s) || /^内管/.test(s)) return null;          // 内面以外・内管は対象外(架・脚もここで外れる)
+    const paren = s.match(/[\(（]([^)）]*)[\)）]/);
+    if (paren) return { kind, mat: "", label: paren[1].trim() || kind };   // 例 内(エポ0.4) → エポ0.4
+    const mat = s.replace(/^内被?/, "").trim();                    // 例 内被 304L → 304L
+    return { kind, mat, label: kind };
+  }
+
+  async function ich2ExportFmCsv() {
+    const btn = document.getElementById("ich2FmCsvBtn");
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = "作成中...";
+    try {
+      const [live, arch] = await ich2FetchSheetsRanges(["製作手配一覧", "出荷済み"]);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const since = new Date(today.getTime() - FM_SHIPPED_DAYS * 86400000);
+      const out = [["製造種", "製造番号", "図受依頼日1", "図受工場入荷1", "塗装外注先", "図受依頼日2", "図受工場入荷2", "図受備考", "実質納入日", "元の製造番号"]];
+      const skipped = [];
+      const seen = new Set();
+      const addRows = (rows, isArch) => {
+        if (!rows || !rows.length) return;
+        const H = rows[0].map(h => String(h).trim() === "受・完" ? "検完" : String(h).trim());
+        const ix = n => H.indexOf(n);
+        const iNo = ix("製造番号"), iJ = ix("受注日"), iSe = ix("製作日"), iK = ix("完成日"), iN = ix("内装日"), iG = ix("外装日"), iSh = ix("出荷日"), iB = ix("搬入日");
+        const cols = { "酸洗": ix("酸洗"), "研磨": ix("研磨"), "エポ": ix("エポ"), "メッキ": ix("メッキ"), "FRP": ix("FRP") };
+        rows.slice(1).forEach(r => {
+          const no = fmNorm(r[iNo]);
+          if (!no) return;
+          if (isArch) {   // 出荷済みは最近出荷したものだけ(FileMakerから移した古いデータは出さない)
+            const d = new Date(fmDate(r[iSh], null) || NaN);
+            if (isNaN(d.getTime()) || d < since) return;
+          }
+          const m = no.match(/^([A-Za-z]+)\s*[-ー－‐]\s*(\d+)$/);
+          if (!m) { skipped.push(no); return; }
+          const key = m[1].toUpperCase() + "-" + m[2];
+          if (seen.has(key)) return;   // 同じ番号が両方のシートにあれば、製作手配一覧を優先
+          seen.add(key);
+          const ref = ich2RowRef(r, [iJ, iSe, iK, iSh, iB].filter(i => i >= 0));
+          const order = ["研磨", "酸洗", "エポ", "メッキ", "FRP"];
+          const ts = order.map(k => cols[k] >= 0 ? fmTreat(k, r[cols[k]]) : null).filter(Boolean);
+          const hasFrp = ts.some(t => t.kind === "FRP");
+          const inner = ts.filter(t => t.kind !== "FRP");
+          let vendor = "";
+          if (hasFrp) vendor = FM_VENDOR["FRP"];
+          else vendor = [...new Set(inner.map(t => FM_VENDOR[t.kind]))].join("・");
+          const mat = (ts.find(t => t.mat) || {}).mat || "";
+          const biko = ts.length ? mat + ts.map(t => t.label).join("") : "";
+          let d2 = ["", ""];
+          if (hasFrp && iG >= 0) d2 = fmRange(r[iG], ref);
+          else if (inner.length && iN >= 0) d2 = fmRange(r[iN], ref);
+          out.push([m[1].toUpperCase(), m[2], fmDate(r[iJ], ref), fmDate(r[iK], ref), vendor, d2[0], d2[1], biko, fmDate(r[iB], ref), no]);
+        });
+      };
+      addRows(live, false);
+      addRows(arch, true);
+      const esc = v => { const t = String(v == null ? "" : v); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+      const csv = "﻿" + out.map(row => row.map(esc).join(",")).join("\r\n") + "\r\n";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "FM取込.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      alert("FileMaker用CSV(FM取込.csv)を保存しました。\n件数: " + (out.length - 1) + " 件" +
+        (skipped.length ? "\n製造番号の形が読めず出さなかったもの: " + skipped.length + " 件\n" + skipped.slice(0, 20).join("、") : ""));
+    } catch (e) {
+      alert("CSVを作れませんでした。\n" + e.message);
     } finally {
       btn.disabled = false; btn.textContent = label;
     }
