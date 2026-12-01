@@ -1333,6 +1333,20 @@
     </div>
   </div>
 
+  <!-- 塗装:複数をまとめて編集(予定・納品・業者の上書き、備考の追記) -->
+  <div class="ich2-edit-overlay" id="tsBulkOverlay" hidden>
+    <div class="ich2-edit-panel" style="width:min(900px,100%);">
+      <div class="ich2-edit-head"><span class="ttl">塗装 まとめて編集</span><span class="no" id="tsBulkCount"></span><span class="sub" id="tsBulkSub"></span></div>
+      <div class="ich2-edit-body" id="tsBulkBody"></div>
+      <div class="ich2-edit-foot">
+        <span class="ich2-edit-hint">入れた項目だけが、選んだ全部の行に入ります。空欄の項目は変わりません</span>
+        <span class="ich2-edit-status" id="tsBulkStatus"></span>
+        <button type="button" class="ich2-edit-cancel" id="tsBulkCancelBtn">キャンセル</button>
+        <button type="button" class="ich2-edit-save" id="tsBulkSaveBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ 出荷 ============ -->
   <div class="screen" id="screen-shukka">
     <header class="ich2-topbar">
@@ -3382,6 +3396,8 @@
     document.getElementById("tsSchedSaveBtn").addEventListener("click", tsSaveSched);
     document.getElementById("tsEditCancelBtn").addEventListener("click", tsCloseModal);
     document.getElementById("tsEditSaveBtn").addEventListener("click", tsSaveModal);
+    document.getElementById("tsBulkCancelBtn").addEventListener("click", () => { document.getElementById("tsBulkOverlay").hidden = true; });
+    document.getElementById("tsBulkSaveBtn").addEventListener("click", tsSaveBulk);
     tsRender();
     mastersP.then(() => { [TSP.main, TSP.sub].forEach(p => { if (p.all && p.all.length && p.tabKey && p.tabKey !== TS_SCHEDULE_KEY && p.tabKey !== TS_PAINT_KEY) tsApply(p); }); });
   }
@@ -3798,7 +3814,17 @@
       } catch (e) { o.set(src, raw); tsSetCard(td, label, raw); alert("保存に失敗したため、元の表示に戻しました: " + e.message); }
     };
     input.addEventListener("keydown", e => {
-      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        // Enterで保存したあと、すぐ下の行の同じ欄の入力に移る(いま表示されている行の順)。次の行を、保存の前に覚えておく
+        let nextTd = null, tr = td.parentElement && td.parentElement.nextElementSibling;
+        while (tr && !nextTd) {
+          const nt = tr.dataset && tr.dataset.arch !== "1" ? tr.cells[td.cellIndex] : null;
+          if (nt && nt.classList.contains("ts3-inline")) nextTd = nt; else tr = tr.nextElementSibling;
+        }
+        finish(true);
+        if (nextTd) setTimeout(() => { nextTd.scrollIntoView({ block: "nearest" }); nextTd.click(); }, 0);
+      }
       else if (e.key === "Escape") { e.preventDefault(); finish(false); }
     });
     input.addEventListener("blur", () => finish(true));
@@ -3816,14 +3842,15 @@
       if (all) all.checked = p.rows.length > 0 && p.rows.every(o => p.sel.has(o.key));
       const n = p.sel.size, off = p.tabKey === TS_SCHEDULE_KEY || p.tabKey === TS_PAINT_KEY;
       tsEl(p, "cnt").textContent = off ? (p.tabKey === TS_PAINT_KEY ? "塗料在庫" : "カレンダー") : (n === 0 ? "未選択" : n + " 件を選択中");
-      tsEl(p, "edit").disabled = off || n !== 1;
+      tsEl(p, "edit").disabled = off || n === 0 || (n > 1 && [...p.sel].some(k => k.startsWith("過去:")));   // 2件以上は「まとめて編集」(過去シートの行は1件ずつ)
       tsEl(p, "done").disabled = off || n === 0 || [...p.sel].some(k => k.startsWith("過去:"));   // 過去シートの行は、まとめて完了にはできない(編集だけ)
       tsEl(p, "add").disabled = false;
     });
   }
 
   function tsEditClick(p) {
-    if (p.sel.size !== 1) { alert("編集は1件だけ選択してください。"); return; }
+    if (p.sel.size > 1) { tsOpenBulk(p); return; }
+    if (p.sel.size !== 1) { alert("編集する行を選択してください。"); return; }
     const key = [...p.sel][0];
     const o = p.all.concat(p.archAll || []).find(x => x.key === key);
     tsEditArch = !!(o && o.arch);
@@ -3887,6 +3914,62 @@
     document.getElementById("tsEditOverlay").hidden = false;
   }
   function tsCloseModal() { document.getElementById("tsEditOverlay").hidden = true; tsEditing = null; }
+
+  // ===== 塗装:まとめて編集(2件以上を選んで「編集」) =====
+  let tsBulkPane = null;
+  function tsOpenBulk(p) {
+    const tab = TOSOU_TABS.find(t => t.key === p.tabKey); if (!tab) return;
+    tsBulkPane = p;
+    const targets = p.all.filter(o => p.sel.has(o.key));
+    if (targets.length < 2) return;
+    const nos = targets.map(o => o.get("製造番号"));
+    const genbas = [...new Set(targets.map(o => o.get("現場名")).filter(Boolean))];
+    document.getElementById("tsBulkCount").textContent = targets.length + "件";
+    document.getElementById("tsBulkSub").textContent = tab.key + " ／ " + nos.join("、") + (genbas.length ? " ／ " + genbas.join("、") : "");
+    const fields = tsModalFields(tab).filter(([label, col]) => ["搬入予定", "完成日", "完成納品", "業者"].includes(col));
+    const dates = fields.filter(([l, col]) => col !== "業者").map(([label, col]) => '<div class="ich2-edit-field"><label>' + ich2Esc(label) + '</label><input type="text" data-bcol="' + ich2Esc(col) + '" placeholder="例 10/26"></div>').join("");
+    const ven = fields.filter(([l, col]) => col === "業者").map(([label, col]) => '<div class="ich2-edit-field"><label>' + ich2Esc(label) + '</label><input type="text" data-bcol="' + ich2Esc(col) + '"></div>').join("");
+    document.getElementById("tsBulkBody").innerHTML =
+      '<div><div class="ich2-edit-sec-h"><b>予定・納品</b><span>入れた日付で上書き</span><i></i></div><div class="ich2-edit-grid">' + dates + ven + '</div></div>' +
+      '<div><div class="ich2-edit-sec-h"><b>備考に追記</b><span>今の備考の後ろに付け足します(今の備考は消えません)</span><i></i></div>' +
+      '<div class="ich2-edit-field"><textarea id="tsBulkBiko" rows="2"></textarea></div></div>';
+    document.getElementById("tsBulkStatus").textContent = "";
+    document.getElementById("tsBulkSaveBtn").disabled = false;
+    document.getElementById("tsBulkOverlay").hidden = false;
+  }
+  async function tsSaveBulk() {
+    const p = tsBulkPane; if (!p) return;
+    const targets = p.all.filter(o => p.sel.has(o.key));
+    const sets = [];
+    document.querySelectorAll("#tsBulkBody input[data-bcol]").forEach(i => {
+      const raw = i.value.trim(); if (!raw) return;
+      const col = i.dataset.bcol, label = i.previousElementSibling ? i.previousElementSibling.textContent : col;
+      sets.push({ col, label, value: TS_DATE_COLS.includes(col) ? ich2NormalizeDateInput(raw) : raw });
+    });
+    const add = document.getElementById("tsBulkBiko").value.trim();
+    if (!sets.length && !add) { alert("入れる項目がありません。"); return; }
+    const lines = sets.map(x => x.label + " を " + x.value).concat(add ? ["備考に「" + add + "」を追記"] : []);
+    if (!confirm(targets.length + "件に、次の内容を入れます。\n\n" + lines.join("\n") + "\n\nよろしいですか？")) return;
+    // 全件ぶんの保存内容をつくる(備考は、各行の今の備考の後ろに追記)
+    const plan = targets.map(o => {
+      const fields = {}; sets.forEach(x => { fields[x.col] = x.value; });
+      if (add) { const old = String(o.get("備考") || "").trim(); if (!old.includes(add)) fields["備考"] = old ? old + " " + add : add; }   // 同じ文がすでに入っていれば、二重に付けない
+      return { o, fields, olds: {} };
+    }).filter(pl => Object.keys(pl.fields).length);
+    // 先に画面を変えて閉じ、保存は裏で1回にまとめて行う(失敗した行だけ元に戻す)
+    const items = plan.map(pl => ({ type: "updateTosou", tab: pl.o.tab, rowIndex: pl.o.rowIndex, seizouBangou: pl.o.get("製造番号"), fields: pl.fields }));
+    plan.forEach(pl => Object.keys(pl.fields).forEach(c => { pl.olds[c] = pl.o.get(c); pl.o.set(c, pl.fields[c]); }));
+    document.getElementById("tsBulkOverlay").hidden = true;
+    tsApply(p);
+    if (!items.length) return;
+    let results = null, netErr = null;
+    try { results = await gasBatch(items); } catch (e) { netErr = e; }
+    const fails = []; let lastErr = netErr ? netErr.message : "";
+    plan.forEach((pl, k) => {
+      if (netErr || results[k].result !== "success") { fails.push(pl.o.get("製造番号")); if (!netErr) lastErr = results[k].message || lastErr; Object.keys(pl.olds).forEach(c => pl.o.set(c, pl.olds[c])); }
+    });
+    if (fails.length) { tsApply(p); alert("次の番号は保存できませんでした(元の表示に戻しました)。もう一度お試しください:" + fails.join("、") + (lastErr ? "\n" + lastErr : "")); }
+  }
 
   async function tsPost(payload) {
     const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
