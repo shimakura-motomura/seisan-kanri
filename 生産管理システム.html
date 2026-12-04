@@ -82,6 +82,8 @@
   #skHomeMsg { display: none; margin: 10px 0 0; font-size: 14px; }
   #skHomeMsg.success { display: block; color: #0F6E56; }
   #skHomeMsg.error { display: block; color: #b00020; }
+  .sk-resend-btn { margin-left: 8px; padding: 4px 12px; font-size: 13px; font-weight: 700; color: #fff; background: #b00020; border: none; border-radius: 4px; cursor: pointer; }
+  .sk-resend-btn:disabled { opacity: .6; cursor: default; }
   .sk-wrap { width: min(980px, 100%); margin: 10px auto 0; }
   .sk-top { margin-bottom: 10px; }
   .sk-panel { box-shadow: 0 1px 6px rgba(0,0,0,0.18); }
@@ -1028,6 +1030,7 @@
         <button type="button" class="ich2-selbar-primary" id="ich2SelbarEditBtn" onclick="ich2SelbarEditClick()">編集</button>
         <button type="button" class="ich2-selbar-primary" id="ich2SelbarShukkaBtn" onclick="ich2GoShukka()">出荷手配へ</button>
         <button type="button" class="ich2-selbar-primary" id="hkSelbarBtn" onclick="hkOpenNew()">変更連絡</button>
+        <button type="button" class="ich2-selbar-primary" id="ich2SelbarTsBtn" onclick="ich2ReTosou()" title="一覧の塗装欄(研磨・外装など)のうち、塗装画面に無いものを登録し直します">塗装へ再登録</button>
         <button type="button" class="ich2-selbar-clear" onclick="ich2Selected.clear(); ich2Render();">選択を解除</button>
       </div>
 
@@ -2726,7 +2729,8 @@
       (makeKeys.length && buyCount) ? "(製作品 " + makeKeys.length + " / 買入品 " + buyCount + ")" : "";
     // 「出荷手配へ」は1件以上、「編集」は製作品をちょうど1件選択しているときだけ有効
     document.getElementById("ich2SelbarShukkaBtn").disabled = total === 0 || ich2ArchMode;   // 出荷済み表示中は、出荷手配・変更連絡は使えない(編集だけ)
-    document.getElementById("hkSelbarBtn").disabled = makeKeys.length === 0 || ich2ArchMode;   // 変更連絡は、製作品を1件以上選んだときだけ
+    document.getElementById("hkSelbarBtn").disabled = makeKeys.length === 0 || ich2ArchMode;
+    document.getElementById("ich2SelbarTsBtn").disabled = makeKeys.length === 0 || ich2ArchMode;   // 塗装へ再登録も、製作品を1件以上選んだときだけ   // 変更連絡は、製作品を1件以上選んだときだけ
     const bm = document.getElementById("ich2BuyModalSel");
     if (bm) {
       bm.textContent = total === 0 ? "未選択" : (total + " 件を選択中(製作品 " + makeKeys.length + " / 買入品 " + buyCount + ")");
@@ -2944,6 +2948,106 @@
     return { cells, items, rawParts };
   }
 
+  // ---- 塗装画面への登録(失敗したときのやり直し・一覧からの再登録) ----
+  let skTsFailed = [];   // 登録のとき、塗装画面に入らなかった行(送る内容そのまま)
+  // 1行を塗装画面に送る。返事が無い・エラーのときは、少し待って最大3回まで送り直す。1回の待ちは最長60秒
+  async function skSendTosou(payload) {
+    for (let t = 1; t <= 3; t++) {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 60000);
+      try {
+        const r = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload), signal: ac.signal });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.result !== "error") return true;
+      } catch (e) {
+        if (e.name === "AbortError") return false;   // 60秒待っても返事が無い:裏で登録されている事もあるので、送り直さない(再登録ボタンで、無い分だけ入れる)
+      } finally { clearTimeout(timer); }
+      if (t < 3) await new Promise(ok => setTimeout(ok, t * 3000));
+    }
+    return false;
+  }
+  // 塗装シート(と塗装_過去)を読み、まだ無い行だけを返す(製造番号・工程・部位が同じ行があれば「ある」とみなす)
+  async function tsFilterMissing(items) {
+    const tabs = [...new Set(items.map(it => it.tab))];
+    const vals = await ich2FetchSheetsRanges(tabs.map(t => "塗装_" + t).concat(["塗装_過去"]));
+    const have = new Set();
+    const nb = v => String(v == null ? "" : v).replace(/\s+/g, "").trim();
+    const add = (rows, tabOf) => {
+      const h = rows[0] || [];
+      const iNo = h.indexOf("製造番号") !== -1 ? h.indexOf("製造番号") : 0, iBui = h.indexOf("部位") !== -1 ? h.indexOf("部位") : 5;
+      rows.slice(1).forEach(r => { const tb = tabOf(r, h); if (tb) have.add(tb + "|" + nb(r[iNo]) + "|" + nb(r[iBui])); });
+    };
+    tabs.forEach((t, k) => add(vals[k], () => t));
+    add(vals[tabs.length], (r, h) => { const c = h.indexOf("タブ"); return c === -1 ? "" : String(r[c] || "").trim(); });
+    return items.filter(it => !have.has(it.tab + "|" + nb(it.seizouBangou) + "|" + nb(it.bui)));
+  }
+  // まだ無い行を確認して、まとめて送る。戻り値 {ok, ng, skipped, cancel}
+  async function tsAddMissing(items, title) {
+    const miss = await tsFilterMissing(items);
+    if (!miss.length) { alert("塗装画面に、もう全部入っています。登録するものはありません。"); return { ok: 0, ng: 0, skipped: items.length }; }
+    const lines = miss.map(it => it.seizouBangou + "  " + it.tab + "  " + it.bui + (it.naiyou && it.naiyou !== it.tab ? "(" + it.naiyou + ")" : "") + (it.vol ? "  vol " + it.vol : "")).join("\n");
+    if (!confirm(title + "\n次の " + miss.length + "行を、塗装画面に登録します。\n\n" + lines)) return { cancel: true };
+    let ok = 0, ng = 0;
+    try {
+      const rs = await gasBatch(miss.map(it => Object.assign({ type: "addTosou" }, it)));
+      rs.forEach(r => { if (r.result === "success") ok++; else ng++; });
+    } catch (e) { ng = miss.length; }
+    if (ok) [TSP.main, TSP.sub].forEach(q => { if (q.tabKey && q.tabKey !== TS_SCHEDULE_KEY && q.tabKey !== TS_PAINT_KEY && q.all) tsLoadList(q).catch(() => {}); });   // 塗装画面を開いていれば読み直す
+    return { ok, ng, skipped: items.length - miss.length };
+  }
+  // 登録のときに失敗した塗装を、入力した内容(vol・業者も)のまま送り直す
+  async function skResendFailed(btn) {
+    if (!skTsFailed.length) return;
+    btn.disabled = true; btn.textContent = "再登録中...";
+    const hm = document.getElementById("skHomeMsg");
+    try {
+      const r = await tsAddMissing(skTsFailed, "登録のときに失敗した塗装を、入力した内容のまま登録し直します。");
+      if (r.cancel) { btn.disabled = false; btn.textContent = "失敗した塗装を再登録(" + skTsFailed.length + "件)"; return; }
+      if (r.ng) { btn.disabled = false; btn.textContent = "もう一度再登録"; alert(r.ng + "行が登録できませんでした。少し待って、もう一度押してください。"); return; }
+      skTsFailed = [];
+      hm.textContent = "塗装画面に登録し直しました(" + r.ok + "行" + (r.skipped ? "、すでに入っていた " + r.skipped + "行はそのまま" : "") + ")";
+      hm.className = "success";
+    } catch (e) { btn.disabled = false; btn.textContent = "もう一度再登録"; alert("再登録できませんでした: " + e.message); }
+  }
+  // 一覧の塗装欄(例:外装「本体(錆止)」、研磨「本体」)から、塗装画面に送る行を作る。volと業者は一覧に無いので空欄
+  function ich2TosouItemsFromRow(row) {
+    const g = c => { const k = ich2Header.indexOf(c); return k === -1 ? "" : String(row[k] == null ? "" : row[k]).trim(); };
+    const base = { seizouBangou: g("製造番号"), nouki: g("納期"), genbaMei: g("現場名"), hinmei: g("品名"), sunpou: g("寸法"),
+      vol: "", kakaku: "", gyousha: "", hankomiYotei: "", kanseiNouhin: "", biko: "" };
+    const zairyou = g("材質"), out = [];
+    TOSOU_TABS.forEach(t => {
+      const cell = g(t.key); if (!cell || /^[-ー—*＊]+$/.test(cell)) return;
+      if (t.key === "酸洗" || t.key === "研磨" || t.key === "メッキ") {
+        cell.split(/[・、,，]/).forEach(f => {
+          let b = f.trim(); if (zairyou && b.endsWith(" " + zairyou)) b = b.slice(0, -(zairyou.length + 1)).trim();
+          b = b.split(/\s+/)[0] || "";
+          if (b) out.push(Object.assign({}, base, { tab: t.key, bui: b, naiyou: t.key === "メッキ" ? "" : t.key, zairyou: t.key === "メッキ" ? "" : zairyou }));
+        });
+      } else {
+        (cell.match(/[^\s(（]+(?:[(（][^)）]*[)）])?/g) || []).forEach(f => {
+          const m = f.match(/^([^(（]+)(?:[(（]([^)）]*)[)）])?$/); if (!m) return;
+          if (!m[2] && t.naiyou.includes(m[1])) return;   // 部位が無く、内容だけのもの(登録の時も塗装画面には入れていない)
+          out.push(Object.assign({}, base, { tab: t.key, bui: m[1], naiyou: (m[2] || "").replace(/ブラスト/g, "ﾌﾞﾗｽﾄ"), zairyou: "" }));
+        });
+      }
+    });
+    return out;
+  }
+  // 一覧で選んだ製作品の塗装を、塗装画面に無い分だけ登録し直す
+  async function ich2ReTosou() {
+    const iNo = ich2Header.indexOf("製造番号");
+    const sel = new Set([...ich2Selected].filter(k => k.startsWith("make:")).map(k => k.slice(5)));
+    const rows = ich2All.filter(r => sel.has(String(r[iNo]).trim()));
+    const items = rows.flatMap(ich2TosouItemsFromRow);
+    if (!items.length) { alert("選んだ行の塗装欄が空なので、登録するものがありません。"); return; }
+    const btn = document.getElementById("ich2SelbarTsBtn"); btn.disabled = true; btn.textContent = "確認中...";
+    try {
+      const r = await tsAddMissing(items, "一覧の塗装欄から、塗装画面に無いものを登録します。(vol・業者は空欄で入ります。あとで塗装画面で入れてください)");
+      if (!r.cancel && (r.ok || r.ng)) alert(r.ng ? r.ng + "行が登録できませんでした。少し待って、もう一度押してください。" : r.ok + "行を塗装画面に登録しました。vol・業者は塗装画面で入れてください。");
+    } catch (e) { alert("登録できませんでした: " + e.message); }
+    btn.textContent = "塗装へ再登録"; ich2UpdateSelbar();
+  }
+
   function skResetForm() {
     document.querySelectorAll("#skForm input:not([type=checkbox]), #skForm select, #skForm textarea").forEach(el => { el.value = ""; });
     document.querySelectorAll("#skForm input[type=checkbox]").forEach(el => { el.checked = false; });
@@ -2988,6 +3092,12 @@
       isErr = isErr || skQueue.bad;
     }
     hm.textContent = t; hm.className = isErr ? "error" : "success";
+    if (skTsFailed.length) {   // 塗装画面に入らなかった行があれば、送り直すボタンを付ける
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "sk-resend-btn"; b.textContent = "失敗した塗装を再登録(" + skTsFailed.length + "件)";
+      b.addEventListener("click", () => skResendFailed(b));
+      hm.appendChild(document.createTextNode(" ")); hm.appendChild(b);
+    }
   }
 
   function skCancel() {
@@ -3134,6 +3244,7 @@
     const btn = document.getElementById("skRegisterBtn");
     const resultMsg = document.getElementById("skResultMsg");
     btn.disabled = true; btn.textContent = "登録中...";
+    if (!skQueue || skQueue.idx === 0) skTsFailed = [];   // 新しく登録を始めるときは、前回の失敗分を消す(PDFの2枚目以降は続けてためる)
     const tosou = skCollect();
 
     const payloadBase = {
@@ -3183,26 +3294,24 @@
           failNums.push(seizouBangou); continue;   // この番号は登録できなかった。次の番号へ
         }
         for (const item of tosou.items) {
-          try {
-            const r2 = await fetch(GAS_URL, {
-              method: "POST",
-              body: JSON.stringify({
-                type: "addTosou", tab: item.tab, seizouBangou,
+          {
+            const tp = {
+                tab: item.tab, seizouBangou,
                 nouki: payload.nouki, genbaMei: payload.genbaMei, hinmei: payload.hinmei, sunpou: payload.sunpou,
                 bui: item.bui, naiyou: String(item.naiyou || "").replace(/ブラスト/g, "ﾌﾞﾗｽﾄ"), vol: item.vol || "",
                 zairyou: item.zairyou || "", kakaku: "", gyousha: item.gyousha || "", hankomiYotei: "", kanseiNouhin: "", biko: "",
                 noAutoPrice: (i > 0 && /消防立会/.test(String(item.naiyou || ""))) || undefined,   // 消防立会(1現場につき)は、続き番号の1件目だけ価格を入れる
-              }),
-            });
-            if (!r2.ok) tosouFail++; else tosouOk++;
-          } catch (e2) { tosouFail++; }
+            };
+            if (await skSendTosou(Object.assign({ type: "addTosou" }, tp))) tosouOk++;
+            else { tosouFail++; skTsFailed.push(tp); }
+          }
         }
       }
       if (failNums.length === nums.length) throw new Error("どの番号も登録できませんでした");
       const regNums = nums.filter(n => !failNums.includes(n));
       const doneMsg = "登録しました:" + (split ? regNums.join("、") + "(" + regNums.length + "件)" : nums[0]) + "(塗装画面にも " + tosouOk + "件登録)"
         + (failNums.length ? " ※次の番号は一覧に登録できませんでした。もう一度、その番号だけ登録してください:" + failNums.join("、") : "")
-        + (tosouFail ? " ※塗装画面への登録に失敗したものが " + tosouFail + "件あります。塗装画面で手動追加してください。" : "");
+        + (tosouFail ? " ※塗装画面への登録に失敗したものが " + tosouFail + "件あります。右のボタンで、入力した内容のまま登録し直せます。" : "");
       const isErr = !!(failNums.length || tosouFail);
       btn.textContent = "登録する"; btn.disabled = false;
       if (skQueue && skQueue.idx < skQueue.list.length - 1) {
