@@ -481,7 +481,9 @@
   table.ich2-list tbody tr:hover td { box-shadow: inset 0 0 0 9999px rgba(236,48,19,0.15), inset 0 -1px 0 var(--color-divider); }
   table.ich2-list tbody tr:hover td.ich2-prog-cell { box-shadow: inset 0 0 0 9999px rgba(236,48,19,0.22), inset 0 -1px 0 var(--color-divider); }
   table.ich2-list tbody tr:hover td:first-child { box-shadow: inset 4px 0 0 #ec3013, inset 0 0 0 9999px rgba(236,48,19,0.15), inset 0 -1px 0 var(--color-divider); }   /* 左端に赤い線 */
-  .ich2-colh.tz { font-size: 12px; font-weight: 700; color: var(--color-text); }   /* 塗装の見出し(酸洗・研磨…)を目立たせる */
+  /* マウスを乗せた行に入っている塗装だけ、見出し(酸洗・研磨…)を赤くし、その欄の文字も赤く太くする */
+  table.ich2-list tbody tr:hover td.tz-txt { color: #ae1800; font-weight: 700; }
+  .ich2-colh.tz.tz-on { background: #ec3013; color: #fff; font-weight: 700; }
   .ich2-nowrap { white-space: nowrap; }
   .ich2-ellipsis { overflow: hidden; text-overflow: ellipsis; }
   .ich2-tabular { font-variant-numeric: tabular-nums; }
@@ -1850,6 +1852,22 @@
     }
     throw lastErr;
   }
+
+  // マウスを乗せた行に塗装が入っている欄の見出しを光らせる(このタンクは研磨か酸洗か、がひと目で分かるように)
+  (function () {
+    let curTr = null;
+    const clear = tbl => tbl && tbl.querySelectorAll("thead th.tz.tz-on").forEach(th => th.classList.remove("tz-on"));
+    document.addEventListener("mouseover", e => {
+      const tr = e.target.closest && e.target.closest("table.ich2-list tbody tr");
+      if (tr === curTr) return;
+      if (curTr) clear(curTr.closest("table"));
+      curTr = tr;
+      if (!tr) return;
+      const ths = tr.closest("table").querySelectorAll("thead th.tz"), tds = tr.querySelectorAll("td.tz-txt");
+      if (!ths.length || ths.length !== tds.length) return;
+      tds.forEach((td, i) => { const t = td.textContent.trim(); if (t && !/^[-ー—―*＊]+$/.test(t)) ths[i].classList.add("tz-on"); });
+    });
+  })();
 
   async function initIchiran() {
     const WEEKDAY = ["日","月","火","水","木","金","土"];
