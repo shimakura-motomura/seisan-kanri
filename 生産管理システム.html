@@ -527,6 +527,8 @@
   table.ich2-list tbody tr:hover td.tz-txt { color: #ae1800; font-weight: 700; }
   .ich2-colh.tz.tz-on { background: #ec3013; color: #fff; font-weight: 700; }
   .ich2-nowrap { white-space: nowrap; }
+  .skk-st { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 3px; }
+  .skk-st.ok { background: #e1f5ee; color: #0f6e56; } .skk-st.yo { background: #faeeda; color: #854f0b; }
   .ich2-ellipsis { overflow: hidden; text-overflow: ellipsis; }
   .ich2-tabular { font-variant-numeric: tabular-nums; }
   .ich2-muted { color: var(--color-neutral-700); }
@@ -1499,6 +1501,7 @@
       <button class="tab-btn" data-skktab="schedule">予定表</button>
       <div class="tab-spacer"></div>
       <div class="tab-search">
+        <label style="font-size:12px;display:flex;align-items:center;gap:4px;white-space:nowrap;"><input type="checkbox" id="skkShowAll">済んだ出荷も表示</label>
         <input class="input" id="skkSearchInput" placeholder="現場名・品名・会社で検索">
         <span class="count" id="skkCountLabel">読み込み中...</span>
       </div>
@@ -1509,6 +1512,7 @@
         <table class="detail-table">
           <thead>
             <tr>
+              <th class="col-status">状態</th>
               <th class="col-loadDate">積込日</th>
               <th class="col-date">搬入日</th>
               <th class="col-time">時間</th>
@@ -1571,6 +1575,7 @@
           <button class="btn btn-secondary" id="skkModalCloseBtn" onclick="skkCloseModal()">閉じる</button>
         </div>
         <div class="modal-body">
+          <div class="field"><label>状態</label><select class="input" id="skkf-status"><option value="予定">予定(未確定)</option><option value="確定">確定</option></select></div>
           <div class="field"><label>積込日</label><input class="input" id="skkf-loadDate" placeholder="例: 9/9"></div>
           <div class="field"><label>搬入日</label><input class="input" id="skkf-date" placeholder="例: 9/10"></div>
           <div class="field"><label>搬入時間</label><input class="input" id="skkf-time" placeholder="例: 9:00"></div>
@@ -1585,6 +1590,15 @@
           <div class="field"><label>車番</label><input class="input" id="skkf-plate"></div>
           <div class="field"><label>携帯</label><input class="input" id="skkf-phone"></div>
           <div class="field span-4"><label>備考</label><textarea class="input" id="skkf-note"></textarea></div>
+          <div class="field span-4" style="border-top:1px solid var(--color-divider);padding-top:6px;font-weight:700;font-size:12px;">配送先(配送依頼書・封筒に使います)</div>
+          <div class="field span-2"><label>顧客(会社)</label><input class="input" id="skkf-client" placeholder="例: 新菱冷熱工業"></div>
+          <div class="field"><label>担当</label><input class="input" id="skkf-tanto" placeholder="例: 川上様"></div>
+          <div class="field"><label>TEL</label><input class="input" id="skkf-tel"></div>
+          <div class="field" style="grid-column:span 3"><label>住所</label><input class="input" id="skkf-addr"></div>
+          <div class="field"><label>区分</label><input class="input" id="skkf-kubunH" list="skk_kubun_list" placeholder="車上渡し"><datalist id="skk_kubun_list"><option value="車上渡し"><option value="降ろし方まで"><option value="顧客引取"></datalist></div>
+          <div class="field"><label>出発</label><input class="input" id="skkf-from" placeholder="草加"></div>
+          <div class="field"><label>目的地(市区)</label><input class="input" id="skkf-dest" placeholder="例: 東京都大田区"></div>
+          <div class="field span-2"><label>製番</label><input class="input" id="skkf-seiban" placeholder="例: OS-37634、OS-37635"></div>
         </div>
         <div class="modal-foot">
           <button class="btn btn-ghost" id="skkModalDeleteBtn" onclick="skkDelete()">削除</button>
@@ -2992,28 +3006,25 @@
   }
 
   function ich2GoShukka() {
-    const selectedRows = ich2All.filter(r => ich2Selected.has("make:" + r[ich2Header.indexOf("製造番号")]));
-    const iGenba = ich2Header.indexOf("現場名"), iHinmei = ich2Header.indexOf("品名");
+    const H = ich2Header, g = (r, n) => { const k = H.indexOf(n); return k === -1 || r[k] == null ? "" : String(r[k]).trim(); };
+    const selectedRows = ich2All.filter(r => ich2Selected.has("make:" + r[H.indexOf("製造番号")]));
     const iBuySite = ich2BuyHeader.indexOf("現場名"), iBuyModel = ich2BuyHeader.indexOf("型式");
     const buyKeys = [...ich2Selected].filter(k => k.startsWith("buy:")).map(k => Number(k.split(":")[1]));
     const selectedBuyRows = ich2BuyAll.filter((r, i) => buyKeys.includes(ich2BuyRowNo[i]));
-
-    const genbaList = [...new Set([
-      ...selectedRows.map(r => r[iGenba]),
-      ...selectedBuyRows.map(r => r[iBuySite])
-    ])].join("、");
-    const hinmeiList = [
-      ...selectedRows.map(r => r[iHinmei]),
-      ...selectedBuyRows.map(r => r[iBuyModel])
-    ].join("、");
-
+    const uniq = a => [...new Set(a.filter(Boolean))];
+    const genbaList = uniq([...selectedRows.map(r => g(r, "現場名")), ...selectedBuyRows.map(r => r[iBuySite])]).join("、");
+    // 品名は「熱交2基」のように、同じ品名を数でまとめる
+    const cnt = new Map(); selectedRows.forEach(r => { const h = g(r, "品名"); cnt.set(h, (cnt.get(h) || 0) + 1); });
+    const hinmei = [...[...cnt].map(([h, n]) => h + n + "基"), ...selectedBuyRows.map(r => r[iBuyModel])].filter(Boolean).join("　");
+    const banyu = uniq(selectedRows.map(r => skkFormatDate(g(r, "搬入日")))), client = uniq(selectedRows.map(r => g(r, "顧客名")));
+    const seiban = selectedRows.map(r => g(r, "製造番号")).join("、");
     nav("shukka");
     setTimeout(() => {
       skkOpenModal(null);
-      const site = document.getElementById("skkf-site");
-      const note = document.getElementById("skkf-note");
-      if (site) site.value = genbaList;
-      if (note) note.value = "対象製品: " + hinmeiList;
+      const set = (id, v) => { const el = document.getElementById("skkf-" + id); if (el && v) el.value = v; };
+      set("site", genbaList); set("item", hinmei); set("seiban", seiban); set("units", "1");
+      if (banyu.length === 1) set("date", banyu[0]);
+      if (client.length === 1) set("client", client[0].replace(/[\s　]*(株式会社|\(株\)|㈱)[\s　]*/g, ""));
     }, 50);
   }
 
@@ -5245,6 +5256,14 @@
   function skkYen(n) { return Number(n || 0).toLocaleString("ja-JP"); }
 
   // スプレッドシートから来る日付(ISO形式のことがある)を「mm/dd」に整形
+  // 並べ替え用の日付の数(年が無い「12/7」は近い年を補う。読めない「1/上旬」などは最後)
+  function skkDateVal(v) {
+    if (v == null || v === "") return 99999999;
+    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) { const d = new Date(v); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+    return tsDateVal(v);
+  }
+  function skkTodayVal() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+  let skkShowAll = false;
   function skkFormatDate(v) {
     if (!v) return "";
     if (typeof v === "string" && /^\d{1,2}\/\d{1,2}$/.test(v)) return v; // 既に mm/dd ならそのまま
@@ -5266,13 +5285,13 @@
       btn.addEventListener("click", () => { skkTab = btn.dataset.skktab; skkRenderAll(); });
     });
     document.getElementById("skkSearchInput").addEventListener("input", (e) => { skkQuery = e.target.value.trim(); skkRenderAll(); });
+    document.getElementById("skkShowAll").addEventListener("change", e => { skkShowAll = e.target.checked; skkRenderAll(); });
     document.getElementById("skkNewBtn").addEventListener("click", () => skkOpenModal(null));
     let skkDownOnBg = false;
     document.getElementById("skkModalBackdrop").addEventListener("mousedown", (e) => { skkDownOnBg = (e.target.id === "skkModalBackdrop"); });
     document.getElementById("skkModalBackdrop").addEventListener("click", (e) => { if (e.target.id === "skkModalBackdrop" && skkDownOnBg) skkCloseModal(); });
     document.getElementById("skkModalSaveBtn").addEventListener("click", skkSave);
     document.getElementById("skkPrintBtn").addEventListener("click", skkPrintSchedule);
-    document.getElementById("skkSheetPrintBtn").addEventListener("click", skkPrintSchedule);
     document.getElementById("skkDetailTbody").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-skkedit]");
       if (!btn) return;
@@ -5283,9 +5302,11 @@
   }
 
   function skkPrintSchedule() {
-    document.body.classList.add("printing-shukka-schedule");
-    skkTab = "schedule"; skkRenderAll();
-    setTimeout(() => { window.print(); document.body.classList.remove("printing-shukka-schedule"); }, 50);
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(skkScheduleHtml()); fr.contentDocument.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
   }
 
   async function skkLoadList() {
@@ -5298,11 +5319,15 @@
       const iLoadDate = idx("積込日"), iDate = idx("搬入日"), iTime = idx("時間"), iSite = idx("現場名"), iItem = idx("品名"),
         iVclass = idx("車両"), iUnits = idx("台数"), iCompany = idx("会社"), iAmount = idx("金額"), iDriver = idx("運転手"),
         iHired = idx("傭車"), iPlate = idx("車番"), iPhone = idx("携帯"), iNote = idx("備考");
+      const ex = (r, h) => { const k = idx(h); return k === -1 || r[k] == null ? "" : String(r[k]).trim(); };
       skkAll = rows.slice(1).map((r, i) => ({
         rowIndex: i + 2,
         loadDate: skkFormatDate(r[iLoadDate]), date: skkFormatDate(r[iDate]), time: skkFormatTime(r[iTime]), site: r[iSite] || "", item: r[iItem] || "",
         vclass: r[iVclass] || "", units: Number(r[iUnits]) || 0, company: r[iCompany] || "", amount: Number(r[iAmount]) || 0,
-        driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || ""
+        driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || "",
+        loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]),
+        status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
+        client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).filter(r => r.site);
       skkRenderAll();
     } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
@@ -5311,11 +5336,8 @@
   function skkFilteredRows() {
     const q = skkQuery.toLowerCase();
     let rows = skkAll.filter(r => !q || (r.site + r.item + r.company).toLowerCase().includes(q));
-    rows = rows.slice().sort((a, b) => {
-      const da = new Date("2026/" + (a.date||"1/1")).getTime();
-      const db = new Date("2026/" + (b.date||"1/1")).getTime();
-      return da - db || (a.time||"").localeCompare(b.time||"");
-    });
+    if (!skkShowAll) { const t = skkTodayVal(); rows = rows.filter(r => r.status !== "確定" || Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal) >= t); }   // 済んだ出荷は隠す
+    rows = rows.slice().sort((a, b) => (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time || "").localeCompare(String(b.time || "")));
     return rows;
   }
 
@@ -5334,6 +5356,7 @@
     document.getElementById("skkDetailTbody").innerHTML = rows.map(r => {
       const hired = r.hired || (r.company === "自社便" ? "—" : "");
       return '<tr>' +
+        '<td class="col-status"><span class="skk-st ' + (r.status === "確定" ? "ok" : "yo") + '">' + ich2Esc(r.status) + '</span></td>' +
         '<td class="col-loadDate">'+ich2Esc(r.loadDate)+'</td>' +
         '<td class="col-date">'+ich2Esc(r.date)+'</td>' +
         '<td class="col-time">'+ich2Esc(r.time)+'</td>' +
@@ -5352,61 +5375,48 @@
     }).join("");
   }
 
+  // 入出庫予定表(配送.xlsx の「予定表」と同じ形)。確定は積込日ごとの表、予定(未確定)は下に1行ずつ
+  function skkScheduleHtml() {
+    const e = v => ich2Esc(v == null ? "" : v), t = skkTodayVal();
+    const all = skkAll.filter(r => !skkQuery || (r.site + r.item + r.company).toLowerCase().includes(skkQuery.toLowerCase()));
+    const fixed = all.filter(r => r.status === "確定" && Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal) >= t)
+      .sort((a, b) => (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time).localeCompare(String(b.time)));
+    const yotei = all.filter(r => r.status !== "確定").sort((a, b) => (a.dateVal - b.dateVal) || (a.loadVal - b.loadVal));
+    const groups = new Map();
+    fixed.forEach(r => { const k = r.loadDate || "積込日未定"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+    const nd = new Date();
+    let h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>入出庫予定表</title><style>' +
+      '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:14mm 16mm;font-size:11pt}' +
+      'h1{font-size:18pt;margin:0 0 4px}.dt{font-size:11pt}.fc{font-size:11pt;margin-bottom:10px}' +
+      '.g{margin:10px 0 0;font-weight:700;font-size:12pt}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0 0 0}' +
+      'th,td{border:1px solid #000;padding:2px 5px;font-size:10.5pt;height:20px;white-space:nowrap;overflow:hidden}th{background:#eee;font-weight:700}' +
+      '.y{margin-top:18px}.y div{margin:3px 0;font-size:11pt}.none{color:#666;font-size:10pt;margin-top:8px}</style></head><body>' +
+      '<h1>入出庫予定表</h1><div class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</div><div class="fc">草加工場</div>';
+    if (!groups.size) h += '<div class="none">確定した出荷はありません</div>';
+    groups.forEach((rs, k) => {
+      h += '<div class="g">・' + e(k) + '</div><table><colgroup><col style="width:11%"><col style="width:11%"><col style="width:26%"><col style="width:28%"><col style="width:12%"><col style="width:12%"></colgroup>' +
+        '<tr><th>搬入日</th><th>搬入時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th></tr>' +
+        rs.map(r => '<tr><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td><td>' + e(r.site) + '</td><td>' + e(r.item) + '</td><td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td></tr>').join("") + '</table>';
+    });
+    if (yotei.length) h += '<div class="y">' + yotei.map(r => '<div>・' + [r.date || r.loadDate, r.site, r.item, r.note].filter(Boolean).map(e).join("　") + '</div>').join("") + '</div>';
+    return h + '</body></html>';
+  }
   function skkRenderSchedule() {
-    const rows = skkFilteredRows();
-    const DOW = ["日","月","火","水","木","金","土"];
-    const arranged = rows.filter(r => r.vclass && r.company);
-    const pending = rows.filter(r => !r.vclass || !r.company);
-
-    const period = rows.length ? rows[0].date + " — " + rows[rows.length-1].date : "";
-    document.getElementById("skkPeriodLabel").textContent = period;
-    const today = new Date();
-    document.getElementById("skkIssuedDate").textContent = "発行 " + today.getFullYear() + "/" + String(today.getMonth()+1).padStart(2,"0") + "/" + String(today.getDate()).padStart(2,"0");
-    document.getElementById("skkScheduleCount").textContent = rows.length;
-    document.getElementById("skkScheduleUnits").textContent = rows.reduce((s,r) => s + r.units, 0);
-    document.getElementById("skkArrangedCount").textContent = arranged.length;
-    document.getElementById("skkArrangedUnits").textContent = arranged.reduce((s,r) => s + r.units, 0);
-
-    const map = new Map();
-    arranged.forEach(r => { if (!map.has(r.date)) map.set(r.date, []); map.get(r.date).push(r); });
-
-    document.getElementById("skkGroupStack").innerHTML = [...map.entries()].map(([date, items]) => {
-      const d = new Date("2026/" + (date || "1/1"));
-      const units = items.reduce((s,r) => s + r.units, 0);
-      const rowsHtml = items.map(r =>
-        '<div class="cell cell-date">'+ich2Esc(r.date)+'</div>' +
-        '<div class="cell cell-time">'+ich2Esc(r.time)+'</div>' +
-        '<div class="cell cell-site">'+ich2Esc(r.site)+'</div>' +
-        '<div class="cell cell-item">'+ich2Esc(r.item)+'</div>' +
-        '<div class="cell cell-units">'+r.units+'</div>' +
-        '<div class="cell cell-company">'+ich2Esc(r.company)+'</div>'
-      ).join("");
-      return '<section class="day-group">' +
-        '<div class="day-head"><div class="day-head-left">' +
-        '<span class="day-num">'+ich2Esc(date)+'</span>' +
-        '<span class="day-dow">('+ (isNaN(d.getDay()) ? "" : DOW[d.getDay()]) +')</span>' +
-        '</div><span class="day-count">'+items.length+'件 ／ '+units+'台</span></div>' +
-        '<div class="day-table">' +
-        '<div class="colhead">搬入日</div><div class="colhead">搬入時間</div><div class="colhead">現場名</div>' +
-        '<div class="colhead">品名</div><div class="colhead" style="text-align:right">車両</div><div class="colhead">会社</div>' +
-        rowsHtml + '</div></section>';
-    }).join("");
-
-    document.getElementById("skkPendingCount").textContent = pending.length;
-    document.getElementById("skkPendingUnits").textContent = pending.reduce((s,r) => s + r.units, 0);
-    document.getElementById("skkPendingList").innerHTML = pending.map(p =>
-      '<li class="pending-item"><span class="arrow">▸</span>' +
-      '<span class="line">'+ich2Esc(p.date)+'　'+ich2Esc(p.site)+'　/　'+ich2Esc(p.item)+'　/　'+p.units+'台</span>' +
-      '<span class="note">'+ich2Esc(p.note)+'</span></li>'
-    ).join("");
+    const box = document.getElementById("skkScheduleView");
+    let fr = box.querySelector("iframe.skk-prev");
+    if (!fr) { box.innerHTML = '<div class="sheet-print-row no-print"><span>貼り出し用(A4縦)。「確定」の出荷は積込日ごとの表、「予定」は下に1行ずつ出ます</span></div><iframe class="skk-prev" style="width:100%;max-width:820px;height:1100px;border:1px solid #ccc;background:#fff;display:block;margin:0 auto;"></iframe>'; fr = box.querySelector("iframe.skk-prev"); }
+    if (skkTab === "schedule") fr.srcdoc = skkScheduleHtml();
   }
 
-  const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note"];
+  const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
+    "status","client","tanto","tel","addr","kubunH","from","dest","seiban"];   // 後ろの9つは、シートの見出し名で書く追加の項目
 
   function skkOpenModal(row) {
     skkEditing = row || null;
     document.getElementById("skkModalTitle").textContent = row ? "出荷を編集" : "出荷を新規登録";
     SKK_FIELDS.forEach(k => { document.getElementById("skkf-" + k).value = row ? (row[k] ?? "") : ""; });
+    if (!row || !row.status) document.getElementById("skkf-status").value = "予定";
+    if (!row) document.getElementById("skkf-from").value = "草加";
     document.getElementById("skkModalDeleteBtn").hidden = !row;
     document.getElementById("skkModalBackdrop").hidden = false;
   }
