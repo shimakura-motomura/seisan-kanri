@@ -4337,6 +4337,7 @@
     const st = document.getElementById("tsBillStatus");
     const todo = os.filter(o => (String(o.get("請求済") || "").trim() === "済") !== on);
     if (!todo.length) return;
+    if (!on && !confirm("請求済を取り消します(" + todo.length + "件)。よろしいですか?")) { tsBillRender(); return; }   // 取り消しはうっかりを防ぐため確認
     const nd = new Date(), today = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
     const olds = todo.map(o => [o.get("請求済"), o.get("請求日")]);
     todo.forEach(o => { o.set("請求済", on ? "済" : ""); o.set("請求日", on ? today : ""); });   // 先に画面を変える
