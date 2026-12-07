@@ -182,7 +182,8 @@
     border-bottom: 0; box-shadow: inset 0 -2px 0 var(--color-divider); white-space: nowrap;   /* 見出し下の線は、スクロールしても見出しと一緒に固定 */
   }
   table.ts3-data td { padding: 1px 8px; line-height: 20px; height: 22px; border-bottom: 1px solid var(--color-divider); white-space: nowrap; }
-  table.ts3-data tbody tr:hover td { background: rgba(32,30,29,0.09); }
+  table.ts3-data tbody tr:hover td { background: #ffe1d9; }
+  table.ts3-data tbody tr:hover td:first-child { box-shadow: inset 4px 0 0 #ec3013; }   /* 左端に赤い線 */
   table.ts3-data th.ts3-sticky, table.ts3-data td.ts3-sticky {
     position: sticky; left: 0; z-index: 1; background: var(--color-bg); border-right: 2px solid var(--color-divider);
   }
@@ -477,8 +478,10 @@
   table.ich2-list tbody td { padding: 1px 3px 2px; border-bottom: 0; box-shadow: inset 0 -1px 0 var(--color-divider); }
   .ich2-sticky-col { position: sticky; z-index: 2; background: var(--rowbg); }
   /* マウスを乗せた行の色(固定列・塗装の縞・色付き行の上にも重ねて濃くする) */
-  table.ich2-list tbody tr:hover td { box-shadow: inset 0 0 0 9999px rgba(32,30,29,0.09), inset 0 -1px 0 var(--color-divider); }
-  table.ich2-list tbody tr:hover td.ich2-prog-cell { box-shadow: inset 0 0 0 9999px rgba(236,48,19,0.10), inset 0 -1px 0 var(--color-divider); }
+  table.ich2-list tbody tr:hover td { box-shadow: inset 0 0 0 9999px rgba(236,48,19,0.15), inset 0 -1px 0 var(--color-divider); }
+  table.ich2-list tbody tr:hover td.ich2-prog-cell { box-shadow: inset 0 0 0 9999px rgba(236,48,19,0.22), inset 0 -1px 0 var(--color-divider); }
+  table.ich2-list tbody tr:hover td:first-child { box-shadow: inset 4px 0 0 #ec3013, inset 0 0 0 9999px rgba(236,48,19,0.15), inset 0 -1px 0 var(--color-divider); }   /* 左端に赤い線 */
+  .ich2-colh.tz { font-size: 12px; font-weight: 700; color: var(--color-text); }   /* 塗装の見出し(酸洗・研磨…)を目立たせる */
   .ich2-nowrap { white-space: nowrap; }
   .ich2-ellipsis { overflow: hidden; text-overflow: ellipsis; }
   .ich2-tabular { font-variant-numeric: tabular-nums; }
