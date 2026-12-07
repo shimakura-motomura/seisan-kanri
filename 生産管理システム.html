@@ -4184,8 +4184,14 @@
       vs.innerHTML = '<option value="">全業者</option>' + names.map(n => '<option value="' + ich2Esc(n) + '">' + ich2Esc(n || "(業者なし)") + '</option>').join("");
       const mine = names.find(n => n === TSB_MY_VENDOR) || names.find(n => n.includes(TSB_MY_VENDOR));   // 最初は担当の業者(小柴)で開く
       vs.value = mine || "";
-      const hasNo = months.find(m => tsBillRows.some(o => tsbMonthOf(o) === m && (!vs.value || String(o.get("業者") || "").trim() === vs.value) && !String(o.get("請求済") || "").trim()));   // 初期値=その業者の未請求がある一番新しい月
-      if (hasNo != null) ms.value = String(hasNo);
+      // 初期値=月末締め・10日ごろまで請求処理なので、15日までは前月、16日からは今月を出す
+      const td = new Date(), base = new Date(td.getFullYear(), td.getMonth() - (td.getDate() <= 15 ? 1 : 0), 1);
+      const ym = base.getFullYear() * 100 + base.getMonth() + 1;
+      if (!months.includes(ym)) {   // その月の納品がまだ無くても、月は選べるようにしておく
+        months.push(ym); months.sort((x, y) => y - x);
+        ms.innerHTML = months.map(m => '<option value="' + m + '">' + (m ? Math.floor(m / 100) + "年" + (m % 100) + "月" : "日付なし") + '</option>').join("");
+      }
+      ms.value = String(ym);
       document.getElementById("tsBillSearch").value = "";
       st.textContent = "";
       tsBillRender();
