@@ -82,6 +82,8 @@
   #skHomeMsg { display: none; margin: 10px 0 0; font-size: 14px; }
   #skHomeMsg.success { display: block; color: #0F6E56; }
   #skHomeMsg.error { display: block; color: #b00020; }
+  #bgBadge { position: fixed; right: 16px; bottom: 72px; z-index: 500; background: #201e1d; color: #fff; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  #bgBadge[hidden] { display: none; }
   .sk-resend-btn { margin-left: 8px; padding: 4px 12px; font-size: 13px; font-weight: 700; color: #fff; background: #b00020; border: none; border-radius: 4px; cursor: pointer; }
   .sk-resend-btn:disabled { opacity: .6; cursor: default; }
   .sk-wrap { width: min(980px, 100%); margin: 10px auto 0; }
@@ -2951,6 +2953,21 @@
     return { cells, items, rawParts };
   }
 
+  // ---- 裏で保存:押したらすぐ画面を進め、保存は裏で行う。保存中は右下に件数を出し、ページを閉じようとしたら止める ----
+  let bgN = 0;
+  function bgBadge() {
+    let el = document.getElementById("bgBadge");
+    if (!el) { el = document.createElement("div"); el.id = "bgBadge"; document.body.appendChild(el); }
+    el.textContent = "保存中… " + bgN + "件"; el.hidden = bgN <= 0;
+  }
+  function bgSave(label, fn, onFail) {
+    bgN++; bgBadge();
+    return Promise.resolve().then(fn)
+      .catch(e => { try { if (onFail) onFail(e); } catch (x) { /* 元に戻す処理の失敗は無視 */ } alert(label + "の保存に失敗しました。元の表示に戻しました。\n詳細: " + e.message); })
+      .finally(() => { bgN--; bgBadge(); });
+  }
+  window.addEventListener("beforeunload", e => { if (bgN > 0) { e.preventDefault(); e.returnValue = ""; } });
+
   // ---- 塗装画面への登録(失敗したときのやり直し・一覧からの再登録) ----
   let skTsFailed = [];   // 登録のとき、塗装画面に入らなかった行(送る内容そのまま)
   // 1行を塗装画面に送る。返事が無い・エラーのときは、少し待って最大3回まで送り直す。1回の待ちは最長60秒
@@ -3000,17 +3017,32 @@
   }
   // 登録のときに失敗した塗装を、入力した内容(vol・業者も)のまま送り直す
   async function skResendFailed(btn) {
-    if (!skTsFailed.length) return;
     btn.disabled = true; btn.textContent = "再登録中...";
-    const hm = document.getElementById("skHomeMsg");
     try {
-      const r = await tsAddMissing(skTsFailed, "登録のときに失敗した塗装を、入力した内容のまま登録し直します。");
-      if (r.cancel) { btn.disabled = false; btn.textContent = "失敗した塗装を再登録(" + skTsFailed.length + "件)"; return; }
-      if (r.ng) { btn.disabled = false; btn.textContent = "もう一度再登録"; alert(r.ng + "行が登録できませんでした。少し待って、もう一度押してください。"); return; }
-      skTsFailed = [];
-      hm.textContent = "塗装画面に登録し直しました(" + r.ok + "行" + (r.skipped ? "、すでに入っていた " + r.skipped + "行はそのまま" : "") + ")";
-      hm.className = "success";
-    } catch (e) { btn.disabled = false; btn.textContent = "もう一度再登録"; alert("再登録できませんでした: " + e.message); }
+      let prodOk = 0;
+      if (skProdFailed.length) {   // 一覧に入らなかったもの:もう入っていないか確かめてから送る
+        const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
+        const c = (rows[0] || []).indexOf("製造番号");
+        const have = new Set(rows.slice(1).map(r => String(r[c] || "").trim()));
+        const left = [];
+        for (const f of skProdFailed) {
+          if (!have.has(String(f.payload.seizouBangou).trim()) && !(await skSendTosou(f.payload))) { left.push(f); continue; }
+          prodOk++; skTsFailed.push(...f.items);   // 塗装は下で、まだ無い分だけまとめて送る
+        }
+        skProdFailed = left;
+      }
+      let r = { ok: 0, skipped: 0 };
+      if (skTsFailed.length) {
+        r = await tsAddMissing(skTsFailed, "登録のときに失敗した塗装を、入力した内容のまま登録し直します。");
+        if (r.cancel) { skRenderHome(); return; }
+        if (r.ng) { alert(r.ng + "行が塗装画面に登録できませんでした。少し待って、もう一度押してください。"); skRenderHome(); return; }
+        skTsFailed = [];
+      }
+      skBg.msgs = ["登録し直しました(一覧 " + prodOk + "件・塗装 " + r.ok + "行" + (r.skipped ? "、すでに入っていた " + r.skipped + "行はそのまま" : "") + ")"
+        + (skProdFailed.length ? " ※まだ一覧に入らないもの:" + skProdFailed.map(f => f.payload.seizouBangou).join("、") : "")];
+      skBg.err = !!skProdFailed.length;
+    } catch (e) { alert("再登録できませんでした: " + e.message); }
+    skRenderHome();
   }
   // 一覧の塗装欄(例:外装「本体(錆止)」、研磨「本体」)から、塗装画面に送る行を作る。volと業者は一覧に無いので空欄
   function ich2TosouItemsFromRow(row) {
@@ -3086,23 +3118,6 @@
     skQueue.skipped = (skQueue.skipped || 0) + 1;
     skAdvance();
   }
-  function skFinishMsg(doneMsg, isErr) {
-    const hm = document.getElementById("skHomeMsg");
-    let t = doneMsg;
-    if (skQueue) {
-      skQueue.msgs.push(doneMsg);
-      t = skQueue.msgs.join(" / ") + (skQueue.skipped ? "(とばした図面:" + skQueue.skipped + "枚)" : "");
-      isErr = isErr || skQueue.bad;
-    }
-    hm.textContent = t; hm.className = isErr ? "error" : "success";
-    if (skTsFailed.length) {   // 塗装画面に入らなかった行があれば、送り直すボタンを付ける
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "sk-resend-btn"; b.textContent = "失敗した塗装を再登録(" + skTsFailed.length + "件)";
-      b.addEventListener("click", () => skResendFailed(b));
-      hm.appendChild(document.createTextNode(" ")); hm.appendChild(b);
-    }
-  }
-
   function skCancel() {
     skQueueClear();
     skResetForm();
@@ -3139,7 +3154,8 @@
       const data = await res.json();
       if (data.result !== "success") throw new Error(data.message || data.error || "読み取りに失敗しました");
       ocrStatus.style.display = "none"; dropZone.classList.remove("busy");
-      document.getElementById("skHomeMsg").className = "";
+      if (!skBg.pending) { skBg.msgs = []; skBg.err = false; }   // 前の登録の結果表示を消す(失敗分の再登録ボタンは残す)
+      skRenderHome();
       skQueueClear();
       const ds = Array.isArray(data.drawings) ? data.drawings.filter(d => d && typeof d === "object") : [];
       if (ds.length > 1) {
@@ -3244,10 +3260,6 @@
       const warn = (modelList && !modelSplit) ? "\n※型番「" + model0 + "」は " + modelList.length + "件分で、製造番号の " + nums.length + "件と合わないため、分けずにそのまま全件に入れます。\n" : "";
       if (!confirm("「" + seizouRaw + "」を " + nums.length + "件に分けて登録します。\n(現場名に①②…を付けます。塗装も、各番号に同じ内容で登録します)\n\n" + lines + "\n" + warn + "\nよろしいですか？")) return;
     }
-    const btn = document.getElementById("skRegisterBtn");
-    const resultMsg = document.getElementById("skResultMsg");
-    btn.disabled = true; btn.textContent = "登録中...";
-    if (!skQueue || skQueue.idx === 0) skTsFailed = [];   // 新しく登録を始めるときは、前回の失敗分を消す(PDFの2枚目以降は続けてためる)
     const tosou = skCollect();
 
     const payloadBase = {
@@ -3284,53 +3296,66 @@
       shukkaVal: document.getElementById("f_na_shukka").checked ? "***" : "",
     };
 
-    try {
-      let tosouFail = 0, tosouOk = 0; const failNums = [];
-      for (let i = 0; i < nums.length; i++) {
-        const seizouBangou = nums[i];
-        const payload = Object.assign({}, payloadBase, { seizouBangou, genbaMei: genbaOf(i), katabangou: modelOf(i) });
-        try {
-          const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
-          if (!res.ok) throw new Error("通信エラー: " + res.status);
-        } catch (e1) {
-          if (nums.length === 1) throw e1;
-          failNums.push(seizouBangou); continue;   // この番号は登録できなかった。次の番号へ
-        }
-        for (const item of tosou.items) {
-          {
-            const tp = {
-                tab: item.tab, seizouBangou,
-                nouki: payload.nouki, genbaMei: payload.genbaMei, hinmei: payload.hinmei, sunpou: payload.sunpou,
-                bui: item.bui, naiyou: String(item.naiyou || "").replace(/ブラスト/g, "ﾌﾞﾗｽﾄ"), vol: item.vol || "",
-                zairyou: item.zairyou || "", kakaku: "", gyousha: item.gyousha || "", hankomiYotei: "", kanseiNouhin: "", biko: "",
-                noAutoPrice: (i > 0 && /消防立会/.test(String(item.naiyou || ""))) || undefined,   // 消防立会(1現場につき)は、続き番号の1件目だけ価格を入れる
-            };
-            if (await skSendTosou(Object.assign({ type: "addTosou" }, tp))) tosouOk++;
-            else { tosouFail++; skTsFailed.push(tp); }
-          }
-        }
-      }
-      if (failNums.length === nums.length) throw new Error("どの番号も登録できませんでした");
-      const regNums = nums.filter(n => !failNums.includes(n));
-      const doneMsg = "登録しました:" + (split ? regNums.join("、") + "(" + regNums.length + "件)" : nums[0]) + "(塗装画面にも " + tosouOk + "件登録)"
-        + (failNums.length ? " ※次の番号は一覧に登録できませんでした。もう一度、その番号だけ登録してください:" + failNums.join("、") : "")
-        + (tosouFail ? " ※塗装画面への登録に失敗したものが " + tosouFail + "件あります。右のボタンで、入力した内容のまま登録し直せます。" : "");
-      const isErr = !!(failNums.length || tosouFail);
-      btn.textContent = "登録する"; btn.disabled = false;
-      if (skQueue && skQueue.idx < skQueue.list.length - 1) {
-        skQueue.msgs.push(doneMsg); if (isErr) skQueue.bad = true;
-        skAdvance();   // 次の図面の入力画面へ
-      } else {
-        skFinishMsg(doneMsg, isErr);
-        skQueueClear();
-        skResetForm();
-        document.getElementById("skForm").style.display = "none";   // 登録できたら、ポップアップを閉じてトップに戻る
-      }
-    } catch (e) {
-      resultMsg.textContent = "登録に失敗しました。詳細: " + e.message;
-      resultMsg.className = "error"; resultMsg.style.display = "block";
-      btn.textContent = "登録する"; btn.disabled = false;
+    // ここから先(GASへの送信)は裏で行う。画面はすぐ次の図面へ進む/閉じる
+    const job = { nums, split, genbaOf, modelOf, payloadBase, tosou };
+    skBg.pending++; bgN++; bgBadge(); skRenderHome();
+    skBg.chain = skBg.chain.then(() => skRunJob(job)).catch(e => { skBg.msgs.push("登録に失敗しました: " + e.message); skBg.err = true; })
+      .finally(() => { skBg.pending--; bgN--; bgBadge(); skRenderHome(); });
+    if (skQueue && skQueue.idx < skQueue.list.length - 1) {
+      skAdvance();   // 次の図面の入力画面へ
+    } else {
+      if (skQueue && skQueue.skipped) skBg.msgs.push("(とばした図面:" + skQueue.skipped + "枚)");
+      skQueueClear();
+      skResetForm();
+      document.getElementById("skForm").style.display = "none";   // ポップアップを閉じてトップに戻る(登録は裏で続く)
+      skRenderHome();
     }
+  }
+
+  // ---- 製作手配の登録を裏で行う(1件ずつ順番に) ----
+  const skBg = { chain: Promise.resolve(), pending: 0, msgs: [], err: false };
+  let skProdFailed = [];   // 一覧への登録に失敗したもの {payload, items:[塗装の行]}
+  function skRenderHome() {
+    const hm = document.getElementById("skHomeMsg");
+    const parts = skBg.msgs.slice();
+    if (skBg.pending) parts.push("裏で登録中…(あと" + skBg.pending + "件)※このページを閉じないでください");
+    hm.textContent = parts.join(" / ");
+    hm.className = !parts.length && !skTsFailed.length && !skProdFailed.length ? "" : ((skBg.err || skTsFailed.length || skProdFailed.length) ? "error" : "success");
+    const n = skTsFailed.length + skProdFailed.length;
+    if (n && !skBg.pending) {   // 入らなかったものがあれば、入力した内容のまま送り直すボタンを付ける
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "sk-resend-btn"; b.textContent = "失敗したものを再登録(" + n + "件)";
+      b.addEventListener("click", () => skResendFailed(b));
+      hm.appendChild(document.createTextNode(" ")); hm.appendChild(b);
+    }
+  }
+  async function skRunJob(job) {
+    const { nums, split, genbaOf, modelOf, payloadBase, tosou } = job;
+    let tosouFail = 0, tosouOk = 0; const failNums = [];
+    for (let i = 0; i < nums.length; i++) {
+      const seizouBangou = nums[i];
+      const payload = Object.assign({}, payloadBase, { seizouBangou, genbaMei: genbaOf(i), katabangou: modelOf(i) });
+      const items = tosou.items.map(item => ({
+        tab: item.tab, seizouBangou,
+        nouki: payload.nouki, genbaMei: payload.genbaMei, hinmei: payload.hinmei, sunpou: payload.sunpou,
+        bui: item.bui, naiyou: String(item.naiyou || "").replace(/ブラスト/g, "ﾌﾞﾗｽﾄ"), vol: item.vol || "",
+        zairyou: item.zairyou || "", kakaku: "", gyousha: item.gyousha || "", hankomiYotei: "", kanseiNouhin: "", biko: "",
+        noAutoPrice: (i > 0 && /消防立会/.test(String(item.naiyou || ""))) || undefined,   // 消防立会(1現場につき)は、続き番号の1件目だけ価格を入れる
+      }));
+      if (!(await skSendTosou(payload))) {   // 一覧に入らなかった:塗装も含めて、あとで再登録できるように控える
+        failNums.push(seizouBangou); skProdFailed.push({ payload, items }); continue;
+      }
+      for (const tp of items) {
+        if (await skSendTosou(Object.assign({ type: "addTosou" }, tp))) tosouOk++;
+        else { tosouFail++; skTsFailed.push(tp); }
+      }
+    }
+    const regNums = nums.filter(n => !failNums.includes(n));
+    let msg = regNums.length ? "登録しました:" + (split ? regNums.join("、") + "(" + regNums.length + "件)" : regNums[0]) + "(塗装画面にも " + tosouOk + "件登録)" : "";
+    if (failNums.length) msg += (msg ? " " : "") + "※一覧に登録できませんでした:" + failNums.join("、");
+    if (tosouFail) msg += " ※塗装画面への登録に失敗したものが " + tosouFail + "件あります。";
+    if (failNums.length || tosouFail) skBg.err = true;
+    skBg.msgs.push(msg);
   }
 
 
@@ -3387,47 +3412,51 @@
     } catch (e) { /* 候補が出なくても自由入力で登録できる */ }
   }
 
-  async function bkSave() {
+  function bkSave() {
     const v = id => document.getElementById(id).value.trim();
-    const st = document.getElementById("bkStatus"), btn = document.getElementById("bkSaveBtn");
+    const st = document.getElementById("bkStatus");
     if (!v("bk_model") || !v("bk_site")) { st.textContent = "型式と現場名を入力してください"; return; }
-    btn.disabled = true; st.textContent = bkEditing ? "保存中..." : "登録中...";
-    try {
-      if (bkEditing) {
-        // 変えた項目だけ、1項目ずつ保存する
-        const modelNow = bkEditing.row[ich2BuyHeader.indexOf("型式")] || "";
-        const dateIds = ["bk_in", "bk_out", "bk_done"];
-        let changed = 0;
-        for (const id of BK_IDS) {
-          const el = document.getElementById(id);
-          if (el.value.trim() === (el.dataset.orig || "").trim()) continue;
-          const col = bkEditing.map[id]; if (col === -1) continue;
-          const val = dateIds.includes(id) ? ich2NormalizeDateInput(el.value.trim()) : el.value.trim();
-          const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "updateBuyCell", rowIndex: bkEditing.rowNo, columnName: ich2BuyHeader[col], value: val, model: modelNow }) });
+    if (bkEditing) {
+      // 変えた項目だけ。先に画面を変えて閉じ、保存は裏で1項目ずつ
+      const ed = bkEditing;
+      const modelNow = ed.row[ich2BuyHeader.indexOf("型式")] || "";
+      const dateIds = ["bk_in", "bk_out", "bk_done"];
+      const ch = [];
+      for (const id of BK_IDS) {
+        const el = document.getElementById(id);
+        if (el.value.trim() === (el.dataset.orig || "").trim()) continue;
+        const col = ed.map[id]; if (col === -1) continue;
+        ch.push({ col, val: dateIds.includes(id) ? ich2NormalizeDateInput(el.value.trim()) : el.value.trim(), old: ed.row[col] });
+      }
+      if (!ch.length) { st.textContent = "変更がありません"; return; }
+      ch.forEach(c => { ed.row[c.col] = c.val; });
+      document.getElementById("bkOverlay").hidden = true;
+      bkEditing = null; ich2RenderAll();
+      bgSave("買入品", async () => {
+        for (const c of ch) {
+          const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "updateBuyCell", rowIndex: ed.rowNo, columnName: ich2BuyHeader[c.col], value: c.val, model: modelNow }) });
           const data = await res.json();
           if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
-          bkEditing.row[col] = val; changed++;
+          c.saved = true;
         }
-        if (!changed) { st.textContent = "変更がありません"; btn.disabled = false; return; }
-        document.getElementById("bkOverlay").hidden = true;
-        bkEditing = null; ich2RenderAll();
-        btn.disabled = false;
-        return;
-      }
-      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({
-        type: "addBuy", kubun: v("bk_kubun"), model: v("bk_model"), qty: v("bk_qty"),
-        in: ich2NormalizeDateInput(v("bk_in")), site: v("bk_site"), out: ich2NormalizeDateInput(v("bk_out")),
-        done: ich2NormalizeDateInput(v("bk_done")), note: v("bk_note"), pic: v("bk_pic")
-      }) });
+      }, () => { ch.forEach(c => { if (!c.saved) ed.row[c.col] = c.old; }); ich2RenderAll(); });
+      return;
+    }
+    const payload = {
+      type: "addBuy", kubun: v("bk_kubun"), model: v("bk_model"), qty: v("bk_qty"),
+      in: ich2NormalizeDateInput(v("bk_in")), site: v("bk_site"), out: ich2NormalizeDateInput(v("bk_out")),
+      done: ich2NormalizeDateInput(v("bk_done")), note: v("bk_note"), pic: v("bk_pic")
+    };
+    const modelName = v("bk_model");
+    BK_IDS.forEach(id => { document.getElementById(id).value = ""; });   // すぐ次を入力できるようにする(登録は裏で)
+    st.textContent = "登録しました:" + modelName;
+    document.getElementById("bk_kubun").focus();
+    bgSave("買入品の登録(" + modelName + ")", async () => {
+      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
       const data = await res.json();
       if (data.result !== "success") throw new Error(data.message || "登録に失敗しました");
-      const modelName = v("bk_model");
-      BK_IDS.forEach(id => { document.getElementById(id).value = ""; });
-      st.textContent = "登録しました:" + modelName;
-      document.getElementById("bk_kubun").focus();
       bkReloadList();
-    } catch (e) { st.textContent = "失敗: " + e.message; }
-    btn.disabled = false;
+    }, () => { st.textContent = "登録できませんでした:" + modelName + "(もう一度入力してください)"; });
   }
 
   // 一覧を開いたことがあれば、買入品のデータを読み直す
@@ -4093,31 +4122,37 @@
     return data;
   }
 
-  async function tsSaveModal() {
+  function tsSaveModal() {
     const tab = TOSOU_TABS.find(t => t.key === tsModalTab);
-    const status = document.getElementById("tsEditStatus"), btn = document.getElementById("tsEditSaveBtn");
+    const status = document.getElementById("tsEditStatus");
     const inputs = [...document.querySelectorAll("#tsEditBody input[data-col]")];
     const val = {}; inputs.forEach(i => { val[i.dataset.col] = i.value.trim(); });
-    btn.disabled = true; status.textContent = "保存中...";
-    try {
-      if (tsEditing) {
-        const fields = {};
-        inputs.forEach(i => { if (!i.disabled && i.value.trim() !== (i.dataset.orig || "").trim()) fields[i.dataset.col] = TS_DATE_COLS.includes(i.dataset.col) ? ich2NormalizeDateInput(i.value.trim()) : i.value.trim(); });
-        if (!Object.keys(fields).length) { status.textContent = "変更がありません"; btn.disabled = false; return; }
-        await tsPost({ type: "updateTosou", tab: tab.key, rowIndex: tsEditing.rowIndex, seizouBangou: tsEditing.get("製造番号"), fields, sheet: tsEditArch ? "塗装_過去" : undefined });
-        if (tsEditArch) tsArchCache = null;   // 過去の読み込み結果を捨てて、読み直す
-      } else {
-        if (!val["内容"]) { status.textContent = "内容は必須です"; btn.disabled = false; return; }
-        await tsPost({
-          type: "addTosou", tab: tab.key,
-          seizouBangou: val["製造番号"], nouki: ich2NormalizeDateInput(val["納期"]), genbaMei: val["現場名"], hinmei: val["品名"], sunpou: val["寸法"],
-          bui: val["部位"], naiyou: val["内容"].replace(/ブラスト/g, "ﾌﾞﾗｽﾄ"), vol: val["vol"], zairyou: val["材質"], kakaku: val["価格"] || "",
-          gyousha: val["業者"], hankomiYotei: ich2NormalizeDateInput(val["搬入予定"]), kanseiNouhin: ich2NormalizeDateInput(val["完成納品"]), biko: val["備考"],
-          kanseiBi: ich2NormalizeDateInput(val["完成日"] || ""), kousuu: val["工数㎡"] || "",
-        });
-      }
-      tsCloseModal(); [TSP.main, TSP.sub].forEach(q => { if (q.tabKey) tsLoadList(q); });
-    } catch (e) { status.textContent = "失敗: " + e.message; btn.disabled = false; }
+    const reload = () => [TSP.main, TSP.sub].forEach(q => { if (q.tabKey && q.tabKey !== TS_SCHEDULE_KEY && q.tabKey !== TS_PAINT_KEY) tsLoadList(q); });
+    if (tsEditing) {
+      const fields = {};
+      inputs.forEach(i => { if (!i.disabled && i.value.trim() !== (i.dataset.orig || "").trim()) fields[i.dataset.col] = TS_DATE_COLS.includes(i.dataset.col) ? ich2NormalizeDateInput(i.value.trim()) : i.value.trim(); });
+      if (!Object.keys(fields).length) { status.textContent = "変更がありません"; return; }
+      const o = tsEditing, arch = tsEditArch;
+      const olds = {}; Object.keys(fields).forEach(k => { olds[k] = o.get(k); o.set(k, fields[k]); });   // 先に画面を変える
+      tsCloseModal();
+      [TSP.main, TSP.sub].forEach(q => { if (q.tabKey && q.all) tsApply(q); });
+      bgSave("塗装(" + o.get("製造番号") + ")", async () => {
+        await tsPost({ type: "updateTosou", tab: tab.key, rowIndex: o.rowIndex, seizouBangou: o.get("製造番号"), fields, sheet: arch ? "塗装_過去" : undefined });
+        if (arch) tsArchCache = null;   // 過去の読み込み結果を捨てて、読み直す
+        if ("vol" in fields || "内容" in fields || "品名" in fields || "完成納品" in fields) reload();   // 価格・工数の自動計算や完了の移動を反映
+      }, () => { Object.keys(olds).forEach(k => o.set(k, olds[k])); [TSP.main, TSP.sub].forEach(q => { if (q.tabKey && q.all) tsApply(q); }); });
+    } else {
+      if (!val["内容"]) { status.textContent = "内容は必須です"; return; }
+      const payload = {
+        type: "addTosou", tab: tab.key,
+        seizouBangou: val["製造番号"], nouki: ich2NormalizeDateInput(val["納期"]), genbaMei: val["現場名"], hinmei: val["品名"], sunpou: val["寸法"],
+        bui: val["部位"], naiyou: val["内容"].replace(/ブラスト/g, "ﾌﾞﾗｽﾄ"), vol: val["vol"], zairyou: val["材質"], kakaku: val["価格"] || "",
+        gyousha: val["業者"], hankomiYotei: ich2NormalizeDateInput(val["搬入予定"]), kanseiNouhin: ich2NormalizeDateInput(val["完成納品"]), biko: val["備考"],
+        kanseiBi: ich2NormalizeDateInput(val["完成日"] || ""), kousuu: val["工数㎡"] || "",
+      };
+      tsCloseModal();
+      bgSave("塗装の追加(" + (val["製造番号"] || val["現場名"] || "") + ")", async () => { await tsPost(payload); reload(); });
+    }
   }
 
 
@@ -4183,19 +4218,18 @@
     body.innerHTML = list.length ? h + "</table>" : h + '<div style="padding:16px;color:#777">該当する製品はありません</div>';
     body._list = list;
   }
-  async function tsBillSave(os, on) {
+  function tsBillSave(os, on) {
     const st = document.getElementById("tsBillStatus");
     const todo = os.filter(o => (String(o.get("請求済") || "").trim() === "済") !== on);
     if (!todo.length) return;
-    st.textContent = "保存中...";
-    try {
+    const nd = new Date(), today = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
+    const olds = todo.map(o => [o.get("請求済"), o.get("請求日")]);
+    todo.forEach(o => { o.set("請求済", on ? "済" : ""); o.set("請求日", on ? today : ""); });   // 先に画面を変える
+    st.textContent = ""; tsBillRender();
+    bgSave("請求済", async () => {
       await tsPost({ type: "tosouBilling", value: on ? "済" : "", items: todo.map(o => ({ tab: o.tab, rowIndex: o.rowIndex, seizouBangou: o.get("製造番号"), sheet: o.arch ? "塗装_過去" : undefined })) });
-      const nd = new Date(), today = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
-      todo.forEach(o => { o.set("請求済", on ? "済" : ""); o.set("請求日", on ? today : ""); });
       if (todo.some(o => o.arch)) tsArchCache = null;   // 次に開いたとき読み直す
-      st.textContent = "保存しました(" + todo.length + "件)";
-    } catch (e) { st.textContent = "失敗: " + e.message; }
-    tsBillRender();
+    }, () => { todo.forEach((o, k) => { o.set("請求済", olds[k][0]); o.set("請求日", olds[k][1]); }); tsBillRender(); });
   }
   (function () {
     const body = document.getElementById("tsBillBody");
@@ -4363,12 +4397,11 @@
       const val = raw === "" ? "" : parseFloat(raw);
       if (raw !== "" && !(val >= 0)) { alert("数字で入力してください"); return; }
       if ((val || "") === (cur || "")) return;
-      el.textContent = "保存中";
-      try {
-        await tsPost({ type: "setPlatingLoad", hiduke: key, kg: val });
-        if (val) tsCal.loads[key] = val; else delete tsCal.loads[key];
-      } catch (e) { alert("保存に失敗しました: " + e.message); }
+      const had = key in tsCal.loads, old = tsCal.loads[key];
+      if (val) tsCal.loads[key] = val; else delete tsCal.loads[key];   // 先に画面を変える
       tsRenderCalendar(TSP.sub);
+      bgSave("積載重量", () => tsPost({ type: "setPlatingLoad", hiduke: key, kg: val }),
+        () => { if (had) tsCal.loads[key] = old; else delete tsCal.loads[key]; tsRenderCalendar(TSP.sub); });
     };
     input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") { e.preventDefault(); finish(false); } });
     input.addEventListener("blur", () => finish(true));
@@ -4698,38 +4731,31 @@
     skkEditing = null;
   }
 
-  async function skkSave() {
+  function skkSave() {
     const val = id => document.getElementById("skkf-" + id).value.trim();
     const payload = { type: skkEditing ? "updateShukka" : "addShukka" };
     SKK_FIELDS.forEach(k => { payload[k] = val(k); });
     if (skkEditing) payload.rowIndex = skkEditing.rowIndex;
-    const btn = document.getElementById("skkModalSaveBtn");
-    btn.disabled = true; btn.textContent = "保存中...";
-    try {
+    skkCloseModal();
+    bgSave("出荷", async () => {
       const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
       const data = await res.json();
       if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
-      skkCloseModal();
       await skkLoadList();
-    } catch (e) {
-      alert("保存に失敗しました: " + e.message);
-    } finally {
-      btn.disabled = false; btn.textContent = "保存する";
-    }
+    }, () => skkLoadList());
   }
 
-  async function skkDelete() {
+  function skkDelete() {
     if (!skkEditing) return;
     if (!confirm("この出荷案件を削除します。よろしいですか?")) return;
-    try {
-      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "deleteShukka", rowIndex: skkEditing.rowIndex }) });
+    const rowIndex = skkEditing.rowIndex;
+    skkCloseModal();
+    bgSave("出荷の削除", async () => {
+      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "deleteShukka", rowIndex }) });
       const data = await res.json();
       if (data.result !== "success") throw new Error(data.message || "削除に失敗しました");
-      skkCloseModal();
       await skkLoadList();
-    } catch (e) {
-      alert("削除に失敗しました: " + e.message);
-    }
+    }, () => skkLoadList());
   }
 
   // 図面プレビュー(Googleドライブの重いフル画面ビューアではなく、軽量な埋め込みプレビューをその場で開く)
@@ -4970,18 +4996,12 @@
       const toukousha = document.getElementById("rk_toukousha").value.trim();
       const naiyou = document.getElementById("rk_naiyou").value.trim();
       if (!toukousha || !naiyou) { alert("お名前と連絡内容を入力してください"); return; }
-      const btn = document.getElementById("rkPostBtn");
-      btn.disabled = true; btn.textContent = "送信中...";
-      try {
+      document.getElementById("rk_naiyou").value = "";   // すぐ入力欄を空にする(送信は裏で)
+      bgSave("連絡の投稿", async () => {
         const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "message", toukousha, naiyou }) });
         if (!res.ok) throw new Error("通信エラー: " + res.status);
-        document.getElementById("rk_naiyou").value = "";
         rkLoadList();
-      } catch (e) {
-        alert("送信に失敗しました。\n詳細: " + e.message);
-      } finally {
-        btn.disabled = false; btn.textContent = "投稿する";
-      }
+      }, () => { const t = document.getElementById("rk_naiyou"); if (!t.value) t.value = naiyou; });
     });
     rkLoadList();
   }
