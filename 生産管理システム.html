@@ -4465,7 +4465,7 @@
     const rows = g.lines.slice();
     while (rows.length < 12) rows.push(null);
     const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>納品書' + String(g.d.y).slice(2) + String(g.d.m).padStart(2, "0") + String(g.d.d).padStart(2, "0") + '</title><style>' +
-      '@page{size:A4 landscape;margin:14mm 16mm}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:11pt;color:#000;margin:0}' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:11pt;color:#000;margin:0;padding:14mm 16mm}' +   // 余白0にすると、日付やURL(ヘッダー・フッター)が印刷されない
       'h1{text-align:center;font-size:17pt;font-weight:500;margin:0 0 18px}h1 span{border-bottom:1.5px solid #000;padding:0 4px}' +
       '.to{font-size:14pt;margin:0 0 6px}.from{text-align:right;line-height:2}.lead{margin:6px 0 4px}' +
       'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;height:24px;padding:0 6px;font-size:10.5pt;white-space:nowrap;overflow:hidden}' +
