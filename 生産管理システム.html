@@ -1716,6 +1716,7 @@
     ich2RenderAll();
   }
 
+  let ich2LastKey = null;   // Shift+クリックでまとめて選ぶときの、前にクリックした行
   const ich2State = { query: "", filter: "all", sort: "no", dept: "全数", deptOpen: false, showShipped: false };   // deptOpen = 部署ボタンを2度押し(完成品を除く)
   const ich2Selected = new Set();
   let ich2Tab = "make";
@@ -2234,9 +2235,13 @@
       else visibleKeys.forEach(k => ich2Selected.delete(k));
       ich2RenderAll();
     };
-    document.querySelectorAll("#ich2Tbody .ich2-row-check").forEach(cb => {
-      cb.addEventListener("change", () => {
-        if (cb.checked) ich2Selected.add(cb.dataset.key); else ich2Selected.delete(cb.dataset.key);
+    const cbs_ich2Tbody = [...document.querySelectorAll("#ich2Tbody .ich2-row-check")];
+    cbs_ich2Tbody.forEach(cb => {
+      cb.addEventListener("click", e => {   // Shift を押しながらクリック → 前にクリックした行から、この行までをまとめて選ぶ/外す
+        const keys = cbs_ich2Tbody.map(x => x.dataset.key), a = keys.indexOf(ich2LastKey), b = keys.indexOf(cb.dataset.key);
+        if (e.shiftKey && a !== -1 && b !== -1) keys.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(k => { if (cb.checked) ich2Selected.add(k); else ich2Selected.delete(k); });
+        else if (cb.checked) ich2Selected.add(cb.dataset.key); else ich2Selected.delete(cb.dataset.key);
+        ich2LastKey = cb.dataset.key;
         ich2RenderAll();
       });
     });
@@ -2306,9 +2311,13 @@
       else visibleKeys.forEach(k => ich2Selected.delete(k));
       ich2RenderAll();
     };
-    document.querySelectorAll("#ich2BuyTbody .ich2-buy-row-check").forEach(cb => {
-      cb.addEventListener("change", () => {
-        if (cb.checked) ich2Selected.add(cb.dataset.key); else ich2Selected.delete(cb.dataset.key);
+    const cbs_ich2BuyTbody = [...document.querySelectorAll("#ich2BuyTbody .ich2-buy-row-check")];
+    cbs_ich2BuyTbody.forEach(cb => {
+      cb.addEventListener("click", e => {   // Shift を押しながらクリック → 前にクリックした行から、この行までをまとめて選ぶ/外す
+        const keys = cbs_ich2BuyTbody.map(x => x.dataset.key), a = keys.indexOf(ich2LastKey), b = keys.indexOf(cb.dataset.key);
+        if (e.shiftKey && a !== -1 && b !== -1) keys.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(k => { if (cb.checked) ich2Selected.add(k); else ich2Selected.delete(k); });
+        else if (cb.checked) ich2Selected.add(cb.dataset.key); else ich2Selected.delete(cb.dataset.key);
+        ich2LastKey = cb.dataset.key;
         ich2RenderAll();
       });
     });
@@ -3994,7 +4003,12 @@
       if (o.arch) tr.dataset.arch = "1";   // 過去シートの行(表の中は直接直せない)
       const tdc = document.createElement("td"); tdc.className = "ts3-chk";
       const cb = document.createElement("input"); cb.type = "checkbox";
-      cb.addEventListener("change", () => { if (cb.checked) p.sel.add(o.key); else p.sel.delete(o.key); tsSyncSelection(); });
+      cb.addEventListener("click", e => {   // Shift を押しながらクリック → 前にクリックした行から、この行までをまとめて選ぶ/外す
+        const keys = rowsList.map(x => x.key), a = keys.indexOf(p.lastKey), b = keys.indexOf(o.key);
+        if (e.shiftKey && a !== -1 && b !== -1) keys.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(k => { if (cb.checked) p.sel.add(k); else p.sel.delete(k); });
+        else if (cb.checked) p.sel.add(o.key); else p.sel.delete(o.key);
+        p.lastKey = o.key; tsSyncSelection();
+      });
       tdc.appendChild(cb); tr.appendChild(tdc);
       const seizou = o.get("製造番号");
       const prod = tsProductMap[seizou] || {};
