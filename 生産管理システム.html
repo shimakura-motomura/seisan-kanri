@@ -4214,7 +4214,19 @@
 
   // ===== 請求(塗装の各タブ。納品月・業者で絞って、現場ごとに「請求済」をチェック。チェックしたらすぐ保存) =====
   let tsBillPane = null, tsBillRows = [];
-  const TSB_MY_VENDOR = "小柴";   // 請求画面を開いたとき、最初に選んでおく業者(担当分)
+  // 請求画面を開いたとき、最初に選んでおく業者(塗装ごと)。その月に無ければ、次の業者(納品件数の多い順)
+  const TSB_DEFAULT_VENDOR = { "酸洗": "小柴", "研磨": "小柴", "エポ": "川熱", "FRP": "小山", "メッキ": "大森", "外装": "東洋" };
+  function tsBillVendors(keep) {
+    const vs = document.getElementById("tsBillVendor"), cur = vs.value;
+    const m = Number(document.getElementById("tsBillMonth").value) || 0;
+    const cnt = new Map();
+    tsBillRows.forEach(o => { if (tsbMonthOf(o) === m) { const n = String(o.get("業者") || "").trim(); cnt.set(n, (cnt.get(n) || 0) + 1); } });
+    const def = TSB_DEFAULT_VENDOR[tsBillPane && tsBillPane.tabKey] || "";
+    const isDef = n => !!def && n.includes(def);
+    const names = [...cnt.keys()].sort((a, b) => (isDef(b) - isDef(a)) || (cnt.get(b) - cnt.get(a)) || a.localeCompare(b, "ja"));
+    vs.innerHTML = '<option value="">全業者</option>' + names.map(n => '<option value="' + ich2Esc(n) + '">' + ich2Esc(n || "(業者なし)") + '</option>').join("");
+    vs.value = (keep && cur === "") ? "" : (keep && names.includes(cur)) ? cur : (names.find(isDef) || names.find(n => n) || names[0] || "");
+  }
   const tsbMonthOf = o => { const v = tsDateVal(o.get("完成納品")); return v === 99999999 ? 0 : Math.floor(v / 100); };   // 202610 など
   const tsbPrice = o => { const n = parseFloat(String(o.get("価格") || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
   function tsbEom(ym, add) {   // ym=202610, add=0 → 2026/10/31 / add=1 → 2026/11/30
@@ -4235,11 +4247,6 @@
       const months = [...new Set(tsBillRows.map(tsbMonthOf))].sort((a, b) => b - a);
       const ms = document.getElementById("tsBillMonth");
       ms.innerHTML = months.map(m => '<option value="' + m + '">' + (m ? Math.floor(m / 100) + "年" + (m % 100) + "月" : "日付なし") + '</option>').join("") || '<option value="">(なし)</option>';
-      const names = [...new Set(tsBillRows.map(o => String(o.get("業者") || "").trim()))].sort((a, b) => a.localeCompare(b, "ja"));
-      const vs = document.getElementById("tsBillVendor");
-      vs.innerHTML = '<option value="">全業者</option>' + names.map(n => '<option value="' + ich2Esc(n) + '">' + ich2Esc(n || "(業者なし)") + '</option>').join("");
-      const mine = names.find(n => n === TSB_MY_VENDOR) || names.find(n => n.includes(TSB_MY_VENDOR));   // 最初は担当の業者(小柴)で開く
-      vs.value = mine || "";
       // 初期値=月末締め・10日ごろまで請求処理なので、15日までは前月、16日からは今月を出す
       const td = new Date(), base = new Date(td.getFullYear(), td.getMonth() - (td.getDate() <= 15 ? 1 : 0), 1);
       const ym = base.getFullYear() * 100 + base.getMonth() + 1;
@@ -4248,6 +4255,7 @@
         ms.innerHTML = months.map(m => '<option value="' + m + '">' + (m ? Math.floor(m / 100) + "年" + (m % 100) + "月" : "日付なし") + '</option>').join("");
       }
       ms.value = String(ym);
+      tsBillVendors(false);   // 業者は、その月に納品がある業者だけ。最初はこの塗装の決まった業者
       document.getElementById("tsBillSearch").value = "";
       st.textContent = "";
       tsBillRender();
@@ -4301,7 +4309,8 @@
       if (t.dataset.all) tsBillSave(list, t.checked);
       else if (t.dataset.key) tsBillSave(list.filter(o => o.key === t.dataset.key), t.checked);
     });
-    ["tsBillMonth", "tsBillVendor", "tsBillState"].forEach(id => document.getElementById(id).addEventListener("change", tsBillRender));
+    document.getElementById("tsBillMonth").addEventListener("change", () => { tsBillVendors(true); tsBillRender(); });
+    ["tsBillVendor", "tsBillState"].forEach(id => document.getElementById(id).addEventListener("change", tsBillRender));
     document.getElementById("tsBillSearch").addEventListener("input", tsBillRender);
     const ov = document.getElementById("tsBillOverlay"); let down = false;
     ov.addEventListener("mousedown", e => { down = e.target === ov; });
