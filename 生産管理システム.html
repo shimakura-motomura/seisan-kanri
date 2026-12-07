@@ -1390,8 +1390,7 @@
           </div>
           <div class="od-warn" id="odWarn" hidden></div>
           <label class="od-memo-l">赤枠のメモ(書いたときだけ印刷されます)<textarea id="odMemo" rows="3" placeholder="持込8/19、引取予定9/10でお願いします。"></textarea></label>
-          <table class="od"><colgroup><col style="width:90px"><col style="width:150px"><col style="width:110px"><col><col style="width:70px"><col style="width:70px"><col style="width:170px"></colgroup>
-            <thead><tr><th>製造番号</th><th>現場名</th><th>品名</th><th>詳細</th><th>持込日</th><th>引取日</th><th>仕様</th></tr></thead><tbody id="odRows"></tbody></table>
+          <table class="od"><colgroup id="odCols"></colgroup><thead id="odHead"></thead><tbody id="odRows"></tbody></table>
           <div class="ks-note" style="padding:6px 0">どの欄も直せます。空いている行には、文章などを自由に書けます(印刷にそのまま出ます)。</div>
         </div>
         <div class="ich2-edit-foot">
@@ -4392,8 +4391,25 @@
   }
   // ===== 注文書(エポ:川熱・防蝕) =====
   // 塗装画面で行を選んで「注文書」→ 内容を確かめて直す → 印刷・PDF。印刷したら、その行に「注文日」を記録する(二重注文を防ぐ)
-  const OD_TABS = ["エポ"];
-  const OD_VENDOR = [["防蝕", "東京防蝕工業㈱"], ["川熱", "㈱川熱"]];   // 業者欄の短い名前 → 注文書の宛先
+  // タブごとの注文書の形。cols: [見出し, 画面の幅px, 印刷の幅%, 初期値]
+  const OD_CFG = {
+    "エポ": {
+      vendors: [["防蝕", "東京防蝕工業㈱"], ["川熱", "㈱川熱"]],   // 業者欄の短い名前 → 注文書の宛先
+      cols: [["製造番号", 90, 9, o => o.get("製造番号")], ["現場名", 150, 16, o => o.get("現場名")], ["品名", 110, 10, o => o.get("品名")], ["詳細", 0, 25, o => o.get("寸法")],
+        ["持込日", 70, 8, o => odMD(o.get("搬入予定")) || "後日"], ["引取日", 70, 8, o => odMD(o.get("完成日")) || "後日"], ["仕様", 170, 24, o => odSpec(o)]],
+    },
+    "メッキ": {
+      vendors: [["大森", "㈱大森工業野田"], ["新生", "㈱新生鍍金工業"]],
+      cols: [["製造番号", 90, 9, o => o.get("製造番号")], ["現場名", 150, 13, o => o.get("現場名")], ["品名", 130, 10, o => odMkHin(o)], ["詳細", 0, 52, o => String(o.get("内容") || "").trim() || o.get("寸法")],
+        ["持込日", 70, 8, o => odMD(o.get("搬入予定")) || "後日"], ["引取日", 70, 8, o => odMD(o.get("完成日")) || "後日"]],
+    },
+  };
+  const OD_TABS = Object.keys(OD_CFG);
+  // メッキの品名の初期値:部位(架台・脚など)+(品名)。例:架台(熱交)
+  function odMkHin(o) {
+    const b = String(o.get("部位") || "").trim(), h = String(o.get("品名") || "").trim().replace(/熱交換器/, "熱交");
+    return b ? b + "（" + h + "）" : h;
+  }
   const OD_ROWS = 12;
   const od = { src: [] };
   const odMD = v => { const d = tsCalDate(v); return d ? d.m + "/" + d.d : ""; };
@@ -4408,9 +4424,9 @@
       .sort((a, b) => String(a.get("製造番号")).localeCompare(String(b.get("製造番号")), "ja", { numeric: true }));
     if (!objs.length) return;
     if (objs.length > OD_ROWS) { alert("1枚に入るのは " + OD_ROWS + "行までです。選ぶ行を減らしてください。"); return; }
-    od.src = objs;
+    od.src = objs; od.cfg = OD_CFG[p.tabKey];
     const vendors = [...new Set(objs.map(o => String(o.get("業者") || "").trim()))];
-    const hit = OD_VENDOR.find(([k]) => vendors[0] && vendors[0].includes(k));
+    const hit = od.cfg.vendors.find(([k]) => vendors[0] && vendors[0].includes(k));
     document.getElementById("odTo").value = hit ? hit[1] : (vendors[0] || "");
     const nd = new Date(); document.getElementById("odDate").value = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
     document.getElementById("odMemo").value = "";
@@ -4421,12 +4437,11 @@
     if (done.length) warn.push("注文済みの行があります:" + done.map(o => o.get("製造番号") + "(" + odMD(o.get("注文日")) + ")").join("、"));
     const w = document.getElementById("odWarn"); w.textContent = warn.join(" "); w.hidden = !warn.length;
     const cell = v => '<td><input value="' + ich2Esc(v == null ? "" : v) + '"></td>';
+    const cols = od.cfg.cols;
+    document.getElementById("odCols").innerHTML = cols.map(c => c[1] ? '<col style="width:' + c[1] + 'px">' : "<col>").join("");
+    document.getElementById("odHead").innerHTML = "<tr>" + cols.map(c => "<th>" + c[0] + "</th>").join("") + "</tr>";
     let h = "";
-    for (let i = 0; i < OD_ROWS; i++) {
-      const o = objs[i];
-      h += "<tr>" + (o ? cell(o.get("製造番号")) + cell(o.get("現場名")) + cell(o.get("品名")) + cell(o.get("寸法")) + cell(odMD(o.get("搬入予定")) || "後日") + cell(odMD(o.get("完成日")) || "後日") + cell(odSpec(o))
-        : cell("") + cell("") + cell("") + cell("") + cell("") + cell("") + cell("")) + "</tr>";
-    }
+    for (let i = 0; i < OD_ROWS; i++) { const o = objs[i]; h += "<tr>" + cols.map(c => cell(o ? c[3](o) : "")).join("") + "</tr>"; }
     document.getElementById("odRows").innerHTML = h;
     document.getElementById("odStatus").textContent = "";
     document.getElementById("odOverlay").hidden = false;
@@ -4449,8 +4464,8 @@
       '.dt{text-align:right;margin-top:6px}</style></head><body><h1><span>注文書</span></h1>' +
       '<div class="hd"><div class="to">' + e(v("odTo")) + '　様</div>' + (memo ? '<div class="memo">' + e(memo) + '</div>' : '<div class="sp"></div>') +
       '<div class="me">㈱島倉鉄工所<table><tr><td>承認</td><td>作成</td></tr><tr><td class="n">' + e(v("odAppr")) + '</td><td class="n">' + e(v("odMaker")) + '</td></tr></table></div></div>' +
-      '<div class="lead">下記の通りご注文いたします。</div><table class="l"><colgroup><col style="width:9%"><col style="width:16%"><col style="width:10%"><col style="width:25%"><col style="width:8%"><col style="width:8%"><col style="width:24%"></colgroup>' +
-      '<tr><th>製造番号</th><th>現場名</th><th>品名</th><th>詳細</th><th>持込日</th><th>引取日</th><th>仕様</th></tr>' +
+      '<div class="lead">下記の通りご注文いたします。</div><table class="l"><colgroup>' + od.cfg.cols.map(c => '<col style="width:' + c[2] + '%">').join("") + '</colgroup>' +
+      '<tr>' + od.cfg.cols.map(c => "<th>" + c[0] + "</th>").join("") + '</tr>' +
       rows.map(r => "<tr>" + r.map(c => "<td>" + e(c) + "</td>").join("") + "</tr>").join("") +
       '</table><div class="dt">' + date.y + "/" + date.m + "/" + date.d + '</div></body></html>';
     const fr = document.createElement("iframe");
