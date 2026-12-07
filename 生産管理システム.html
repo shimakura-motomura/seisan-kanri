@@ -4359,6 +4359,7 @@
     if (!p) return [];
     const g = new Map();
     p.all.forEach(o => {
+      if (!String(o.get("業者") || "").includes("大森")) return;   // スケジュールは大森だけ(新生などは社内便で対応するので出さない)
       [["搬入予定", "持込"], ["完成日", "引取"]].forEach(([col, kubun]) => {
         const d = tsCalDate(o.get(col)); if (!d) return;
         const genba = String(o.get("現場名") || "").trim(), k = tsDKey(d.y, d.m, d.d) + "|" + kubun + "|" + genba;
@@ -4438,7 +4439,7 @@
       }
       html += '</div>';
     }
-    html += '<div class="ts3-cal-legend"><span><i style="background:#fff;border:1px dashed #c87a12"></i>点線=メッキ一覧の持込・完成</span><span><i style="background:#fdecd0"></i>横持日</span><span><i style="background:#f5dedb"></i>祝日</span><span><i style="border:2px solid #c0392b"></i>' + fmtKg(TS_BIG_KG) + 'kg超=大型車両</span><span>日付の空きをクリック→予定追加 ／ 「kg」の欄をクリック→重量を入力</span></div>';
+    html += '<div class="ts3-cal-legend"><span><i style="background:#fff;border:1px dashed #c87a12"></i>点線=メッキ一覧(大森)の持込・完成</span><span><i style="background:#fdecd0"></i>横持日</span><span><i style="background:#f5dedb"></i>祝日</span><span><i style="border:2px solid #c0392b"></i>' + fmtKg(TS_BIG_KG) + 'kg超=大型車両</span><span>日付の空きをクリック→予定追加 ／ 「kg」の欄をクリック→重量を入力</span></div>';
     box.innerHTML = html;
     box.querySelectorAll(".ts3-cal-day[data-date]").forEach(el => el.addEventListener("click", () => tsOpenSched(el.dataset.date)));
     box.querySelectorAll(".ts3-cal-kg").forEach(el => el.addEventListener("click", ev => { ev.stopPropagation(); tsEditLoad(el); }));
