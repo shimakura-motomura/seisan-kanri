@@ -1224,7 +1224,7 @@
           </div>
           <select class="ts3-sort" id="tsVendor" title="業者で絞り込み"><option value="">全業者</option></select>
           <select class="ts3-sort" id="tsSort" title="並び順">
-            <option value="nouki">納期順</option><option value="seiban">製造番号順</option><option value="genba">現場名順</option><option value="yotei">予定順</option><option value="juken">検完順</option>
+            <option value="yotei">予定順</option><option value="nouki">納期順</option><option value="seiban">製造番号順</option><option value="genba">現場名順</option><option value="juken">検完順</option>
           </select>
           <span class="ts3-count-label" id="tsListStatus">読み込み中...</span>
         </div>
@@ -1240,7 +1240,7 @@
           </div>
           <select class="ts3-sort" id="tsVendor2" title="業者で絞り込み"><option value="">全業者</option></select>
           <select class="ts3-sort" id="tsSort2" title="並び順">
-            <option value="nouki">納期順</option><option value="seiban">製造番号順</option><option value="genba">現場名順</option><option value="yotei">予定順</option><option value="juken">検完順</option>
+            <option value="yotei">予定順</option><option value="nouki">納期順</option><option value="seiban">製造番号順</option><option value="genba">現場名順</option><option value="juken">検完順</option>
           </select>
           <span class="ts3-paint-cfg" id="tsPaintCfg" hidden title="斗缶1缶あたりのリットル数(容量の仮定)">斗缶＝<input type="text" id="tsPaintTokan" value="16" inputmode="decimal">L</span>
           <span class="ts3-cal-nav" id="tsCalNav" hidden>
@@ -3560,8 +3560,8 @@
   };
   // 酸洗(左)・研磨(右)それぞれが、自分の検索・絞り込み・並び順・選択を持つ
   const TSP = {
-    main: { name: "main", ids: TS_IDS.main, tabKey: null, query: "", status: "open", sort: "nouki", vendor: "", vendorTab: null, sel: new Set(), all: [], rows: [], archAll: [], archTab: null },
-    sub:  { name: "sub",  ids: TS_IDS.sub,  tabKey: null, query: "", status: "open", sort: "nouki", vendor: "", vendorTab: null, sel: new Set(), all: [], rows: [], archAll: [], archTab: null },
+    main: { name: "main", ids: TS_IDS.main, tabKey: null, query: "", status: "open", sort: "yotei", vendor: "", vendorTab: null, sel: new Set(), all: [], rows: [], archAll: [], archTab: null },
+    sub:  { name: "sub",  ids: TS_IDS.sub,  tabKey: null, query: "", status: "open", sort: "yotei", vendor: "", vendorTab: null, sel: new Set(), all: [], rows: [], archAll: [], archTab: null },
   };
   const tsEl = (p, k) => document.getElementById(p.ids[k]);
   let tsModalTab = null;
@@ -3825,13 +3825,13 @@
       let d = 0;
       if (p.sort === "seiban") d = cmpTxt(a.get("製造番号"), b.get("製造番号"));
       else if (p.sort === "genba") d = cmpTxt(a.get("現場名"), b.get("現場名"));
-      else if (p.sort === "yotei") d = tsDateVal(a.get("搬入予定")) - tsDateVal(b.get("搬入予定"));
+      else if (p.sort === "yotei") d = (tsDateVal(a.get("搬入予定")) - tsDateVal(b.get("搬入予定"))) || (tsDateVal(a.get("納期")) - tsDateVal(b.get("納期"))) || cmpTxt(a.get("製造番号"), b.get("製造番号"));   // ①予定 ②納期 ③製造番号
       else if (p.sort === "juken") {   // 検完の日付が早い順(空欄は最後)。同じ日は納期順
         const jv = o => { const t = new Date(String((tsProductMap[o.get("製造番号")] || {}).juken || "")).getTime(); return isNaN(t) ? Infinity : t; };
         const ja = jv(a), jb = jv(b);
         d = ja === jb ? (tsDateVal(a.get("納期")) - tsDateVal(b.get("納期"))) : (ja < jb ? -1 : 1);
       }
-      else d = tsDateVal(a.get("納期")) - tsDateVal(b.get("納期"));
+      else d = (tsDateVal(a.get("納期")) - tsDateVal(b.get("納期"))) || cmpTxt(a.get("製造番号"), b.get("製造番号"));
       return d || a.rowIndex - b.rowIndex;
     });
     let archNote = "";
