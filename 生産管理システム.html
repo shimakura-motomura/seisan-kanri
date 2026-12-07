@@ -84,6 +84,27 @@
   #skHomeMsg.error { display: block; color: #b00020; }
   #bgBadge { position: fixed; right: 16px; bottom: 72px; z-index: 500; background: #201e1d; color: #fff; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
   #bgBadge[hidden] { display: none; }
+  /* 小柴 納品書・請求書 */
+  .ks-tabs { display: inline-flex; border: 1px solid var(--color-divider); }
+  .ks-tabs button { font: inherit; font-size: 13px; padding: 4px 14px; border: none; background: var(--color-neutral-100); cursor: pointer; }
+  .ks-tabs button.on { background: var(--color-accent); color: #fff; font-weight: 700; }
+  .ks-tpl { font-size: 12px; color: var(--color-neutral-600); }
+  .ks-tpl.ng { color: #b00020; font-weight: 700; }
+  .ks-tpl-btn { font-size: 12px; padding: 3px 10px; border: 1px solid var(--color-divider); background: #fff; cursor: pointer; }
+  .ks-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 16px; background: #faf7f5; border-bottom: 1px solid var(--color-divider); font-size: 12px; }
+  .ks-add input { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--color-neutral-400); }
+  .ks-day { margin: 12px 16px 4px; }
+  .ks-day h4 { margin: 0 0 4px; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  .ks-day h4 button, .ks-gen { font: inherit; font-size: 12px; font-weight: 700; padding: 3px 12px; border: none; background: var(--color-accent); color: #fff; cursor: pointer; }
+  table.ks { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+  table.ks th { background: #f0f0f0; font-weight: 700; font-size: 12px; text-align: left; padding: 3px 6px; border: 1px solid var(--color-divider); }
+  table.ks td { padding: 3px 6px; border: 1px solid var(--color-divider); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.ks td.r, table.ks th.r { text-align: right; }
+  table.ks tr.ks-ex td { background: #fffbe6; }
+  table.ks tr.ks-sum td { font-weight: 700; background: #faf7f5; }
+  table.ks input { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 2px 4px; border: 1px solid var(--color-neutral-400); }
+  .ks-x { border: none; background: none; color: #b00020; cursor: pointer; font-size: 14px; padding: 0 4px; }
+  .ks-note { padding: 8px 16px; font-size: 12px; color: var(--color-neutral-600); }
   .sk-resend-btn { margin-left: 8px; padding: 4px 12px; font-size: 13px; font-weight: 700; color: #fff; background: #b00020; border: none; border-radius: 4px; cursor: pointer; }
   .sk-resend-btn:disabled { opacity: .6; cursor: default; }
   .sk-wrap { width: min(980px, 100%); margin: 10px auto 0; }
@@ -1336,7 +1357,25 @@
         <div class="ich2-edit-foot">
           <span class="ich2-edit-hint" id="tsBillHint">チェックすると、すぐ保存されます</span>
           <span class="ich2-edit-status" id="tsBillStatus"></span>
+          <button type="button" class="ich2-edit-save" id="tsBillKsBtn" title="小柴さんの納品書(納品日ごと)と、月末の請求書Excelを作ります">小柴 納品書・請求書</button>
           <button type="button" class="ich2-edit-cancel" id="tsBillCloseBtn">閉じる</button>
+        </div>
+      </div>
+    </div>
+    <!-- 小柴(ケミカルコウケン)の納品書・請求書。小柴さんはPCを使わないので、こちらで作る -->
+    <div class="ich2-edit-overlay" id="ksOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(1150px,96vw);max-height:92vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">小柴 納品書・請求書</span><span class="sub" id="ksSub">酸洗・研磨で業者が小柴の行(納品日ごと)</span></div>
+        <div class="tsb-filter">
+          <label>納品月 <select id="ksMonth"></select></label>
+          <span class="ks-tabs"><button type="button" data-ks="nouhin" class="on">納品書</button><button type="button" data-ks="seikyu">請求書</button></span>
+          <span class="ks-tpl" id="ksTplState"></span>
+          <label class="ks-tpl-btn">ひな形を登録<input type="file" id="ksTplFile" accept=".xlsx" hidden></label>
+        </div>
+        <div class="ich2-edit-body" id="ksBody" style="overflow:auto;flex:1;"></div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status" id="ksStatus"></span>
+          <button type="button" class="ich2-edit-cancel" id="ksCloseBtn">閉じる</button>
         </div>
       </div>
     </div>
@@ -4306,6 +4345,264 @@
       if (todo.some(o => o.arch)) tsArchCache = null;   // 次に開いたとき読み直す
     }, () => { todo.forEach((o, k) => { o.set("請求済", olds[k][0]); o.set("請求日", olds[k][1]); }); tsBillRender(); });
   }
+  // ===== 小柴(ケミカルコウケン)の納品書・請求書 =====
+  // 酸洗・研磨で業者が「小柴」の行を、納品日ごとに1枚の納品書にする。塗装画面に無い品物は「小柴追加」シートに足す。
+  // 月末は、会社指定の請求書Excel(ひな形)に、納品書1枚を1行として書き込んでダウンロードする。
+  // ひな形と差出人(小柴さんの社名・住所など)は公開されているこのページには入れず、このPCのブラウザにだけ保存する。
+  const KS_VENDOR = "小柴", KS_TABS = ["酸洗", "研磨"], KS_TPL_KEY = "ksSeikyuTpl", KS_NAME_KEY = "ksVendorName";
+  const ks = { rows: [], extras: [], view: "nouhin", seikyuName: {} };
+  const ksYm = d => d.y * 100 + d.m;
+  const ksMD = d => d.m + "/" + d.d;
+  function ksLsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function ksLsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+
+  async function ksOpen() {
+    const ov = document.getElementById("ksOverlay"), st = document.getElementById("ksStatus");
+    ov.hidden = false; st.textContent = "読み込み中..."; document.getElementById("ksBody").innerHTML = "";
+    try {
+      const vals = await ich2FetchSheetsRanges(["塗装_酸洗", "塗装_研磨", "塗装_過去"]);
+      const exVals = await ich2FetchSheetsRanges(["小柴追加"]).catch(() => [[]]);
+      const rows = [];
+      const take = (v, tabOf) => {
+        const h = v[0] || [], c = n => h.indexOf(n), g = (r, n) => { const k = c(n); return k === -1 ? "" : String(r[k] == null ? "" : r[k]).trim(); };
+        v.slice(1).forEach(r => {
+          const tab = tabOf(r, g); if (!tab) return;
+          if (!g(r, "業者").includes(KS_VENDOR)) return;
+          const d = tsCalDate(g(r, "完成納品")); if (!d) return;
+          rows.push({ tab, d, no: g(r, "製造番号"), genba: g(r, "現場名"), hinmei: g(r, "品名"), shousai: g(r, "寸法"),
+            price: parseFloat(g(r, "価格").replace(/[^0-9.]/g, "")) || 0 });
+        });
+      };
+      take(vals[0] || [], () => "酸洗"); take(vals[1] || [], () => "研磨");
+      take(vals[2] || [], (r, g) => KS_TABS.includes(g(r, "タブ")) ? g(r, "タブ") : "");
+      ks.rows = rows;
+      ks.extras = ((exVals && exVals[0]) || []).slice(1).filter(r => r[0]).map(r => ({ id: String(r[0]), d: tsCalDate(r[1]), genba: String(r[2] || ""), hinmei: String(r[3] || ""), shousai: String(r[4] || ""), price: parseFloat(String(r[5] || "").replace(/[^0-9.]/g, "")) || 0 })).filter(e => e.d);
+      // 月:15日までは前月、16日からは今月(請求画面と同じ)
+      const td = new Date(), base = new Date(td.getFullYear(), td.getMonth() - (td.getDate() <= 15 ? 1 : 0), 1);
+      const ym = base.getFullYear() * 100 + base.getMonth() + 1;
+      const months = [...new Set(ks.rows.map(o => ksYm(o.d)).concat(ks.extras.map(e => ksYm(e.d)), [ym]))].sort((a, b) => b - a);
+      const ms = document.getElementById("ksMonth");
+      ms.innerHTML = months.map(m => '<option value="' + m + '">' + Math.floor(m / 100) + "年" + (m % 100) + "月</option>").join("");
+      ms.value = String(ym);
+      st.textContent = "";
+      ksRender();
+    } catch (e) { st.textContent = "読み込めませんでした: " + e.message; }
+  }
+  // その月の納品日ごとのまとまり [{key, d, lines:[...], sum}]
+  function ksDays() {
+    const m = Number(document.getElementById("ksMonth").value) || 0, map = new Map();
+    const put = (d, line) => { const k = tsDKey(d.y, d.m, d.d); if (!map.has(k)) map.set(k, { key: k, d, lines: [] }); map.get(k).lines.push(line); };
+    ks.rows.filter(o => ksYm(o.d) === m).sort((a, b) => String(a.no).localeCompare(String(b.no), "ja", { numeric: true })).forEach(o => put(o.d, o));
+    ks.extras.filter(e => ksYm(e.d) === m).forEach(e => put(e.d, Object.assign({ ex: true }, e)));
+    return [...map.values()].sort((a, b) => (a.d.d - b.d.d)).map(g => Object.assign(g, { sum: g.lines.reduce((s, l) => s + l.price, 0) }));
+  }
+  function ksTplState() {
+    const el = document.getElementById("ksTplState"), name = ksLsGet(KS_NAME_KEY), has = !!ksLsGet(KS_TPL_KEY);
+    el.textContent = has ? "ひな形:登録済み(" + (name || "社名なし") + ")" : "ひな形が未登録です。右のボタンで、請求書のExcel(いただいたもの)を1度だけ登録してください";
+    el.className = "ks-tpl" + (has ? "" : " ng");
+  }
+  function ksRender() {
+    ksTplState();
+    document.querySelectorAll("#ksOverlay .ks-tabs button").forEach(b => b.classList.toggle("on", b.dataset.ks === ks.view));
+    const body = document.getElementById("ksBody"), days = ksDays(), yen = n => n ? Number(n).toLocaleString() : "";
+    const total = days.reduce((s, g) => s + g.sum, 0);
+    document.getElementById("ksSub").textContent = "納品書 " + days.length + "枚 / 合計 " + total.toLocaleString() + "円(税抜)";
+    let h = "";
+    if (ks.view === "nouhin") {
+      h += '<div class="ks-add"><b>塗装画面に無い品物を足す</b>納品日<input id="ksAddD" style="width:70px" placeholder="11/11">現場名<input id="ksAddG" style="width:130px">品名<input id="ksAddH" style="width:120px" placeholder="フタ">詳細<input id="ksAddS" style="width:160px" placeholder="高砂 フタ 2枚">価格<input id="ksAddP" style="width:80px" inputmode="numeric"><button type="button" class="ks-gen" id="ksAddBtn">行を足す</button></div>';
+      if (!days.length) h += '<div class="ks-note">この月に、小柴の納品(塗装画面の「納品」に日付が入った行)はありません。</div>';
+      days.forEach(g => {
+        h += '<div class="ks-day"><h4>' + ksMD(g.d) + '(' + "日月火水木金土"[new Date(g.d.y, g.d.m - 1, g.d.d).getDay()] + ') 納品書 <span style="font-weight:400;font-size:12px;">' + g.lines.length + '行 / ' + g.sum.toLocaleString() + '円</span><button type="button" data-ksprint="' + g.key + '">印刷・PDF</button></h4>';
+        h += '<table class="ks"><colgroup><col style="width:90px"><col style="width:170px"><col style="width:130px"><col><col style="width:90px"><col style="width:70px"><col style="width:30px"></colgroup><tr><th>製造番号</th><th>現場名</th><th>品名</th><th>詳細</th><th class="r">価格</th><th>酸洗日</th><th></th></tr>';
+        g.lines.forEach(l => {
+          h += '<tr class="' + (l.ex ? "ks-ex" : "") + '"><td>' + ich2Esc(l.no || "") + '</td><td title="' + ich2Esc(l.genba) + '">' + ich2Esc(l.genba) + '</td><td>' + ich2Esc(l.hinmei) + '</td><td title="' + ich2Esc(l.shousai) + '">' + ich2Esc(l.shousai) + (l.tab === "研磨" ? ' <span style="color:#888">(研磨)</span>' : "") + '</td><td class="r">' + yen(l.price) + '</td><td>' + ksMD(g.d) + '</td><td>' + (l.ex ? '<button type="button" class="ks-x" title="この行を消す" data-ksdel="' + ich2Esc(l.id) + '">×</button>' : "") + '</td></tr>';
+        });
+        h += '</table></div>';
+      });
+      h += '<div class="ks-note">価格は塗装画面の「価格」です。違っていたら塗装画面で直してください。黄色の行は、ここで足した品物です。</div>';
+    } else {
+      const nd = new Date(Math.floor(Number(document.getElementById("ksMonth").value) / 100), Number(document.getElementById("ksMonth").value) % 100, 1);
+      h += '<div class="ks-add"><b>請求書の日付</b><input id="ksIssue" style="width:100px" value="' + (ks.issue || (nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/1")) + '"><span>納品書1枚を1行にします。品名は直せます。</span><button type="button" class="ks-gen" id="ksXlsxBtn">Excelを作る</button></div>';
+      h += '<table class="ks" style="margin:10px 16px;width:calc(100% - 32px)"><colgroup><col style="width:50px"><col style="width:50px"><col><col style="width:60px"><col style="width:60px"><col style="width:110px"></colgroup><tr><th>月</th><th>日</th><th>品名</th><th class="r">数量</th><th>重量</th><th class="r">金額</th></tr>';
+      days.forEach(g => {
+        const def = [...new Set(g.lines.map(l => l.ex ? (l.hinmei || l.shousai) : l.genba).filter(Boolean))].join("、");
+        h += '<tr><td>' + g.d.m + '</td><td>' + g.d.d + '</td><td><input data-ksname="' + g.key + '" value="' + ich2Esc(ks.seikyuName[g.key] != null ? ks.seikyuName[g.key] : def) + '"></td><td class="r">1</td><td>1式</td><td class="r">' + g.sum.toLocaleString() + '</td></tr>';
+      });
+      h += '<tr class="ks-sum"><td colspan="5" class="r">納品総合計</td><td class="r">' + total.toLocaleString() + '</td></tr><tr class="ks-sum"><td colspan="5" class="r">消費税(10%)</td><td class="r">' + Math.round(total * 0.1).toLocaleString() + '</td></tr><tr class="ks-sum"><td colspan="5" class="r">税込請求額</td><td class="r">' + Math.round(total * 1.1).toLocaleString() + '</td></tr></table>';
+      if (days.length > 24) h += '<div class="ks-note" style="color:#b00020">1ページに入るのは24行までです。25行目からは入りません。</div>';
+    }
+    body.innerHTML = h;
+  }
+  function ksAddExtra() {
+    const v = id => document.getElementById(id).value.trim();
+    const ds = ich2NormalizeDateInput(v("ksAddD")), d = tsCalDate(ds), price = parseFloat(v("ksAddP").replace(/[^0-9.]/g, "")) || 0;
+    if (!d) { alert("納品日を 11/11 のように入れてください"); return; }
+    if (!v("ksAddH") && !v("ksAddS")) { alert("品名か詳細を入れてください"); return; }
+    const ex = { id: "tmp" + Date.now(), d, genba: v("ksAddG"), hinmei: v("ksAddH"), shousai: v("ksAddS"), price };
+    ks.extras.push(ex);
+    const ms = document.getElementById("ksMonth"), ym = ksYm(d);
+    if (![...ms.options].some(o => o.value === String(ym))) { ms.insertAdjacentHTML("beforeend", '<option value="' + ym + '">' + d.y + "年" + d.m + "月</option>"); }
+    ms.value = String(ym);
+    ksRender();
+    bgSave("小柴の追加の品物", async () => {
+      const r = await tsPost({ type: "addKoshibaExtra", nouhin: ds, genba: ex.genba, hinmei: ex.hinmei, shousai: ex.shousai, kakaku: price });
+      ex.id = r.id || ex.id;
+    }, () => { ks.extras = ks.extras.filter(e => e !== ex); ksRender(); });
+  }
+  function ksDelExtra(id) {
+    const ex = ks.extras.find(e => e.id === id); if (!ex) return;
+    if (!confirm("「" + (ex.shousai || ex.hinmei) + "」の行を消します。よろしいですか?")) return;
+    ks.extras = ks.extras.filter(e => e !== ex); ksRender();
+    bgSave("小柴の追加の品物の削除", () => tsPost({ type: "deleteKoshibaExtra", id }), () => { ks.extras.push(ex); ksRender(); });
+  }
+  // 納品書を印刷(「PDFに保存」でPDFにもできる)。A4横、いただいた納品書と同じ形
+  function ksPrint(key) {
+    const g = ksDays().find(x => x.key === key); if (!g) return;
+    const name = (ksLsGet(KS_NAME_KEY) || "").trim();
+    if (!name) { alert("差出人(小柴さんの社名)は、請求書のひな形から読みます。先に「ひな形を登録」で、請求書のExcelを登録してください。"); return; }
+    const e = s => ich2Esc(s == null ? "" : s), yen = n => n ? Number(n).toLocaleString() : "";
+    const nameLines = name.split(/[\s　]+/).filter(Boolean);
+    const rows = g.lines.slice();
+    while (rows.length < 12) rows.push(null);
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>納品書' + String(g.d.y).slice(2) + String(g.d.m).padStart(2, "0") + String(g.d.d).padStart(2, "0") + '</title><style>' +
+      '@page{size:A4 landscape;margin:14mm 16mm}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:11pt;color:#000;margin:0}' +
+      'h1{text-align:center;font-size:17pt;font-weight:500;margin:0 0 18px}h1 span{border-bottom:1.5px solid #000;padding:0 4px}' +
+      '.to{font-size:14pt;margin:0 0 6px}.from{text-align:right;line-height:2}.lead{margin:6px 0 4px}' +
+      'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;height:24px;padding:0 6px;font-size:10.5pt;white-space:nowrap;overflow:hidden}' +
+      'th{font-weight:700;background:#f2f2f2}td.c{text-align:center}td.r{text-align:right}.dt{text-align:right;margin-top:6px}' +
+      '</style></head><body><h1><span>納品書</span></h1><div class="to">島倉鉄工所　様</div><div class="from">' + nameLines.map(e).join("<br>") + '</div>' +
+      '<div class="lead">下記の通り納品いたします。</div><table><colgroup><col style="width:10%"><col style="width:16%"><col style="width:11%"><col style="width:42%"><col style="width:11%"><col style="width:10%"></colgroup>' +
+      '<tr><th>製造番号</th><th>現場名</th><th>品名</th><th>詳細</th><th>価格</th><th>酸洗日</th></tr>' +
+      rows.map(l => l ? '<tr><td class="c">' + e(l.no) + '</td><td class="c">' + e(l.genba) + '</td><td class="c">' + e(l.hinmei) + '</td><td class="c">' + e(l.shousai) + '</td><td class="r">' + yen(l.price) + '</td><td class="c">' + ksMD(g.d) + '</td></tr>' : '<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join("") +
+      '</table><div class="dt">' + g.d.y + "/" + g.d.m + "/" + g.d.d + '</div></body></html>';
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+  }
+  // ---- 請求書Excel(ひな形に書き込む) ----
+  function ksLoadJsZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    return new Promise((ok, ng) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+      sc.onload = () => ok(window.JSZip); sc.onerror = () => ng(new Error("Excelを作る部品を読み込めませんでした(ネットワークを確認してください)"));
+      document.head.appendChild(sc);
+    });
+  }
+  const ksXmlEsc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  async function ksSheetPath(zip, sheetName) {
+    const wb = await zip.file("xl/workbook.xml").async("string"), rels = await zip.file("xl/_rels/workbook.xml.rels").async("string");
+    const m = wb.match(new RegExp('<sheet [^>]*name="' + sheetName + '"[^>]*r:id="(rId\\d+)"'));
+    if (!m) throw new Error("ひな形に「" + sheetName + "」シートがありません");
+    const t = rels.match(new RegExp('Id="' + m[1] + '"[^>]*Target="([^"]+)"')) || rels.match(new RegExp('Target="([^"]+)"[^>]*Id="' + m[1] + '"'));
+    return "xl/" + t[1].replace(/^\/?xl\//, "");
+  }
+  async function ksReadCell(zip, path, ref) {
+    const xml = await zip.file(path).async("string");
+    const m = xml.match(new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>(.*?)</c>)'));
+    if (!m || !m[2]) return "";
+    const v = (m[2].match(/<v>(.*?)<\/v>/) || [])[1];
+    if (/t="s"/.test(m[1]) && v != null) {
+      const ss = await zip.file("xl/sharedStrings.xml").async("string");
+      const si = (ss.split(/<si>/).slice(1)[Number(v)] || "").replace(/<rPh[\s\S]*?<\/rPh>/g, "");   // ふりがな(コシバキンサク等)は除く
+      return (si.match(/<t[^>]*>([^<]*)<\/t>/g) || []).map(t => t.replace(/<[^>]+>/g, "")).join("");
+    }
+    if (/t="inlineStr"/.test(m[1])) return (m[2].match(/<t[^>]*>([^<]*)<\/t>/) || [])[1] || "";
+    return v || "";
+  }
+  // セルの値を書き換える(書式はそのまま)。val: null=空 / number / string / {f:式, v:値}
+  function ksSetCell(xml, ref, val) {
+    const re = new RegExp('<c r="' + ref + '"([^>]*?)(?:/>|>.*?</c>)');
+    const m = xml.match(re); if (!m) throw new Error("ひな形のセル " + ref + " が見つかりません");
+    const s = (m[1].match(/\ss="\d+"/) || [""])[0];
+    let c;
+    if (val == null || val === "") c = '<c r="' + ref + '"' + s + '/>';
+    else if (typeof val === "number") c = '<c r="' + ref + '"' + s + '><v>' + val + '</v></c>';
+    else if (typeof val === "object") c = '<c r="' + ref + '"' + s + '><f>' + val.f + '</f><v>' + val.v + '</v></c>';
+    else c = '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t>' + ksXmlEsc(val) + '</t></is></c>';
+    return xml.replace(re, c);
+  }
+  async function ksMakeXlsx() {
+    const b64 = ksLsGet(KS_TPL_KEY);
+    if (!b64) { alert("先に「ひな形を登録」で、請求書のExcelを登録してください。"); return; }
+    const issue = tsCalDate(ich2NormalizeDateInput(document.getElementById("ksIssue").value.trim()));
+    if (!issue) { alert("請求書の日付を 2026/12/1 のように入れてください"); return; }
+    const days = ksDays().slice(0, 24);
+    if (!days.length) { alert("この月の納品がありません"); return; }
+    const st = document.getElementById("ksStatus"); st.textContent = "Excelを作っています...";
+    try {
+      const JSZip = await ksLoadJsZip(), zip = await JSZip.loadAsync(b64, { base64: true });
+      const path = await ksSheetPath(zip, "請求書");
+      let x = await zip.file(path).async("string");
+      for (let r = 20; r <= 43; r++) ["A", "B", "C", "V", "Y", "AB", "AF", "AK"].forEach(col => { x = ksSetCell(x, col + r, null); });
+      let sum = 0;
+      days.forEach((g, i) => {
+        const r = 20 + i, nm = ks.seikyuName[g.key] != null ? ks.seikyuName[g.key] : document.querySelector('[data-ksname="' + g.key + '"]').value;
+        x = ksSetCell(x, "A" + r, g.d.m); x = ksSetCell(x, "B" + r, g.d.d); x = ksSetCell(x, "C" + r, nm);
+        x = ksSetCell(x, "V" + r, 1); x = ksSetCell(x, "Y" + r, "1式"); x = ksSetCell(x, "AB" + r, g.sum);
+        x = ksSetCell(x, "AF" + r, { f: "AB" + r, v: g.sum }); sum += g.sum;
+      });
+      const tax = sum * 0.1;
+      x = ksSetCell(x, "AC5", (Date.UTC(issue.y, issue.m - 1, issue.d) - Date.UTC(1899, 11, 30)) / 864e5);
+      x = ksSetCell(x, "AF44", { f: "SUM(AF20:AJ43)", v: sum }); x = ksSetCell(x, "AF45", { f: "AF44", v: sum });
+      x = ksSetCell(x, "AF46", { f: "AF45*0.1", v: tax }); x = ksSetCell(x, "AK45", { f: "AF45+AF46", v: sum + tax }); x = ksSetCell(x, "AH16", { f: "AK45", v: sum + tax });
+      zip.file(path, x);
+      // 開いたときに式を計算し直す。計算の順番表(calcChain)は消しておく(セルを書き換えたので)
+      let wb = await zip.file("xl/workbook.xml").async("string");
+      wb = /<calcPr[^>]*fullCalcOnLoad/.test(wb) ? wb : wb.replace(/<calcPr([^>]*?)\/>/, '<calcPr$1 fullCalcOnLoad="1"/>');
+      zip.file("xl/workbook.xml", wb);
+      if (zip.file("xl/calcChain.xml")) {
+        zip.remove("xl/calcChain.xml");
+        zip.file("xl/_rels/workbook.xml.rels", (await zip.file("xl/_rels/workbook.xml.rels").async("string")).replace(/<Relationship [^>]*calcChain[^>]*\/>/, ""));
+        zip.file("[Content_Types].xml", (await zip.file("[Content_Types].xml").async("string")).replace(/<Override [^>]*calcChain[^>]*\/>/, ""));
+      }
+      const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const m = Number(document.getElementById("ksMonth").value);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "請求書" + String(Math.floor(m / 100)).slice(2) + String(m % 100).padStart(2, "0") + ".xlsx";
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      st.textContent = "Excelを作りました(ダウンロードフォルダ)";
+    } catch (e) { st.textContent = ""; alert("Excelを作れませんでした: " + e.message); }
+  }
+  async function ksRegisterTpl(file) {
+    if (!file) return;
+    const st = document.getElementById("ksStatus"); st.textContent = "ひな形を確認しています...";
+    try {
+      const buf = await file.arrayBuffer();
+      let bin = ""; const u8 = new Uint8Array(buf);
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      const b64 = btoa(bin);
+      const JSZip = await ksLoadJsZip(), zip = await JSZip.loadAsync(b64, { base64: true });
+      const path = await ksSheetPath(zip, "請求書");
+      const name = await ksReadCell(zip, path, "AF10");
+      if (!ksLsSet(KS_TPL_KEY, b64)) throw new Error("このブラウザに保存できませんでした(容量不足)");
+      ksLsSet(KS_NAME_KEY, name);
+      st.textContent = "ひな形を登録しました";
+      ksRender();
+    } catch (e) { st.textContent = ""; alert("ひな形を登録できませんでした: " + e.message); }
+  }
+  (function () {
+    document.getElementById("tsBillKsBtn").addEventListener("click", ksOpen);
+    document.getElementById("ksCloseBtn").addEventListener("click", () => { document.getElementById("ksOverlay").hidden = true; });
+    document.getElementById("ksMonth").addEventListener("change", ksRender);
+    document.getElementById("ksTplFile").addEventListener("change", e => { ksRegisterTpl(e.target.files[0]); e.target.value = ""; });
+    document.querySelectorAll("#ksOverlay .ks-tabs button").forEach(b => b.addEventListener("click", () => { ks.view = b.dataset.ks; ksRender(); }));
+    const body = document.getElementById("ksBody");
+    body.addEventListener("click", e => {
+      const t = e.target;
+      if (t.id === "ksAddBtn") ksAddExtra();
+      else if (t.id === "ksXlsxBtn") ksMakeXlsx();
+      else if (t.dataset.ksprint) ksPrint(t.dataset.ksprint);
+      else if (t.dataset.ksdel) ksDelExtra(t.dataset.ksdel);
+    });
+    body.addEventListener("input", e => {
+      if (e.target.dataset.ksname) ks.seikyuName[e.target.dataset.ksname] = e.target.value;
+      if (e.target.id === "ksIssue") ks.issue = e.target.value;
+    });
+  })();
+
   (function () {
     const body = document.getElementById("tsBillBody");
     body.addEventListener("change", e => {
