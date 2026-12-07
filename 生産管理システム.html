@@ -213,7 +213,9 @@
   .ts3-card.wide { min-width: 62px; max-width: 90px; }
   .ts3-float-input { position: fixed; z-index: 500; font-size: 13px; padding: 0 6px; border: 2px solid var(--color-accent); border-radius: 0; outline: none; font-family: inherit; font-weight: 600; color: var(--color-text); box-sizing: border-box; background: #fff; box-shadow: none; }
   /* 入力中の欄の下に出す操作の案内 */
-  #editTip { position: fixed; z-index: 501; background: #201e1d; color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px; pointer-events: none; white-space: nowrap; }
+  #editTip { position: fixed; z-index: 501; background: transparent; padding: 0; pointer-events: none; white-space: nowrap; }
+  #editTip .edit-tip-na { pointer-events: auto; margin-left: 0; box-shadow: 0 2px 6px rgba(0,0,0,.25); background: #ec3013; color: #fff; border: none; border-radius: 3px; font-size: 11px; font-weight: 700; padding: 1px 8px; cursor: pointer; font-family: inherit; }
+  #editTip .edit-tip-na:hover { background: #ae1800; }
   .ts3-pane-title { font-weight: 800; font-size: 13px; margin: 0 0 4px; }
   .ts3-split.two .ts3-pane-main-title { display: block; }
   /* ぎゅっと表示(酸洗+研磨を左右に並べるとき) */
@@ -1860,11 +1862,23 @@
     const sel = ".ts3-float-input, .ich2-prog-input";
     document.addEventListener("focusin", e => {
       if (!e.target.matches || !e.target.matches(sel)) return;
+      setTimeout(() => showTip(e), 0);   // 入力欄の準備(対象外の処理など)が終わってから出す
+    });
+    function showTip(e) {
+      if (document.activeElement !== e.target || !e.target._na) return;   // 対象外にできる欄だけ、「対象外」ボタンを出す
       let tip = document.getElementById("editTip");
       if (!tip) { tip = document.createElement("div"); tip.id = "editTip"; document.body.appendChild(tip); }
-      tip.textContent = "Enter 保存 ・ Esc やめる";
+      tip.textContent = "";
+      {   // 「対象外」ボタンだけ(キーなら「-」を打って Enter でも可)
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "edit-tip-na"; b.textContent = "対象外";
+        const inp = e.target;
+        b.addEventListener("mousedown", ev => ev.preventDefault());   // 押しても入力欄から離れない
+        b.addEventListener("click", ev => { ev.stopPropagation(); tip.hidden = true; inp._na(); });
+        tip.appendChild(b);
+      }
       const r = e.target.getBoundingClientRect();
-      tip.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 230)) + "px";
+      tip.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 80)) + "px";
       tip.style.top = (r.bottom + 4 + 24 > window.innerHeight ? r.top - 24 : r.bottom + 4) + "px";
       tip.hidden = false;
       // 入力欄がそのまま消された時(保存して書き換え)は focusout が来ないので、見張って消す
@@ -1873,7 +1887,7 @@
         const a = document.activeElement;
         if (!a || !a.isConnected || !a.matches || !a.matches(sel)) { tip.hidden = true; clearInterval(tip._watch); }
       }, 150);
-    });
+    }
     document.addEventListener("focusout", e => {
       if (e.target.matches && e.target.matches(sel)) { const tip = document.getElementById("editTip"); if (tip) tip.hidden = true; }
     });
@@ -2251,7 +2265,6 @@
     td.innerHTML =
       '<span style="position:absolute;top:0;bottom:0;left:0;min-width:100%;display:flex;align-items:stretch;z-index:50;">' +
       '<input type="text" class="ich2-prog-input" value="'+current.replace(/"/g,"&quot;")+'" style="width:'+(isWideProgCol?150:64)+'px;min-width:100%;height:100%;font-size:13px;font-weight:600;padding:0 4px;border:2px solid var(--color-accent);border-radius:0;outline:none;background:#fff;text-align:center;font-family:inherit;box-sizing:border-box;">' +
-      '<button type="button" class="ich2-prog-na-btn" title="対象外にする" style="font-size:12px;padding:0 7px;border:2px solid var(--color-accent);border-left:0;border-radius:0;background:#fff;color:var(--color-neutral-700);cursor:pointer;white-space:nowrap;">―</button>' +
       '</span>';
     const input = td.querySelector("input");
     input.focus();
@@ -2263,7 +2276,7 @@
       done = true;
       if (save) {
         const rawVal = valueOverride !== undefined ? valueOverride : input.value.trim();
-        const newVal = rawVal === "***" ? rawVal : ich2NormalizeDateInput(rawVal);
+        const newVal = (rawVal === "***" || /^[-－ー―]$/.test(rawVal)) ? "***" : ich2NormalizeDateInput(rawVal);   // 「-」1文字は対象外
         if (newVal === current) { td.innerHTML = original; resetTdStyle(); return; }
         ich2SaveProgress(seizouBangou, columnName, newVal, td, original); // 成功時は再描画で自動的にリセットされる
       } else {
@@ -2271,7 +2284,7 @@
         resetTdStyle();
       }
     };
-    td.querySelector(".ich2-prog-na-btn").addEventListener("click", (e) => { e.stopPropagation(); finish(true, "***"); });
+    input._na = () => finish(true, "***");   // 案内の「対象外」ボタンから呼ぶ
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -2287,8 +2300,6 @@
       else if (e.key === "Escape") { e.preventDefault(); finish(false); }
     });
     input.addEventListener("blur", (e) => {
-      // 「対象外」ボタンへのクリックによるフォーカス移動はキャンセル扱いにしない
-      if (e.relatedTarget && e.relatedTarget.classList.contains("ich2-prog-na-btn")) return;
       finish(true);
     });
   }
