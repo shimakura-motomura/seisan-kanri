@@ -1867,6 +1867,12 @@
       tip.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 230)) + "px";
       tip.style.top = (r.bottom + 4 + 24 > window.innerHeight ? r.top - 24 : r.bottom + 4) + "px";
       tip.hidden = false;
+      // 入力欄がそのまま消された時(保存して書き換え)は focusout が来ないので、見張って消す
+      clearInterval(tip._watch);
+      tip._watch = setInterval(() => {
+        const a = document.activeElement;
+        if (!a || !a.isConnected || !a.matches || !a.matches(sel)) { tip.hidden = true; clearInterval(tip._watch); }
+      }, 150);
     });
     document.addEventListener("focusout", e => {
       if (e.target.matches && e.target.matches(sel)) { const tip = document.getElementById("editTip"); if (tip) tip.hidden = true; }
