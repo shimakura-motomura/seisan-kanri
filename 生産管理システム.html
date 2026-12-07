@@ -1365,7 +1365,7 @@
     <!-- 小柴(ケミカルコウケン)の納品書・請求書。小柴さんはPCを使わないので、こちらで作る -->
     <div class="ich2-edit-overlay" id="ksOverlay" hidden>
       <div class="ich2-edit-panel" style="width:min(1150px,96vw);max-height:92vh;display:flex;flex-direction:column;">
-        <div class="ich2-edit-head"><span class="ttl">小柴 納品書・請求書</span><span class="sub" id="ksSub">酸洗・研磨で業者が小柴の行(納品日ごと)</span></div>
+        <div class="ich2-edit-head"><span class="ttl">小柴 納品書・請求書</span><span class="sub" id="ksSub">酸洗、研磨(研磨後の脱脂)で業者が小柴の行(納品日ごと)</span></div>
         <div class="tsb-filter">
           <label>納品月 <select id="ksMonth"></select></label>
           <span class="ks-tabs"><button type="button" data-ks="nouhin" class="on">納品書</button><button type="button" data-ks="seikyu">請求書</button></span>
@@ -4415,7 +4415,7 @@
         h += '<div class="ks-day"><h4>' + ksMD(g.d) + '(' + "日月火水木金土"[new Date(g.d.y, g.d.m - 1, g.d.d).getDay()] + ') 納品書 <span style="font-weight:400;font-size:12px;">' + g.lines.length + '行 / ' + g.sum.toLocaleString() + '円</span><button type="button" data-ksprint="' + g.key + '">印刷・PDF</button></h4>';
         h += '<table class="ks"><colgroup><col style="width:90px"><col style="width:170px"><col style="width:130px"><col><col style="width:90px"><col style="width:70px"><col style="width:30px"></colgroup><tr><th>製造番号</th><th>現場名</th><th>品名</th><th>詳細</th><th class="r">価格</th><th>酸洗日</th><th></th></tr>';
         g.lines.forEach(l => {
-          h += '<tr class="' + (l.ex ? "ks-ex" : "") + '"><td>' + ich2Esc(l.no || "") + '</td><td title="' + ich2Esc(l.genba) + '">' + ich2Esc(l.genba) + '</td><td>' + ich2Esc(l.hinmei) + '</td><td title="' + ich2Esc(l.shousai) + '">' + ich2Esc(l.shousai) + (l.tab === "研磨" ? ' <span style="color:#888">(研磨)</span>' : "") + '</td><td class="r">' + yen(l.price) + '</td><td>' + ksMD(g.d) + '</td><td>' + (l.ex ? '<button type="button" class="ks-x" title="この行を消す" data-ksdel="' + ich2Esc(l.id) + '">×</button>' : "") + '</td></tr>';
+          h += '<tr class="' + (l.ex ? "ks-ex" : "") + '"><td>' + ich2Esc(l.no || "") + '</td><td title="' + ich2Esc(l.genba) + '">' + ich2Esc(l.genba) + '</td><td>' + ich2Esc(l.hinmei) + '</td><td title="' + ich2Esc(l.shousai) + '">' + ich2Esc(l.shousai) + (l.tab === "研磨" ? ' <span style="color:#888">(研磨後の脱脂)</span>' : "") + '</td><td class="r">' + yen(l.price) + '</td><td>' + ksMD(g.d) + '</td><td>' + (l.ex ? '<button type="button" class="ks-x" title="この行を消す" data-ksdel="' + ich2Esc(l.id) + '">×</button>' : "") + '</td></tr>';
         });
         h += '</table></div>';
       });
