@@ -491,7 +491,7 @@
   table.tsb td { padding: 4px 6px; border-bottom: 1px solid #e5e5e5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   table.tsb tr.tsb-grp td { background: #f0f0f0; font-weight: 700; border-top: 2px solid #ccc; }
   table.tsb tr.tsb-paid td { color: #888; background: #f6fbf6; }
-  table.tsb col.c-chk { width: 34px; } table.tsb col.c-no { width: 90px; } table.tsb col.c-gen { width: 200px; } table.tsb col.c-hin { width: 200px; } table.tsb col.c-nou { width: 80px; } table.tsb col.c-ven { width: 120px; } table.tsb col.c-pr { width: 90px; } table.tsb col.c-st { width: 110px; }
+  table.tsb col.c-chk { width: 34px; } table.tsb col.c-no { width: 90px; } table.tsb col.c-gen { width: 180px; } table.tsb col.c-hin { width: 170px; } table.tsb col.c-sun { width: 160px; } table.tsb col.c-nou { width: 80px; } table.tsb col.c-ven { width: 120px; } table.tsb col.c-pr { width: 90px; } table.tsb col.c-st { width: 110px; }
   table.tsb tr.tsb-head td { background: #f0f0f0; font-weight: 700; font-size: 12px; }
   .tsb-searchnote { padding: 6px 16px; font-size: 12px; color: #a02; font-weight: 700; }
   table.tsb td.r { text-align: right; }
@@ -1310,7 +1310,7 @@
 
 
     <div class="ich2-edit-overlay" id="tsBillOverlay" hidden>
-      <div class="ich2-edit-panel" style="width:min(1100px,96vw);max-height:92vh;display:flex;flex-direction:column;">
+      <div class="ich2-edit-panel" style="width:min(1260px,96vw);max-height:92vh;display:flex;flex-direction:column;">
         <div class="ich2-edit-head"><span class="ttl" id="tsBillTtl">請求</span><span class="sub" id="tsBillSub"></span></div>
         <div class="tsb-filter">
           <label>納品月 <select id="tsBillMonth"></select></label>
@@ -4171,12 +4171,12 @@
     document.getElementById("tsBillSub").textContent = list.length + "件 / 請求済 " + nPaid + " / 未請求 " + (list.length - nPaid) + (sum ? " / 価格計 " + sum.toLocaleString() : "");
     const td = (v, t) => '<td title="' + ich2Esc(t == null ? v : t) + '">' + ich2Esc(v) + '</td>';
     let h = (q ? '<div class="tsb-searchnote">「' + ich2Esc(document.getElementById("tsBillSearch").value.trim()) + '」を、全部の月・全業者から探しています(月・業者・状態の指定は使っていません)</div>' : "");
-    h += '<table class="tsb"><colgroup><col class="c-chk"><col class="c-no"><col class="c-gen"><col class="c-hin"><col class="c-nou"><col class="c-ven"><col class="c-pr"><col class="c-st"></colgroup>';
-    h += '<tr class="tsb-head"><td><input type="checkbox" data-all="1" title="表示中すべてを一括でチェック"' + (list.length && nPaid === list.length ? " checked" : "") + '></td><td>製番</td><td>現場名</td><td>品名</td><td>納品</td><td>業者</td><td class="r">価格</td><td>状態</td></tr>';
+    h += '<table class="tsb"><colgroup><col class="c-chk"><col class="c-no"><col class="c-gen"><col class="c-hin"><col class="c-sun"><col class="c-nou"><col class="c-ven"><col class="c-pr"><col class="c-st"></colgroup>';
+    h += '<tr class="tsb-head"><td><input type="checkbox" data-all="1" title="表示中すべてを一括でチェック"' + (list.length && nPaid === list.length ? " checked" : "") + '></td><td>製番</td><td>現場名</td><td>品名</td><td>寸法</td><td>納品</td><td>業者</td><td class="r">価格</td><td>状態</td></tr>';
     list.forEach(o => {
       const pd = paid(o), bd = String(o.get("請求日") || "").trim();
       h += '<tr class="' + (pd ? "tsb-paid" : "") + '"><td><input type="checkbox" data-key="' + ich2Esc(o.key) + '"' + (pd ? " checked" : "") + '></td>'
-        + td(o.get("製造番号")) + td(o.get("現場名")) + td(o.get("品名")) + td(formatDateShort(o.get("完成納品")), ich2FullDate(o.get("完成納品")))
+        + td(o.get("製造番号")) + td(o.get("現場名")) + td(o.get("品名")) + td(o.get("寸法")) + td(formatDateShort(o.get("完成納品")), ich2FullDate(o.get("完成納品")))
         + td(o.get("業者")) + '<td class="r">' + (tsbPrice(o) ? tsbPrice(o).toLocaleString() : "") + '</td>'
         + td(pd ? "請求済" + (bd ? " " + formatDateShort(bd) : "") : "未請求", pd ? (bd ? ich2FullDate(bd) + " に請求済にしました" : "請求済(処理日の記録なし)") : "") + '</tr>';
     });
