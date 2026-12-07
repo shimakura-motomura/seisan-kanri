@@ -84,6 +84,17 @@
   #skHomeMsg.error { display: block; color: #b00020; }
   #bgBadge { position: fixed; right: 16px; bottom: 72px; z-index: 500; background: #201e1d; color: #fff; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
   #bgBadge[hidden] { display: none; }
+  /* 注文書 */
+  .od-top { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin-bottom: 8px; }
+  .od-top input, #odMemo { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--color-neutral-400); }
+  .od-memo-l { display: block; font-size: 12px; color: var(--color-neutral-600); margin-bottom: 8px; }
+  #odMemo { display: block; width: 420px; max-width: 100%; box-sizing: border-box; border-color: #d33; resize: vertical; margin-top: 2px; }
+  .od-warn { background: #fff4e5; border: 1px solid #e0a030; color: #8a4b00; font-size: 12px; font-weight: 700; padding: 6px 10px; margin-bottom: 8px; }
+  table.od { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+  table.od th { background: #f0f0f0; font-size: 12px; padding: 3px 4px; border: 1px solid var(--color-divider); }
+  table.od td { padding: 0; border: 1px solid var(--color-divider); }
+  table.od input { width: 100%; box-sizing: border-box; border: none; padding: 4px 5px; font: inherit; font-size: 13px; background: transparent; }
+  table.od input:focus { outline: 2px solid var(--color-accent); outline-offset: -2px; background: #fff; }
   /* 小柴 納品書・請求書 */
   .ks-tabs { display: inline-flex; border: 1px solid var(--color-divider); }
   .ks-tabs button { font: inherit; font-size: 13px; padding: 4px 14px; border: none; background: var(--color-neutral-100); cursor: pointer; }
@@ -1286,6 +1297,7 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnAdd">手動追加</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
+        <button type="button" class="ich2-selbar-primary" id="tsBtnOrder" title="選んだ行の注文書を作る" hidden>注文書</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear">選択を解除</button>
       </div>
       <div class="ts3-bargrp" id="tsBarSub" hidden>
@@ -1295,6 +1307,7 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnAdd2">手動追加</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone2">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill2" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
+        <button type="button" class="ich2-selbar-primary" id="tsBtnOrder2" title="選んだ行の注文書を作る" hidden>注文書</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear2">選択を解除</button>
       </div>
     </div>
@@ -1361,6 +1374,30 @@
           <span class="ich2-edit-status" id="tsBillStatus"></span>
           <button type="button" class="ich2-edit-save" id="tsBillKsBtn" title="小柴さんの納品書(納品日ごと)と、月末の請求書Excelを作ります">小柴 納品書・請求書</button>
           <button type="button" class="ich2-edit-cancel" id="tsBillCloseBtn">閉じる</button>
+        </div>
+      </div>
+    </div>
+    <!-- 注文書(エポなど)。選んだ行から作り、印刷・PDF。印刷したら「注文日」を記録する -->
+    <div class="ich2-edit-overlay" id="odOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(1250px,97vw);max-height:94vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">注文書</span><span class="sub" id="odSub"></span></div>
+        <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
+          <div class="od-top">
+            <label>宛先 <input id="odTo" style="width:200px"> 様</label>
+            <label>日付 <input id="odDate" style="width:100px"></label>
+            <label>承認 <input id="odAppr" style="width:70px" value="冨樫"></label>
+            <label>作成 <input id="odMaker" style="width:70px" value="本村"></label>
+          </div>
+          <div class="od-warn" id="odWarn" hidden></div>
+          <label class="od-memo-l">赤枠のメモ(書いたときだけ印刷されます)<textarea id="odMemo" rows="3" placeholder="持込8/19、引取予定9/10でお願いします。"></textarea></label>
+          <table class="od"><colgroup><col style="width:90px"><col style="width:150px"><col style="width:110px"><col><col style="width:70px"><col style="width:70px"><col style="width:170px"></colgroup>
+            <thead><tr><th>製造番号</th><th>現場名</th><th>品名</th><th>詳細</th><th>持込日</th><th>引取日</th><th>仕様</th></tr></thead><tbody id="odRows"></tbody></table>
+          <div class="ks-note" style="padding:6px 0">どの欄も直せます。空いている行には、文章などを自由に書けます(印刷にそのまま出ます)。</div>
+        </div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status" id="odStatus"></span>
+          <button type="button" class="ich2-edit-cancel" id="odCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-save" id="odPrintBtn">印刷・PDF(注文日を記録)</button>
         </div>
       </div>
     </div>
@@ -3598,8 +3635,8 @@
   let tsBuiList = [];
   let tsProductMap = {};
   const TS_IDS = {
-    main: { search:"tsSearch", seg:"tsStatusFilter", stat:"tsListStatus", sort:"tsSort", vendor:"tsVendor", table:"tsListTable", cnt:"tsSelCount", edit:"tsBtnEdit", add:"tsBtnAdd", done:"tsBtnDone", bill:"tsBtnBill", clr:"tsBtnClear" },
-    sub:  { search:"tsSearch2", seg:"tsStatusFilter2", stat:"tsListStatus2", sort:"tsSort2", vendor:"tsVendor2", table:"tsListTable2", cnt:"tsSelCount2", edit:"tsBtnEdit2", add:"tsBtnAdd2", done:"tsBtnDone2", bill:"tsBtnBill2", clr:"tsBtnClear2" },
+    main: { search:"tsSearch", seg:"tsStatusFilter", stat:"tsListStatus", sort:"tsSort", vendor:"tsVendor", table:"tsListTable", cnt:"tsSelCount", edit:"tsBtnEdit", add:"tsBtnAdd", done:"tsBtnDone", bill:"tsBtnBill", order:"tsBtnOrder", clr:"tsBtnClear" },
+    sub:  { search:"tsSearch2", seg:"tsStatusFilter2", stat:"tsListStatus2", sort:"tsSort2", vendor:"tsVendor2", table:"tsListTable2", cnt:"tsSelCount2", edit:"tsBtnEdit2", add:"tsBtnAdd2", done:"tsBtnDone2", bill:"tsBtnBill2", order:"tsBtnOrder2", clr:"tsBtnClear2" },
   };
   // 酸洗(左)・研磨(右)それぞれが、自分の検索・絞り込み・並び順・選択を持つ
   const TSP = {
@@ -3628,6 +3665,7 @@
       tsEl(p, "add").addEventListener("click", () => tsAddClick(p));
       tsEl(p, "done").addEventListener("click", () => tsDoneClick(p));
       tsEl(p, "bill").addEventListener("click", () => tsBillOpen(p));
+      tsEl(p, "order").addEventListener("click", () => odOpen(p));
       tsEl(p, "clr").addEventListener("click", () => { p.sel.clear(); tsSyncSelection(); });
     }
     window.addEventListener("resize", tsFit);
@@ -4091,6 +4129,7 @@
       tsEl(p, "edit").disabled = off || n === 0 || (n > 1 && [...p.sel].some(k => k.startsWith("過去:")));   // 2件以上は「まとめて編集」(過去シートの行は1件ずつ)
       tsEl(p, "done").disabled = off || n === 0 || [...p.sel].some(k => k.startsWith("過去:"));   // 過去シートの行は、まとめて完了にはできない(編集だけ)
       tsEl(p, "add").disabled = false;
+      tsEl(p, "order").hidden = !OD_TABS.includes(p.tabKey); tsEl(p, "order").disabled = n === 0;   // 注文書はエポなど決まったタブだけ
     });
   }
 
@@ -4351,6 +4390,90 @@
       if (todo.some(o => o.arch)) tsArchCache = null;   // 次に開いたとき読み直す
     }, () => { todo.forEach((o, k) => { o.set("請求済", olds[k][0]); o.set("請求日", olds[k][1]); }); tsBillRender(); });
   }
+  // ===== 注文書(エポ:川熱・防蝕) =====
+  // 塗装画面で行を選んで「注文書」→ 内容を確かめて直す → 印刷・PDF。印刷したら、その行に「注文日」を記録する(二重注文を防ぐ)
+  const OD_TABS = ["エポ"];
+  const OD_VENDOR = [["防蝕", "東京防蝕工業㈱"], ["川熱", "㈱川熱"]];   // 業者欄の短い名前 → 注文書の宛先
+  const OD_ROWS = 12;
+  const od = { src: [] };
+  const odMD = v => { const d = tsCalDate(v); return d ? d.m + "/" + d.d : ""; };
+  function odSpec(o) {   // 仕様の初期値:部位(内→内面)+内容(ｴﾎﾟ→ｴﾎﾟｷｼ)
+    let b = String(o.get("部位") || "").trim(), n = String(o.get("内容") || "").trim();
+    if (/^(内|外)$/.test(b)) b += "面";
+    n = n.replace(/ｴﾎﾟ(?!ｷｼ)/g, "ｴﾎﾟｷｼ").replace(/エポ(?!キシ)/g, "エポキシ");
+    return b + n;
+  }
+  function odOpen(p) {
+    const objs = [...p.sel].map(k => p.all.concat(p.archAll || []).find(o => o.key === k)).filter(Boolean)
+      .sort((a, b) => String(a.get("製造番号")).localeCompare(String(b.get("製造番号")), "ja", { numeric: true }));
+    if (!objs.length) return;
+    if (objs.length > OD_ROWS) { alert("1枚に入るのは " + OD_ROWS + "行までです。選ぶ行を減らしてください。"); return; }
+    od.src = objs;
+    const vendors = [...new Set(objs.map(o => String(o.get("業者") || "").trim()))];
+    const hit = OD_VENDOR.find(([k]) => vendors[0] && vendors[0].includes(k));
+    document.getElementById("odTo").value = hit ? hit[1] : (vendors[0] || "");
+    const nd = new Date(); document.getElementById("odDate").value = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
+    document.getElementById("odMemo").value = "";
+    document.getElementById("odSub").textContent = p.tabKey + " / " + objs.length + "件";
+    const warn = [];
+    if (vendors.length > 1) warn.push("業者が違う行がまざっています(" + vendors.map(v => v || "空欄").join("・") + ")。注文書は業者ごとに分けてください。");
+    const done = objs.filter(o => String(o.get("注文日") || "").trim());
+    if (done.length) warn.push("注文済みの行があります:" + done.map(o => o.get("製造番号") + "(" + odMD(o.get("注文日")) + ")").join("、"));
+    const w = document.getElementById("odWarn"); w.textContent = warn.join(" "); w.hidden = !warn.length;
+    const cell = v => '<td><input value="' + ich2Esc(v == null ? "" : v) + '"></td>';
+    let h = "";
+    for (let i = 0; i < OD_ROWS; i++) {
+      const o = objs[i];
+      h += "<tr>" + (o ? cell(o.get("製造番号")) + cell(o.get("現場名")) + cell(o.get("品名")) + cell(o.get("寸法")) + cell(odMD(o.get("搬入予定")) || "後日") + cell(odMD(o.get("完成日")) || "後日") + cell(odSpec(o))
+        : cell("") + cell("") + cell("") + cell("") + cell("") + cell("") + cell("")) + "</tr>";
+    }
+    document.getElementById("odRows").innerHTML = h;
+    document.getElementById("odStatus").textContent = "";
+    document.getElementById("odOverlay").hidden = false;
+  }
+  function odPrint() {
+    const v = id => document.getElementById(id).value.trim(), e = s => ich2Esc(s == null ? "" : s);
+    const date = tsCalDate(ich2NormalizeDateInput(v("odDate")));
+    if (!v("odTo")) { alert("宛先を入れてください"); return; }
+    if (!date) { alert("日付を 2026/12/4 のように入れてください"); return; }
+    const rows = [...document.querySelectorAll("#odRows tr")].map(tr => [...tr.querySelectorAll("input")].map(i => i.value.trim()));
+    const memo = v("odMemo");
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>注文書' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '</title><style>' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:11pt;color:#000;margin:0;padding:14mm 16mm}' +
+      'h1{text-align:center;font-size:17pt;font-weight:500;margin:0 0 14px}h1 span{border-bottom:1.5px solid #000;padding:0 4px}' +
+      '.hd{display:flex;align-items:flex-start;gap:16px}.to{font-size:14pt;flex:0 0 auto;margin-top:4px}' +
+      '.memo{flex:1;margin:0 20px;border:1px solid #d00;padding:6px 10px;font-size:10pt;text-align:center;white-space:pre-wrap;line-height:1.5;min-height:60px}.sp{flex:1}' +
+      '.me{flex:0 0 auto;text-align:right;font-size:10pt}.me table{margin:4px 0 0 auto;border-collapse:collapse}.me td{border:1px solid #000;width:52px;text-align:center;font-size:10pt;padding:3px 0}.me td.n{height:50px}' +
+      '.lead{margin:6px 0 4px}table.l{width:100%;border-collapse:collapse;table-layout:fixed;border:2px solid #000}' +
+      'table.l th,table.l td{border:1px solid #555;height:21px;padding:0 5px;font-size:10pt;white-space:nowrap;overflow:hidden;text-align:center}table.l th{font-weight:700;border-bottom:1.5px solid #000}' +
+      '.dt{text-align:right;margin-top:6px}</style></head><body><h1><span>注文書</span></h1>' +
+      '<div class="hd"><div class="to">' + e(v("odTo")) + '　様</div>' + (memo ? '<div class="memo">' + e(memo) + '</div>' : '<div class="sp"></div>') +
+      '<div class="me">㈱島倉鉄工所<table><tr><td>承認</td><td>作成</td></tr><tr><td class="n">' + e(v("odAppr")) + '</td><td class="n">' + e(v("odMaker")) + '</td></tr></table></div></div>' +
+      '<div class="lead">下記の通りご注文いたします。</div><table class="l"><colgroup><col style="width:9%"><col style="width:16%"><col style="width:10%"><col style="width:25%"><col style="width:8%"><col style="width:8%"><col style="width:24%"></colgroup>' +
+      '<tr><th>製造番号</th><th>現場名</th><th>品名</th><th>詳細</th><th>持込日</th><th>引取日</th><th>仕様</th></tr>' +
+      rows.map(r => "<tr>" + r.map(c => "<td>" + e(c) + "</td>").join("") + "</tr>").join("") +
+      '</table><div class="dt">' + date.y + "/" + date.m + "/" + date.d + '</div></body></html>';
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    // 注文日を記録(裏で保存)
+    const ds = date.y + "/" + date.m + "/" + date.d, src = od.src.slice();
+    const olds = src.map(o => o.get("注文日"));
+    src.forEach(o => o.set("注文日", ds));
+    document.getElementById("odOverlay").hidden = true;
+    bgSave("注文日", async () => {
+      const rs = await gasBatch(src.map(o => ({ type: "updateTosou", tab: o.tab, rowIndex: o.rowIndex, seizouBangou: o.get("製造番号"), fields: { "注文日": ds }, sheet: String(o.key).startsWith("過去:") ? "塗装_過去" : undefined })));
+      const ng = rs.filter(r => r.result !== "success");
+      if (ng.length) throw new Error(ng.length + "件 記録できませんでした(" + (ng[0].message || "") + ")");
+    }, () => src.forEach((o, i) => o.set("注文日", olds[i])));
+  }
+  (function () {
+    document.getElementById("odCloseBtn").addEventListener("click", () => { document.getElementById("odOverlay").hidden = true; });
+    document.getElementById("odPrintBtn").addEventListener("click", odPrint);
+  })();
+
   // ===== 小柴(ケミカルコウケン)の納品書・請求書 =====
   // 酸洗・研磨で業者が「小柴」の行を、納品日ごとに1枚の納品書にする。塗装画面に無い品物は「小柴追加」シートに足す。
   // 月末は、会社指定の請求書Excel(ひな形)に、納品書1枚を1行として書き込んでダウンロードする。
