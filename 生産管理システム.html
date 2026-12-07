@@ -4408,6 +4408,7 @@
   // メッキの品名の初期値:部位(架台・脚など)+(品名)。例:架台(熱交)
   function odMkHin(o) {
     const b = String(o.get("部位") || "").trim(), h = String(o.get("品名") || "").trim().replace(/熱交換器/, "熱交");
+    if (/[（(]/.test(b)) return b;   // 部位がすでに「架（熱交）」の形なら、そのまま
     return b ? b + "（" + h + "）" : h;
   }
   const OD_ROWS = 12;
