@@ -95,6 +95,10 @@
   table.od td { padding: 0; border: 1px solid var(--color-divider); }
   table.od input { width: 100%; box-sizing: border-box; border: none; padding: 4px 5px; font: inherit; font-size: 13px; background: transparent; }
   table.od input:focus { outline: 2px solid var(--color-accent); outline-offset: -2px; background: #fff; }
+  .gs-grp { border: 1px solid var(--color-divider); margin: 8px 0; }
+  .gs-gh { display: flex; gap: 14px; align-items: center; background: #f5f2ef; padding: 5px 10px; font-size: 13px; }
+  .gs-gh input { font: inherit; font-size: 13px; padding: 2px 6px; border: 1px solid var(--color-neutral-400); }
+  .gs-gh .hint { color: var(--color-neutral-600); font-size: 12px; }
   /* 小柴 納品書・請求書 */
   .ks-tabs { display: inline-flex; border: 1px solid var(--color-divider); }
   .ks-tabs button { font: inherit; font-size: 13px; padding: 4px 14px; border: none; background: var(--color-neutral-100); cursor: pointer; }
@@ -944,7 +948,7 @@
         <div><div class="ich2-edit-sec-h"><b>基本情報</b><label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="f_coiluse" style="accent-color:var(--color-accent);">コイル使用(コイル成形を含む場合)</label><i></i></div>
           <div class="ich2-edit-grid sk-grid5 sk-grid12"><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_seizouBangou">製造番号</label><input type="text" id="f_seizouBangou"></div><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_nouki">納期</label><input type="text" id="f_nouki"></div><div class="ich2-edit-field" style="grid-column:span 3"><label for="f_genbaMei">現場名<span style="color:var(--color-accent);font-weight:700;margin-left:6px;font-size:11px;">略称で入力</span></label><input type="text" id="f_genbaMei"></div><div class="ich2-edit-field" style="grid-column:span 5"><label for="f_koujimei">工事名（正式）<span style="color:var(--color-accent);font-weight:700;margin-left:6px;font-size:11px;">図面どおり</span></label><input type="text" id="f_koujimei"></div><div class="ich2-edit-field" style="grid-column:span 4"><label for="f_kokyakuMei">顧客名<span style="color:var(--color-neutral-600);margin-left:6px;font-size:11px;">一覧には出しません</span></label><input type="text" id="f_kokyakuMei"></div><div class="ich2-edit-field" style="grid-column:span 3"><label for="f_hinmei">品名</label><input type="text" id="f_hinmei"></div><div class="ich2-edit-field" style="grid-column:span 3"><label for="f_sunpou">寸法</label><input type="text" id="f_sunpou"></div><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_zairyou">材質</label><input type="text" id="f_zairyou" placeholder="例 444"></div><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_jukenKansei">検完</label><input type="text" id="f_jukenKansei" placeholder="例 2026/10/15"></div><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_kubun">区</label><select id="f_kubun"><option value=""></option><option value="外">外(適用外)</option><option value="一">一(一圧)</option><option value="二">二(二圧)</option><option value="小">小(小型圧力容器)</option><option value="消">消(消防検査)</option></select></div><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_seisakuKubun">製作</label><select id="f_seisakuKubun"><option value=""></option><option value="第一">第一</option><option value="ｺｲﾙ">ｺｲﾙ</option><option value="SUS">SUS</option><option value="杉原">杉原</option><option value="工藤">工藤</option></select></div><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_tantou">担当者</label><input type="text" id="f_tantou" list="sk_tantou_list" placeholder="選ぶ/入力" autocomplete="off"><datalist id="sk_tantou_list"><option value="田尻"><option value="山内"><option value="川元"><option value="大庭"><option value="高橋"><option value="鈴木"><option value="山中"><option value="鳥本"><option value="滝澤"><option value="大倉"><option value="菊地"><option value="宮本"></datalist></div><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_shitsuryou">質量</label><input type="text" id="f_shitsuryou"></div><div class="ich2-edit-field" style="grid-column:span 2"><label for="f_baika">売価(千円)</label><input type="text" id="f_baika"></div><div class="ich2-edit-field" style="grid-column:span 3"><label for="f_mSunpou">m寸法</label><input type="text" id="f_mSunpou"></div><div class="ich2-edit-field" style="grid-column:span 3"><label for="f_katabangou">型番</label><input type="text" id="f_katabangou"></div><div class="ich2-edit-field" style="grid-column:span 6"><label for="f_zumenLink">図面リンク(自動)</label><input type="text" id="f_zumenLink" readonly></div></div></div>
         <div><div class="ich2-edit-sec-h"><b>塗装仕様</b><span>工程ごとに「部位・内容・vol」を入力 / 複数ある場合は「＋行を追加」</span><i></i></div>
-          <div class="sk-tosou" id="skTosouBlocks"></div><datalist id="sk_bui_list"></datalist><datalist id="sk_gy_list"></datalist></div>
+          <div class="sk-tosou" id="skTosouBlocks"></div><datalist id="sk_bui_list"></datalist><datalist id="sk_gy_list"></datalist><span id="sk_gy_lists" hidden></span></div>
         <div><div class="ich2-edit-sec-h"><b>備考</b><i></i></div>
           <div class="ich2-edit-field"><textarea id="f_tokkiShiyou" style="width:100%;box-sizing:border-box;height:36px;padding:6px 8px;font:inherit;font-size:13px;border:1px solid var(--color-neutral-400);border-radius:0;resize:vertical;"></textarea></div></div>
         <div><div class="ich2-edit-sec-h"><b>不要な工程</b><span>チェック = 対象外「―」</span><i></i></div><div class="sk-na"><label><input type="checkbox" id="f_na_juchu" style="accent-color:var(--color-accent);">受注</label><label><input type="checkbox" id="f_na_seisaku" style="accent-color:var(--color-accent);">製作</label><label><input type="checkbox" id="f_na_kansei" style="accent-color:var(--color-accent);">完成</label><label><input type="checkbox" id="f_na_naiso" style="accent-color:var(--color-accent);">内装</label><label><input type="checkbox" id="f_na_gaiso" style="accent-color:var(--color-accent);">外装</label><label><input type="checkbox" id="f_na_shukka" style="accent-color:var(--color-accent);">出荷</label></div></div>
@@ -1397,6 +1401,27 @@
           <span class="ich2-edit-status" id="odStatus"></span>
           <button type="button" class="ich2-edit-cancel" id="odCloseBtn">閉じる</button>
           <button type="button" class="ich2-edit-save" id="odPrintBtn">印刷・PDF(注文日を記録)</button>
+        </div>
+      </div>
+    </div>
+    <!-- 外装(東洋)の注文書。塗装日ごとに人工と内訳。A4縦 -->
+    <div class="ich2-edit-overlay" id="gsOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(1100px,97vw);max-height:94vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">外装 注文書</span><span class="sub" id="gsSub"></span></div>
+        <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
+          <div class="od-top">
+            <label>宛先 <input id="gsTo" style="width:200px"></label>
+            <label>日付 <input id="gsDate" style="width:100px"></label>
+            <label>差出 <input id="gsFrom" style="width:160px"></label>
+          </div>
+          <div class="od-warn" id="gsWarn" hidden></div>
+          <div id="gsGroups"></div>
+          <label class="od-memo-l" style="margin-top:10px">下に印刷する塗料の説明(直すと次回もこの内容になります)<textarea id="gsLegend" rows="5" style="width:100%;border-color:var(--color-neutral-400)"></textarea></label>
+        </div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status" id="gsStatus"></span>
+          <button type="button" class="ich2-edit-cancel" id="gsCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-save" id="gsPrintBtn">印刷・PDF(注文日を記録)</button>
         </div>
       </div>
     </div>
@@ -3029,6 +3054,8 @@
     document.getElementById("skRegisterBtn").addEventListener("click", submitSeisaku);
   }
 
+  // 業者の候補(塗装ごと)。ここに無い業者も、そのまま打てる
+  const TS_VENDORS = { "酸洗": ["小柴", "MTS", "三課"], "研磨": ["小柴"], "エポ": ["川熱", "防蝕"], "FRP": ["小山"], "メッキ": ["大森", "新生"], "外装": ["東洋"] };
   // ---- 塗装仕様の入力(工程ごとに「部位・内容・vol」を複数行) ----
   const SK_PROCS = TOSOU_TABS.map(t => ({ key: t.key, unit: t.unit, naiyou: t.naiyou, useNaiyou: ["エポ","FRP","外装","メッキ"].includes(t.key), sheet: true }))
     .map(pr => pr.key === "メッキ" ? Object.assign({}, pr, { naiyou: [] }) : pr)
@@ -3040,6 +3067,8 @@
       const names = new Set();
       [TSP.main, TSP.sub].forEach(p => (p.all || []).forEach(o => { const g = String(o.get("業者") || "").trim(); if (g) names.add(g); }));
       document.getElementById("sk_gy_list").innerHTML = [...names].map(n => '<option value="' + ich2Esc(n) + '">').join("");
+      // 工程ごとの候補(決まった業者を先に)
+      document.getElementById("sk_gy_lists").innerHTML = Object.keys(TS_VENDORS).map(k => '<datalist id="sk_gy_' + k + '">' + TS_VENDORS[k].map(n => '<option value="' + ich2Esc(n) + '">').join("") + '</datalist>').join("");
     } catch (e) { /* 候補が出なくても自由入力できる */ }
     box.innerHTML = "";
     SK_PROCS.forEach(pr => {
@@ -3059,7 +3088,7 @@
     row.className = "skt-row" + (pr.useNaiyou ? "" : " noNai") + (pr.sheet ? "" : " noGy");
     row.innerHTML = '<input class="sk-bui" list="sk_bui_list" placeholder="部位">' +
       (pr.useNaiyou ? '<input class="sk-nai" list="sk_nai_' + pr.key + '" placeholder="内容">' : "") +
-      (pr.sheet ? '<input class="sk-gy" list="sk_gy_list" placeholder="業者">' : "") +
+      (pr.sheet ? '<input class="sk-gy" list="sk_gy_' + pr.key + '" placeholder="業者">' : "") +
       '<input class="sk-vol" type="number" step="0.1" placeholder="vol"><span class="u">' + ich2Esc(pr.unit) + '</span>' +
       '<button type="button" title="この行を削除">✕</button>';
     row.querySelector("button").addEventListener("click", () => {
@@ -4093,6 +4122,10 @@
     const rect = td.getBoundingClientRect();   // 欄の大きさぴったりに重ねる(はみ出さない)
     const input = document.createElement("input");
     input.type = "text"; input.value = current; input.className = "ts3-float-input"; input.placeholder = "";
+    if (src === "業者" && TS_VENDORS[o.tab]) {   // 業者は候補から選べる
+      let dl = document.getElementById("ts_inl_gy"); if (!dl) { dl = document.createElement("datalist"); dl.id = "ts_inl_gy"; document.body.appendChild(dl); }
+      dl.innerHTML = TS_VENDORS[o.tab].map(n => '<option value="' + ich2Esc(n) + '">').join(""); input.setAttribute("list", "ts_inl_gy");
+    }
     const w = Math.max(rect.width, isDate ? 56 : 90);
     input.style.cssText = "left:" + Math.min(rect.left, window.innerWidth - w - 8) + "px;top:" + rect.top + "px;width:" + w + "px;height:" + rect.height + "px;" + (isDate ? "text-align:center;" : "");
     document.body.appendChild(input); input.focus(); input.select();
@@ -4192,11 +4225,12 @@
       let val = o ? o.get(col) : "";
       if (o && dateLabels.includes(label)) val = ich2EditableDateValue(val);
       const ro = (o && col === "製造番号") ? " disabled" : "";
-      const list = col === "部位" ? ' list="ts_bui_list"' : (col === "内容" ? ' list="ts_naiyou_list"' : "");
+      const list = col === "部位" ? ' list="ts_bui_list"' : (col === "内容" ? ' list="ts_naiyou_list"' : (col === "業者" ? ' list="ts_gy_list"' : ""));
       return '<div class="ich2-edit-field"><label>' + ich2Esc(label) + '</label><input type="text" data-col="' + ich2Esc(col) + '" data-orig="' + ich2Esc(val) + '"' + list + ro + ' value="' + ich2Esc(val) + '"></div>';
     }).join("") + '</div></div>' +
     '<datalist id="ts_bui_list">' + tsBuiList.map(b => '<option value="' + ich2Esc(b) + '">').join("") + '</datalist>' +
-    '<datalist id="ts_naiyou_list">' + tab.naiyou.map(n => '<option value="' + ich2Esc(n) + '">').join("") + '</datalist>';
+    '<datalist id="ts_naiyou_list">' + tab.naiyou.map(n => '<option value="' + ich2Esc(n) + '">').join("") + '</datalist>' +
+    '<datalist id="ts_gy_list">' + (TS_VENDORS[tab.key] || []).map(n => '<option value="' + ich2Esc(n) + '">').join("") + '</datalist>';
     document.getElementById("tsEditBody").innerHTML = html;
     if (!o) {
       const inp = document.querySelector('#tsEditBody [data-col="製造番号"]');
@@ -4226,7 +4260,7 @@
     document.getElementById("tsBulkSub").textContent = tab.key + " ／ " + nos.join("、") + (genbas.length ? " ／ " + genbas.join("、") : "");
     const fields = tsModalFields(tab).filter(([label, col]) => ["搬入予定", "完成日", "完成納品", "業者"].includes(col));
     const dates = fields.filter(([l, col]) => col !== "業者").map(([label, col]) => '<div class="ich2-edit-field"><label>' + ich2Esc(label) + '</label><input type="text" data-bcol="' + ich2Esc(col) + '" placeholder="例 10/26"></div>').join("");
-    const ven = fields.filter(([l, col]) => col === "業者").map(([label, col]) => '<div class="ich2-edit-field"><label>' + ich2Esc(label) + '</label><input type="text" data-bcol="' + ich2Esc(col) + '"></div>').join("");
+    const ven = fields.filter(([l, col]) => col === "業者").map(([label, col]) => '<div class="ich2-edit-field"><label>' + ich2Esc(label) + '</label><input type="text" data-bcol="' + ich2Esc(col) + '" list="ts_bgy_list"><datalist id="ts_bgy_list">' + (TS_VENDORS[tab.key] || []).map(n => '<option value="' + ich2Esc(n) + '">').join("") + '</datalist></div>').join("");
     document.getElementById("tsBulkBody").innerHTML =
       '<div><div class="ich2-edit-sec-h"><b>予定・納品</b><span>入れた日付で上書き</span><i></i></div><div class="ich2-edit-grid">' + dates + ven + '</div></div>' +
       '<div><div class="ich2-edit-sec-h"><b>備考に追記</b><span>今の備考の後ろに付け足します(今の備考は消えません)</span><i></i></div>' +
@@ -4418,7 +4452,7 @@
         ["持込日", 70, 8, o => odMD(o.get("搬入予定")) || "後日"], ["引取日", 70, 8, o => odMD(o.get("完成日")) || "後日"]],
     },
   };
-  const OD_TABS = Object.keys(OD_CFG);
+  const OD_TABS = Object.keys(OD_CFG).concat(["外装"]);   // 外装は形が違うので gsOpen で作る
   // メッキの品名の初期値:部位(架台・脚など)+(品名)。例:架台(熱交)
   function odMkHin(o) {
     const b = String(o.get("部位") || "").trim(), h = String(o.get("品名") || "").trim().replace(/熱交換器/, "熱交");
@@ -4435,6 +4469,7 @@
     return b + n;
   }
   function odOpen(p) {
+    if (p.tabKey === "外装") return gsOpen(p);
     const objs = [...p.sel].map(k => p.all.concat(p.archAll || []).find(o => o.key === k)).filter(Boolean)
       .sort((a, b) => String(a.get("製造番号")).localeCompare(String(b.get("製造番号")), "ja", { numeric: true }));
     if (!objs.length) return;
@@ -4502,6 +4537,88 @@
   (function () {
     document.getElementById("odCloseBtn").addEventListener("click", () => { document.getElementById("odOverlay").hidden = true; });
     document.getElementById("odPrintBtn").addEventListener("click", odPrint);
+  })();
+
+  // ===== 外装(東洋)の注文書 =====
+  // 選んだ行を「予定」(塗装日)ごとにまとめ、人工の目安(工数㎡の合計÷80、切り上げ)を出す。A4縦で印刷・PDF、注文日を記録
+  const GS_M2_PER_NINKU = 80;
+  const GS_LEGEND_KEY = "gsLegend", GS_TO_KEY = "gsTo";
+  const GS_LEGEND_DEF = "錆止→大同塗料「一般用錆止ペイント　赤錆色」　耐熱→オキツモ「№900錆　下塗」\nｴﾎﾟ系錆止→日本ペイント「ハイポンファインデクロ　赤錆色」か「ハイポン20デクロ　ブラウン」\n耐塩錆止→関西ペイント「アルテクトプライマー　赤錆色」\n錆止ｸﾞﾚｰ→大同塗料「一般用錆止ペイント　鼠色」\n※製作都合により塗装内容に変更があることがございます";
+  const gs = { src: [] };
+  function gsOpen(p) {
+    const objs = [...p.sel].map(k => p.all.concat(p.archAll || []).find(o => o.key === k)).filter(Boolean);
+    if (!objs.length) return;
+    gs.src = objs;
+    const by = new Map();
+    objs.forEach(o => { const d = tsCalDate(o.get("搬入予定")), k = d ? tsDKey(d.y, d.m, d.d) : "未定"; if (!by.has(k)) by.set(k, { d, list: [] }); by.get(k).list.push(o); });
+    const groups = [...by.values()].sort((a, b) => (a.d ? tsDateVal(tsDKey(a.d.y, a.d.m, a.d.d)) : 99999999) - (b.d ? tsDateVal(tsDKey(b.d.y, b.d.m, b.d.d)) : 99999999));
+    const nd = new Date();
+    document.getElementById("gsTo").value = ksLsGet(GS_TO_KEY) || "㈱東洋塗工　瀧様";
+    document.getElementById("gsDate").value = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
+    document.getElementById("gsFrom").value = "島倉鉄工所　本村";
+    document.getElementById("gsLegend").value = ksLsGet(GS_LEGEND_KEY) || GS_LEGEND_DEF;
+    document.getElementById("gsSub").textContent = objs.length + "件 / 塗装日 " + groups.length + "日";
+    const ven = [...new Set(objs.map(o => String(o.get("業者") || "").trim()))].filter(v => v && !v.includes("東洋"));
+    const w = document.getElementById("gsWarn");
+    w.textContent = ven.length ? "業者が東洋でない行がまざっています(" + ven.join("・") + ")。" : ""; w.hidden = !ven.length;
+    const inp = (v, st) => '<td><input value="' + ich2Esc(v == null ? "" : v) + '"' + (st ? ' style="' + st + '"' : "") + '></td>';
+    document.getElementById("gsGroups").innerHTML = groups.map((g, gi) => {
+      const m2 = g.list.reduce((s, o) => s + (parseFloat(String(o.get("工数㎡") || "").replace(/[^0-9.]/g, "")) || 0), 0);
+      const done = g.list.every(o => String(o.get("注文日") || "").trim());
+      return '<div class="gs-grp" data-g="' + gi + '"><div class="gs-gh">塗装日<input class="gs-day" style="width:70px" value="' + (g.d ? g.d.m + "/" + g.d.d : "") + '" placeholder="12/7">人工<input class="gs-nin" style="width:50px" value="' + (m2 ? Math.ceil(m2 / GS_M2_PER_NINKU) : "") + '">' +
+        '<span class="hint">工数 ' + Math.round(m2 * 10) / 10 + '㎡(1人工 ' + GS_M2_PER_NINKU + '㎡まで)</span><label><input type="checkbox" class="gs-done"' + (done ? " checked" : "") + '>【注文済み】と書く</label></div>' +
+        '<table class="od"><colgroup><col style="width:100px"><col style="width:180px"><col style="width:150px"><col style="width:90px"><col></colgroup><thead><tr><th>製造№</th><th>現場名</th><th>製品名</th><th>塗料</th><th>他</th></tr></thead><tbody>' +
+        g.list.sort((a, b) => String(a.get("製造番号")).localeCompare(String(b.get("製造番号")), "ja", { numeric: true })).map(o => '<tr>' + inp(o.get("製造番号")) + inp(o.get("現場名")) + inp(o.get("品名")) + inp(o.get("内容")) + inp(o.get("備考")) + '</tr>').join("") +
+        '<tr>' + inp("") + inp("") + inp("") + inp("") + inp("") + '</tr></tbody></table></div>';
+    }).join("");
+    document.getElementById("gsStatus").textContent = "";
+    document.getElementById("gsOverlay").hidden = false;
+  }
+  function gsPrint() {
+    const v = id => document.getElementById(id).value.trim(), e = s => ich2Esc(s == null ? "" : s);
+    const date = tsCalDate(ich2NormalizeDateInput(v("gsDate")));
+    if (!date) { alert("日付を 2026/12/4 のように入れてください"); return; }
+    ksLsSet(GS_TO_KEY, v("gsTo")); ksLsSet(GS_LEGEND_KEY, document.getElementById("gsLegend").value);
+    // 印刷する行を組み立てる:塗装日・人工の行 → 【注文済み】・内訳・明細 → 空行
+    const lines = [];
+    document.querySelectorAll("#gsGroups .gs-grp").forEach(g => {
+      const items = [...g.querySelectorAll("tbody tr")].map(tr => [...tr.querySelectorAll("input")].map(i => i.value.trim())).filter(r => r.some(Boolean));
+      lines.push([g.querySelector(".gs-day").value.trim(), g.querySelector(".gs-nin").value.trim(), "", "", "", "", "", "head"]);
+      items.forEach((r, i) => lines.push([i === 0 && g.querySelector(".gs-done").checked ? "<small>【注文済み】</small>" : "", i === 0 ? "内訳" : "", ...r]));
+      lines.push(["", "", "", "", "", "", ""]);
+    });
+    while (lines.length < 30) lines.push(["", "", "", "", "", "", ""]);
+    const td = (c, cls) => '<td' + (cls ? ' class="' + cls + '"' : "") + '>' + (String(c).startsWith("<small>") ? c : e(c)) + '</td>';
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>注文書' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '</title><style>' +
+      '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:10.5pt;color:#000;margin:0;padding:14mm 14mm}' +
+      '.to{font-size:11pt;margin-bottom:10px}.r{text-align:right;line-height:1.7}.lead{margin:14px 0 2px}' +
+      'table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #000;height:18.5px;padding:0 4px;font-size:10pt;white-space:nowrap;overflow:hidden}' +
+      'th{font-weight:400;text-align:left}td.c{text-align:right}td small{font-size:6.5pt}.lg{margin-top:4px;font-size:9.5pt;line-height:1.6;white-space:pre-wrap}</style></head><body>' +
+      '<div class="to">' + e(v("gsTo")) + '</div><div class="r">' + date.y + "/" + date.m + "/" + date.d + '<br>' + e(v("gsFrom")) + '</div>' +
+      '<div class="lead">いつもお世話になっております。下記の通り注文いたします。</div>' +
+      '<table><colgroup><col style="width:9%"><col style="width:6%"><col style="width:12%"><col style="width:20%"><col style="width:14%"><col style="width:10%"><col style="width:29%"></colgroup>' +
+      '<tr><th>塗装日</th><th>人工</th><th>製造№</th><th>現場名</th><th>製品名</th><th>塗料</th><th>他</th></tr>' +
+      lines.slice(0, 40).map(l => '<tr>' + td(l[0], l[7] === "head" ? "c" : "") + td(l[1], l[7] === "head" ? "c" : "") + l.slice(2, 7).map(c => td(c)).join("") + '</tr>').join("") +
+      '</table><div class="lg">' + e(document.getElementById("gsLegend").value) + '</div></body></html>';
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    // 注文日を記録(まだ注文日が無い行だけ。注文済みの行は最初の注文日を残す)
+    const ds = date.y + "/" + date.m + "/" + date.d, src = gs.src.filter(o => !String(o.get("注文日") || "").trim());
+    document.getElementById("gsOverlay").hidden = true;
+    if (!src.length) return;
+    src.forEach(o => o.set("注文日", ds));
+    bgSave("注文日", async () => {
+      const rs = await gasBatch(src.map(o => ({ type: "updateTosou", tab: o.tab, rowIndex: o.rowIndex, seizouBangou: o.get("製造番号"), fields: { "注文日": ds }, sheet: String(o.key).startsWith("過去:") ? "塗装_過去" : undefined })));
+      const ng = rs.filter(r => r.result !== "success");
+      if (ng.length) throw new Error(ng.length + "件 記録できませんでした(" + (ng[0].message || "") + ")");
+    }, () => src.forEach(o => o.set("注文日", "")));
+  }
+  (function () {
+    document.getElementById("gsCloseBtn").addEventListener("click", () => { document.getElementById("gsOverlay").hidden = true; });
+    document.getElementById("gsPrintBtn").addEventListener("click", gsPrint);
   })();
 
   // ===== 小柴(ケミカルコウケン)の納品書・請求書 =====
