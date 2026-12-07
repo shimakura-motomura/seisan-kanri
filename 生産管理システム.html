@@ -238,7 +238,7 @@
   .ts3-cal-dow { position: sticky; top: 0; z-index: 2; text-align: center; font-size: 11px; font-weight: 700; padding: 5px 0; background: var(--color-neutral-200); box-shadow: inset 0 -2px 0 var(--color-divider); }
   .ts3-cal-dow.sun, .ts3-cal-num.sun { color: #c0392b; }
   .ts3-cal-dow.sat, .ts3-cal-num.sat { color: #1f5fa8; }
-  .ts3-cal-day { min-height: 84px; padding: 2px 3px 3px; border-right: 1px solid var(--color-divider); border-bottom: 1px solid var(--color-divider); cursor: pointer; overflow: hidden; background: var(--color-bg); }
+  .ts3-cal-day { min-height: 84px; padding: 2px 3px 3px; border-right: 1px solid var(--color-divider); border-bottom: 1px solid var(--color-divider); cursor: default; overflow: hidden; background: var(--color-bg); }
   .ts3-cal-day:hover { background: rgba(236,48,19,0.06); }
   .ts3-cal-day.out { background: rgba(32,30,29,0.04); }
   .ts3-cal-day.out .ts3-cal-num { opacity: 0.4; }
@@ -4363,7 +4363,7 @@
       [["搬入予定", "持込"], ["完成日", "引取"]].forEach(([col, kubun]) => {
         const d = tsCalDate(o.get(col)); if (!d) return;
         const genba = String(o.get("現場名") || "").trim(), k = tsDKey(d.y, d.m, d.d) + "|" + kubun + "|" + genba;
-        if (!g.has(k)) g.set(k, { date: d, kubun, genba, kisuu: "", biko: "", nos: [], auto: true, ghost: true });
+        if (!g.has(k)) g.set(k, { date: d, kubun, genba, kisuu: "", biko: "", nos: [] });
         g.get(k).nos.push(String(o.get("製造番号") || "").trim());
       });
     });
@@ -4402,7 +4402,7 @@
     const endD = new Date(y0, m0 + 2, 1);
     document.getElementById("tsCalTitle").textContent = y0 + "年" + (m0 + 1) + "月〜" + (endD.getFullYear() !== y0 ? endD.getFullYear() + "年" : "") + (endD.getMonth() + 1) + "月";
     const q = p.query.toLowerCase();
-    const evs = tsCal.events.concat(tsCalAutoEvents()).filter(e => e.date && (!q || (e.genba + e.biko).toLowerCase().includes(q)));
+    const evs = tsCalAutoEvents().filter(e => e.date && (!q || (e.genba + e.biko).toLowerCase().includes(q)));
     const byDay = {};
     const put = (k, e) => { (byDay[k] = byDay[k] || []).push(e); };
     evs.forEach(e => put(tsDKey(e.date.y, e.date.m, e.date.d), e));
@@ -4423,7 +4423,7 @@
         if (isOut) { html += '<div class="ts3-cal-day out" style="cursor:default;min-height:0;"></div>'; continue; }
         const list = byDay[key] || [];
         const yoko = tsCal.yoko.has(key), hol = tsHolName(y, m, d);
-        list.forEach(e => { if (!e.ghost) { const n = parseFloat(e.kisuu) || 0; if (e.kubun === "持込") nIn += n; else if (e.kubun === "引取") nOut += n; } });
+        list.forEach(e => { const n = e.nos ? e.nos.length : 0; if (e.kubun === "持込") nIn += n; else if (e.kubun === "引取") nOut += n; });   // 製品の件数
         const kg = tsCal.loads[key], big = kg > TS_BIG_KG;
         if (big) nBig++;
         const isToday = y === today.getFullYear() && m === today.getMonth() + 1 && d === today.getDate();
@@ -4439,11 +4439,10 @@
       }
       html += '</div>';
     }
-    html += '<div class="ts3-cal-legend"><span><i style="background:#fff;border:1px dashed #c87a12"></i>点線=メッキ一覧(大森)の持込・完成</span><span><i style="background:#fdecd0"></i>横持日</span><span><i style="background:#f5dedb"></i>祝日</span><span><i style="border:2px solid #c0392b"></i>' + fmtKg(TS_BIG_KG) + 'kg超=大型車両</span><span>日付の空きをクリック→予定追加 ／ 「kg」の欄をクリック→重量を入力</span></div>';
+    html += '<div class="ts3-cal-legend"><span>メッキ一覧(大森)の持込・完成から自動表示</span><span><i style="background:#fdecd0"></i>横持日</span><span><i style="background:#f5dedb"></i>祝日</span><span><i style="border:2px solid #c0392b"></i>' + fmtKg(TS_BIG_KG) + 'kg超=大型車両</span><span>日付の空きをクリック→予定追加 ／ 「kg」の欄をクリック→重量を入力</span></div>';
     box.innerHTML = html;
-    box.querySelectorAll(".ts3-cal-day[data-date]").forEach(el => el.addEventListener("click", () => tsOpenSched(el.dataset.date)));
     box.querySelectorAll(".ts3-cal-kg").forEach(el => el.addEventListener("click", ev => { ev.stopPropagation(); tsEditLoad(el); }));
-    tsEl(p, "stat").textContent = "持込 " + nIn + "基 ／ 引取 " + nOut + "基" + (nBig ? " ／ 大型 " + nBig + "日" : "");
+    tsEl(p, "stat").textContent = "持込 " + nIn + "件 ／ 引取 " + nOut + "件" + (nBig ? " ／ 大型 " + nBig + "日" : "");
     tsFit();
   }
 
