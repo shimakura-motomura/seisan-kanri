@@ -1355,7 +1355,9 @@
         </div>
         <div class="ich2-edit-body" id="tsBillBody" style="overflow:auto;flex:1;"></div>
         <div class="ich2-edit-foot">
-          <span class="ich2-edit-hint" id="tsBillHint">チェックすると、すぐ保存されます</span>
+          <span class="ich2-edit-hint" id="tsBillHint">チェックして選び、右のボタンで確定します</span>
+          <button type="button" class="ich2-edit-cancel" id="tsBillUnpayBtn" disabled>請求済を取り消す(0件)</button>
+          <button type="button" class="ich2-edit-save" id="tsBillPayBtn" disabled>請求済にする(0件)</button>
           <span class="ich2-edit-status" id="tsBillStatus"></span>
           <button type="button" class="ich2-edit-save" id="tsBillKsBtn" title="小柴さんの納品書(納品日ごと)と、月末の請求書Excelを作ります">小柴 納品書・請求書</button>
           <button type="button" class="ich2-edit-cancel" id="tsBillCloseBtn">閉じる</button>
@@ -4258,6 +4260,7 @@
 
   // ===== 請求(塗装の各タブ。納品月・業者で絞って、現場ごとに「請求済」をチェック。チェックしたらすぐ保存) =====
   let tsBillPane = null, tsBillRows = [];
+  const tsBillSel = new Set();   // 請求画面でチェックして選んだ行(まだ確定していない)
   // 請求画面を開いたとき、最初に選んでおく業者(塗装ごと)。その月に無ければ、次の業者(納品件数の多い順)
   const TSB_DEFAULT_VENDOR = { "酸洗": "小柴", "研磨": "小柴", "エポ": "川熱", "FRP": "小山", "メッキ": "大森", "外装": "東洋" };
   function tsBillVendors(keep) {
@@ -4288,6 +4291,7 @@
     st.textContent = "読み込み中..."; ov.hidden = false;
     try {
       await tsEnsureArch(p);
+      tsBillSel.clear();
       tsBillRows = p.all.filter(o => tsIsDone(o)).concat(p.archAll || []).filter(o => String(o.get("完成納品") || "").trim());
       const months = [...new Set(tsBillRows.map(tsbMonthOf))].sort((a, b) => b - a);
       const ms = document.getElementById("tsBillMonth");
@@ -4322,22 +4326,22 @@
     const td = (v, t) => '<td title="' + ich2Esc(t == null ? v : t) + '">' + ich2Esc(v) + '</td>';
     let h = (q ? '<div class="tsb-searchnote">「' + ich2Esc(document.getElementById("tsBillSearch").value.trim()) + '」を、全部の月・全業者から探しています(月・業者・状態の指定は使っていません)</div>' : "");
     h += '<table class="tsb"><colgroup><col class="c-chk"><col class="c-no"><col class="c-gen"><col class="c-hin"><col class="c-sun"><col class="c-nou"><col class="c-ven"><col class="c-pr"><col class="c-st"></colgroup>';
-    h += '<tr class="tsb-head"><td><input type="checkbox" data-all="1" title="表示中すべてを一括でチェック"' + (list.length && nPaid === list.length ? " checked" : "") + '></td><td>製番</td><td>現場名</td><td>品名</td><td>寸法</td><td>納品</td><td>業者</td><td class="r">価格</td><td>状態</td></tr>';
+    h += '<tr class="tsb-head"><td><input type="checkbox" data-all="1" title="表示中すべてを選ぶ"' + (list.length && list.every(o => tsBillSel.has(o.key)) ? " checked" : "") + '></td><td>製番</td><td>現場名</td><td>品名</td><td>寸法</td><td>納品</td><td>業者</td><td class="r">価格</td><td>状態</td></tr>';
     list.forEach(o => {
       const pd = paid(o), bd = String(o.get("請求日") || "").trim();
-      h += '<tr class="' + (pd ? "tsb-paid" : "") + '"><td><input type="checkbox" data-key="' + ich2Esc(o.key) + '"' + (pd ? " checked" : "") + '></td>'
+      h += '<tr class="' + (pd ? "tsb-paid" : "") + '"><td><input type="checkbox" data-key="' + ich2Esc(o.key) + '"' + (tsBillSel.has(o.key) ? " checked" : "") + '></td>'
         + td(o.get("製造番号")) + td(o.get("現場名")) + td(o.get("品名")) + td(o.get("寸法")) + td(formatDateShort(o.get("完成納品")), ich2FullDate(o.get("完成納品")))
         + td(o.get("業者")) + '<td class="r">' + (tsbPrice(o) ? tsbPrice(o).toLocaleString() : "") + '</td>'
         + td(pd ? "請求済" + (bd ? " " + formatDateShort(bd) : "") : "未請求", pd ? (bd ? ich2FullDate(bd) + " に請求済にしました" : "請求済(処理日の記録なし)") : "") + '</tr>';
     });
     body.innerHTML = list.length ? h + "</table>" : h + '<div style="padding:16px;color:#777">該当する製品はありません</div>';
     body._list = list;
+    tsBillBtns();
   }
   function tsBillSave(os, on) {
     const st = document.getElementById("tsBillStatus");
     const todo = os.filter(o => (String(o.get("請求済") || "").trim() === "済") !== on);
     if (!todo.length) return;
-    if (!on && !confirm("請求済を取り消します(" + todo.length + "件)。よろしいですか?")) { tsBillRender(); return; }   // 取り消しはうっかりを防ぐため確認
     const nd = new Date(), today = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
     const olds = todo.map(o => [o.get("請求済"), o.get("請求日")]);
     todo.forEach(o => { o.set("請求済", on ? "済" : ""); o.set("請求日", on ? today : ""); });   // 先に画面を変える
@@ -4610,8 +4614,10 @@
     body.addEventListener("change", e => {
       const t = e.target; if (!(t instanceof HTMLInputElement)) return;
       const list = body._list || [];
-      if (t.dataset.all) tsBillSave(list, t.checked);
-      else if (t.dataset.key) tsBillSave(list.filter(o => o.key === t.dataset.key), t.checked);
+      // チェックは「選ぶ」だけ。請求済にする・取り消すは、下のボタンで確定する
+      if (t.dataset.all) list.forEach(o => { if (t.checked) tsBillSel.add(o.key); else tsBillSel.delete(o.key); });
+      else if (t.dataset.key) { if (t.checked) tsBillSel.add(t.dataset.key); else tsBillSel.delete(t.dataset.key); }
+      tsBillRender();
     });
     document.getElementById("tsBillMonth").addEventListener("change", () => { tsBillVendors(true); tsBillRender(); });
     ["tsBillVendor", "tsBillState"].forEach(id => document.getElementById(id).addEventListener("change", tsBillRender));
@@ -4620,7 +4626,23 @@
     ov.addEventListener("mousedown", e => { down = e.target === ov; });
     ov.addEventListener("click", e => { if (e.target === ov && down) ov.hidden = true; });
     document.getElementById("tsBillCloseBtn").addEventListener("click", () => { ov.hidden = true; });
+    const picked = () => tsBillRows.filter(o => tsBillSel.has(o.key));
+    document.getElementById("tsBillPayBtn").addEventListener("click", () => { const os = picked(); tsBillSel.clear(); tsBillSave(os, true); tsBillRender(); });
+    document.getElementById("tsBillUnpayBtn").addEventListener("click", () => {
+      const os = picked().filter(o => String(o.get("請求済") || "").trim() === "済");
+      if (!os.length) return;
+      if (!confirm("請求済を取り消します(" + os.length + "件)。よろしいですか?")) return;
+      tsBillSel.clear(); tsBillSave(os, false); tsBillRender();
+    });
   })();
+  // 選んだ件数に合わせて、確定ボタンの文字と押せる・押せないを変える
+  function tsBillBtns() {
+    const os = tsBillRows.filter(o => tsBillSel.has(o.key)), paid = o => String(o.get("請求済") || "").trim() === "済";
+    const nY = os.filter(o => !paid(o)).length, nN = os.filter(paid).length;
+    const pb = document.getElementById("tsBillPayBtn"), ub = document.getElementById("tsBillUnpayBtn");
+    pb.textContent = "請求済にする(" + nY + "件)"; pb.disabled = !nY;
+    ub.textContent = "請求済を取り消す(" + nN + "件)"; ub.disabled = !nN;
+  }
 
   async function tsDoneClick(p) {
     if (p.sel.size === 0) return;
