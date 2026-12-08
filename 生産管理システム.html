@@ -5641,8 +5641,8 @@
   async function repLoadPeople() {
     if (repPeople) return repPeople;
     try {
-      const vr = await ich2FetchSheetsRanges(["営業!A2:C"]);
-      repPeople = ((vr[0] && vr[0].values) || []).filter(x => x[1] && x[2]).map(x => ({ g: String(x[0] || "").trim(), n: String(x[1]).trim(), m: String(x[2]).trim() }));
+      const [vr] = await ich2FetchSheetsRanges(["営業!A2:C"]);
+      repPeople = (vr || []).filter(x => x[1] && x[2]).map(x => ({ g: String(x[0] || "").trim(), n: String(x[1]).trim(), m: String(x[2]).trim() }));
     } catch (e) { repPeople = []; }
     return repPeople;
   }
