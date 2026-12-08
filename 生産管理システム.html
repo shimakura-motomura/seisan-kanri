@@ -772,6 +772,9 @@
   #screen-shukka .row-edit-btn { font-size: 11px; padding: 1px 4px; min-height: 0; white-space: nowrap; }
 
   #screen-shukka .sheet { padding: 10px 0 32px; max-width: 820px; }
+  #screen-shukka .skk-split { display: flex; gap: 14px; align-items: flex-start; }
+  #screen-shukka .skk-split > .detail-wrap { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+  #screen-shukka .skk-split > #skkScheduleView { flex: 0 0 560px; padding: 0; position: sticky; top: 0; }
   #screen-shukka .sheet-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 0 7px; border-bottom: 2px solid var(--color-text); }
   #screen-shukka .sheet-kicker { font-size: 10px; letter-spacing: .16em; color: var(--color-accent-700); font-weight: 700; margin-bottom: 4px; }
   #screen-shukka .sheet-title { font-family: var(--font-heading); font-weight: 800; font-size: 20px; line-height: 1.1; }
@@ -1493,14 +1496,13 @@
         <h1 class="page-title">出荷</h1>
       </div>
       <div class="page-actions">
-        <button class="btn btn-secondary" id="skkPrintBtn" hidden>印刷 / FAX用</button>
+        <button class="btn btn-secondary" id="skkPrintBtn">予定表を印刷</button>
         <button class="btn btn-primary" id="skkNewBtn">＋ 新規登録</button>
       </div>
     </div>
 
     <div class="tab-row no-print">
-      <button class="tab-btn active" data-skktab="detail">詳細</button>
-      <button class="tab-btn" data-skktab="schedule">予定表</button>
+      <span style="font-size:12px;color:var(--color-neutral-600);align-self:center;">左:詳細 ／ 右:入出庫予定表(貼り出し用)</span>
       <div class="tab-spacer"></div>
       <div class="tab-search">
         <label style="font-size:12px;display:flex;align-items:center;gap:4px;white-space:nowrap;"><input type="checkbox" id="skkShowAll">済んだ出荷も表示</label>
@@ -1509,6 +1511,7 @@
       </div>
     </div>
 
+    <div class="skk-split">
     <div class="detail-wrap" id="skkDetailView">
       <div class="table-scroll">
         <table class="detail-table">
@@ -1536,7 +1539,7 @@
       </div>
     </div>
 
-    <div class="sheet" id="skkScheduleView" hidden>
+    <div class="sheet" id="skkScheduleView">
       <div class="sheet-head">
         <div>
           <div class="sheet-kicker">SHIPPING SCHEDULE</div>
@@ -1570,6 +1573,7 @@
       </section>
     </div>
 
+    </div>
     <div class="modal-backdrop no-print" id="skkModalBackdrop" hidden>
       <div class="modal">
         <div class="modal-head">
@@ -5343,11 +5347,7 @@
     return rows;
   }
 
-  function skkRenderAll() {
-    document.querySelectorAll("[data-skktab]").forEach(btn => btn.classList.toggle("active", btn.dataset.skktab === skkTab));
-    document.getElementById("skkDetailView").hidden = skkTab !== "detail";
-    document.getElementById("skkScheduleView").hidden = skkTab !== "schedule";
-    document.getElementById("skkPrintBtn").hidden = skkTab !== "schedule";
+  function skkRenderAll() {   // 左に詳細、右に入出庫予定表を同時に出す
     skkRenderDetail();
     skkRenderSchedule();
   }
@@ -5406,8 +5406,8 @@
   function skkRenderSchedule() {
     const box = document.getElementById("skkScheduleView");
     let fr = box.querySelector("iframe.skk-prev");
-    if (!fr) { box.innerHTML = '<div class="sheet-print-row no-print"><span>貼り出し用(A4縦)。「確定」の出荷は積込日ごとの表、「予定」は下に1行ずつ出ます</span></div><iframe class="skk-prev" style="width:100%;max-width:820px;height:1100px;border:1px solid #ccc;background:#fff;display:block;margin:0 auto;"></iframe>'; fr = box.querySelector("iframe.skk-prev"); }
-    if (skkTab === "schedule") fr.srcdoc = skkScheduleHtml();
+    if (!fr) { box.innerHTML = '<div class="sheet-print-row no-print" style="font-size:11px;"><span>入出庫予定表(A4縦)。確定は積込日ごと、予定は下に1行ずつ</span></div><iframe class="skk-prev" style="width:100%;height:calc(100vh - 250px);min-height:500px;border:1px solid #ccc;background:#fff;display:block;"></iframe>'; fr = box.querySelector("iframe.skk-prev"); }
+    fr.srcdoc = skkScheduleHtml().replace("</style>", "@media screen{body{zoom:.72;padding:8mm 10mm}}</style>");   // 画面では小さく表示(印刷は原寸)
   }
 
   const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
