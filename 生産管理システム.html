@@ -5629,6 +5629,12 @@
   }
   // ---- 車両の報告文(車番・運転手が決まったら、顧客・営業へ) ----
   let repRow = null;
+  // 報告文の運送会社:庸車が入っていれば庸車、空なら会社欄。富士・仲・八洲は正式な社名にする(「様」などは外す)
+  function repCarrier(r) {
+    const h = String(r.hired || "").trim(); if (h) return h;
+    const c = String(r.company || "").trim(), k = IR_CARRIERS.find(x => c && (c === x[0] || c.indexOf(x[0]) === 0));
+    return k ? k[1].split(/[\s　]/)[0] : c;
+  }
   function repOpen(r) {
     repRow = r;
     const d = tsCalDate(r.dateFull || r.date), wd = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (r.date || "");
@@ -5642,6 +5648,7 @@
       "いつもお世話になっております。\n島倉鉄工所の本村です。\n\n" +
       r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
       "搬入日時：" + wd + (r.time ? "　" + r.time : "") + "\n" +
+      "運送会社：" + repCarrier(r) + "\n" +
       "車両　　：" + (r.vclass || "") + "\n" +
       "運転手　：" + (r.driver ? r.driver + "様" : "") + "\n" +
       "車番　　：" + (r.plate || "") + "\n" +
