@@ -5911,9 +5911,26 @@
       await skkLoadList();
     }, () => skkLoadList());
   }
+  // 製番の欄を1つずつに分ける。「H-37640,1」「H-37640、41」のような後ろだけの書き方は、前の製番の末尾を置きかえる
+  // 「H-37640～3」「H-37640~37643」は続き番号として全部に広げる
+  function skkSeibanList(v) {
+    const out = [];
+    String(v || "").normalize("NFKC").split(/[、,\s/・]+/).map(x => x.trim()).filter(Boolean).forEach(t => {
+      const prev = out[out.length - 1];
+      const fill = (base, tail) => base.slice(0, base.length - tail.length) + tail;
+      const rg = t.match(/^(.*?)(\d+)[~〜～\-ー](\d+)$/);
+      if (rg && rg[1] !== "" ) {
+        const from = rg[1] + rg[2], to = fill(from, rg[3]), a = Number(rg[2]), b = Number(to.slice(rg[1].length));
+        if (b >= a && b - a < 30) { for (let n = a; n <= b; n++) out.push(rg[1] + String(n).padStart(rg[2].length, "0")); return; }
+      }
+      if (/^\d+$/.test(t) && prev && /\d+$/.test(prev) && t.length < prev.match(/\d+$/)[0].length) { out.push(fill(prev, t)); return; }
+      out.push(t);
+    });
+    return out;
+  }
   // 出荷の積込日・搬入日を、製番の一覧(「出」=出荷日、「搬入」=搬入日)にも入れる。日付として読めないもの(1/上旬など)は入れない
   async function skkSyncIchiran(pl) {
-    const nos = String(pl.seiban || "").split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean);
+    const nos = skkSeibanList(pl.seiban);
     if (!nos.length) return;
     const full = v => { const d = tsCalDate(v); return d ? d.y + "/" + d.m + "/" + d.d : ""; };
     const cols = [["出荷日", full(pl.loadDate)], ["搬入日", full(pl.date)]].filter(c => c[1]);
