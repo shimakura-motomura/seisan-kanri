@@ -5602,7 +5602,9 @@
     document.getElementById("repCloseBtn").addEventListener("click", () => { document.getElementById("repOverlay").hidden = true; });
     document.getElementById("repSubjBtn").addEventListener("click", () => repCopy("repSubj", false));
     document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", true));
-    document.getElementById("repPick").addEventListener("change", e => { if (e.target.value) document.getElementById("repTo").value = e.target.value; e.target.value = ""; });
+    document.getElementById("repPick").addEventListener("change", e => { if (e.target.value) { document.getElementById("repTo").value = e.target.value; repRehead(); } e.target.value = ""; });
+    document.getElementById("repTo").addEventListener("change", repRehead);
+    document.getElementById("repText").addEventListener("input", () => { repBodyDirty = true; });
     document.getElementById("repMailBtn").addEventListener("click", () => {
       const v = id => document.getElementById(id).value.trim(), enc = encodeURIComponent;
       const to = v("repTo").split(/[,;、\s]+/).filter(Boolean).join(","), cc = v("repCc").split(/[,;、\s]+/).filter(Boolean).join(",");
@@ -5654,6 +5656,7 @@
     // 依頼書メールから来ていない行は、営業欄の名前で宛先を入れておく
     const to = document.getElementById("repTo");
     if (!to.value.trim() && r.eigyo) { const k = String(r.eigyo).replace(/\s|様/g, ""); const p = ps.find(p => k && (p.n.replace(/\s/g, "").indexOf(k) === 0 || k.indexOf(p.n.split(/\s/)[0]) === 0)); if (p) to.value = p.m; }
+    repRehead();
   }
   function repOpen(r) {
     repRow = r;
@@ -5661,13 +5664,35 @@
     const lack = [["運転手", r.driver], ["車番", r.plate], ["携帯", r.phone]].filter(x => !String(x[1] || "").trim()).map(x => x[0]);
     const w = document.getElementById("repWarn"); w.textContent = lack.length ? "まだ入っていない項目があります:" + lack.join("・") + "(「編集」で入れてから作ると、文にも入ります)" : ""; w.hidden = !lack.length;
     const client = String(r.client || "").trim();
-    document.getElementById("repSubj").value = r.replySubj ? "RE: " + r.replySubj : "【車両のご連絡】" + r.site + "　" + wd + "搬入分";
+    document.getElementById("repSubj").value = r.replySubj ? "RE: " + r.replySubj : "【車両情報】" + r.site + "　" + wd + "搬入分";
     document.getElementById("repTo").value = r.replyTo || ""; document.getElementById("repCc").value = r.replyCc || "";
     repFillPick(r);
-    document.getElementById("repText").value =
-      (client ? client + (/(㈱|株式会社)/.test(client) ? "" : "株式会社") + "\n" : "") + (r.tanto ? r.tanto + "\n" : "") + "\n" +
-      "いつもお世話になっております。\n島倉鉄工所の本村です。\n\n" +
-      r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
+    repBodyDirty = false;
+    document.getElementById("repText").value = repHead(r, document.getElementById("repTo").value) + repBodyMain(r, wd);
+    document.getElementById("repStatus").textContent = r.reported ? r.reported + " に報告済" : "";
+    document.getElementById("repOverlay").hidden = false;
+  }
+  // 書き出し:宛先が山内さん以外の社内(営業など)なら「〇〇様 お疲れ様です。」だけ。それ以外(山内さんの全員返信・お客様)は会社名・担当・自己紹介つき
+  let repBodyDirty = false;
+  function repHead(r, to) {
+    const first = String(to || "").split(/[,;、\s]+/).filter(Boolean)[0] || "";
+    if (/@shimakura-t\.com$/i.test(first) && !/^yamauchi@/i.test(first)) {
+      const p = (repPeople || []).find(p => p.m.toLowerCase() === first.toLowerCase());
+      const nm = p ? (/共用/.test(p.n) ? "" : p.n.split(/[\s　]/)[0] + "様\n\n") : "";
+      return nm + "お疲れ様です。\n\n";
+    }
+    const client = String(r.client || "").trim();
+    return (client ? client + (/(㈱|株式会社)/.test(client) ? "" : "株式会社") + "\n" : "") + (r.tanto ? r.tanto + "\n" : "") + "\n" +
+      "いつもお世話になっております。\n島倉鉄工所の本村です。\n\n";
+  }
+  // 宛先を変えたら、本文の書き出しも合わせる(本文を手で直したあとは変えない)
+  function repRehead() {
+    if (repBodyDirty || !repRow) return;
+    const r = repRow, d = tsCalDate(r.dateFull || r.date), wd = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (r.date || "");
+    document.getElementById("repText").value = repHead(r, document.getElementById("repTo").value) + repBodyMain(r, wd);
+  }
+  function repBodyMain(r, wd) {
+    return r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
       "搬入日時：" + wd + (r.time ? "　" + r.time : "") + "\n" +
       "運送会社：" + repCarrier(r) + "\n" +
       "車両　　：" + (r.vclass || "") + "\n" +
@@ -5676,8 +5701,6 @@
       "携帯　　：" + (r.phone || "") + "\n" +
       (r.kubunH ? "区分　　：" + r.kubunH + "\n" : "") +
       "\nよろしくお願いいたします。\n";
-    document.getElementById("repStatus").textContent = r.reported ? r.reported + " に報告済" : "";
-    document.getElementById("repOverlay").hidden = false;
   }
   async function repCopy(id, mark) {
     const t = document.getElementById(id).value, st = document.getElementById("repStatus");
