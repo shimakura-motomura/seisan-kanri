@@ -1534,6 +1534,7 @@
             <button type="button" data-scope="all" title="済んだ出荷(2019年からの台帳)も出す">すべて</button>
           </div>
           <span class="ts3-count-label" id="skkCountLabel">読み込み中...</span>
+          <button type="button" class="ts3-btn" id="skkMailBtn" style="margin-left:auto" title="Gmailに転送した依頼書メールを今すぐ読む(10分おきにも自動で読みます)">依頼書メールを確認</button>
         </div>
         <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:28px"><col style="width:48px"><col style="width:44px"><col style="width:46px"><col style="width:48px"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:4%"><col style="width:9%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:7%"><col><col style="width:40px"></colgroup>
           <thead><tr><th class="ts3-chk"><input type="checkbox" id="skkChkAll" title="表示中すべて"></th><th>状態</th><th>積込</th><th>搬入</th><th>時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th><th>製番</th><th class="r">金額</th><th>運転手</th><th>車番</th><th>携帯</th><th>備考</th><th>依頼</th></tr></thead>
@@ -1565,6 +1566,8 @@
         <div class="ich2-edit-head"><span class="ttl">車両の報告文</span><span class="sub">直してから「コピー」して、メールに貼り付けてください</span></div>
         <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
           <div class="od-warn" id="repWarn" hidden></div>
+          <div style="display:flex;gap:10px"><label class="od-memo-l" style="flex:1">宛先(依頼書メールの「全員に返信」と同じ)<input id="repTo" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
+          <label class="od-memo-l" style="flex:1">CC<input id="repCc" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label></div>
           <label class="od-memo-l">件名<input id="repSubj" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
           <label class="od-memo-l">本文<textarea id="repText" rows="16" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.6;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></textarea></label>
         </div>
@@ -1572,7 +1575,8 @@
           <span class="ich2-edit-status" id="repStatus"></span>
           <button type="button" class="ich2-edit-cancel" id="repCloseBtn">閉じる</button>
           <button type="button" class="ich2-edit-cancel" id="repSubjBtn">件名をコピー</button>
-          <button type="button" class="ich2-edit-save" id="repCopyBtn">本文をコピー(報告済にする)</button>
+          <button type="button" class="ich2-edit-cancel" id="repCopyBtn">本文をコピー(報告済にする)</button>
+          <button type="button" class="ich2-edit-save" id="repMailBtn" title="Outlookで新しいメールを開きます(宛先・CC・件名・本文が入った状態)">メールを作成(報告済にする)</button>
         </div>
       </div>
     </div>
@@ -5389,10 +5393,28 @@
     document.getElementById("skkBtnIrai").addEventListener("click", () => { const r = one(); if (r) irOpen(r); });
     document.getElementById("skkBtnClear").addEventListener("click", () => { skkSel.clear(); skkRenderDetail(); });
     document.getElementById("skkBtnEnv").addEventListener("click", envOpen);
+    document.getElementById("skkMailBtn").addEventListener("click", async e => {
+      const b = e.target; b.disabled = true; b.textContent = "確認中...";
+      try {
+        const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "checkIraiMail" }) });
+        const d = await res.json();
+        if (d.result !== "success") throw new Error(d.message || "確認できませんでした");
+        alert(d.busy ? "ちょうど自動で読み込み中でした。少し待ってからもう一度押してください。" : (d.msg || (d.added ? d.added + "件の依頼書を、出荷に「予定」で登録しました。" : "新しい依頼書メールはありませんでした。")) + ((d.errors || []).length ? "\n読めなかったもの:" + d.errors.join("\n") : ""));
+        if (d.added) await skkLoadList();
+      } catch (err) { alert("依頼書メールを確認できませんでした: " + err.message); }
+      b.disabled = false; b.textContent = "依頼書メールを確認";
+    });
     document.getElementById("skkBtnRep").addEventListener("click", () => { const r = one(); if (r) repOpen(r); });
     document.getElementById("repCloseBtn").addEventListener("click", () => { document.getElementById("repOverlay").hidden = true; });
     document.getElementById("repSubjBtn").addEventListener("click", () => repCopy("repSubj", false));
     document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", true));
+    document.getElementById("repMailBtn").addEventListener("click", () => {
+      const v = id => document.getElementById(id).value.trim(), enc = encodeURIComponent;
+      const to = v("repTo").split(/[,;、\s]+/).filter(Boolean).join(";"), cc = v("repCc").split(/[,;、\s]+/).filter(Boolean).join(";");
+      if (!to) { alert("宛先がありません。依頼書メールから作った出荷でない場合は、宛先を入れてください。"); return; }
+      location.href = "mailto:" + to + "?" + (cc ? "cc=" + enc(cc) + "&" : "") + "subject=" + enc(v("repSubj")) + "&body=" + enc(document.getElementById("repText").value);
+      repCopy("repText", true);
+    });
     document.getElementById("envCloseBtn").addEventListener("click", () => { document.getElementById("envOverlay").hidden = true; });
     document.getElementById("envPrintBtn").addEventListener("click", envPrint);
     document.getElementById("skkChkAll").addEventListener("change", e => { skkFilteredRows().forEach(r => { if (e.target.checked) skkSel.add(r.rowIndex); else skkSel.delete(r.rowIndex); }); skkRenderDetail(); });
@@ -5419,7 +5441,8 @@
     const lack = [["運転手", r.driver], ["車番", r.plate], ["携帯", r.phone]].filter(x => !String(x[1] || "").trim()).map(x => x[0]);
     const w = document.getElementById("repWarn"); w.textContent = lack.length ? "まだ入っていない項目があります:" + lack.join("・") + "(「編集」で入れてから作ると、文にも入ります)" : ""; w.hidden = !lack.length;
     const client = String(r.client || "").trim();
-    document.getElementById("repSubj").value = "【車両のご連絡】" + r.site + "　" + wd + "搬入分";
+    document.getElementById("repSubj").value = r.replySubj ? "RE: " + r.replySubj : "【車両のご連絡】" + r.site + "　" + wd + "搬入分";
+    document.getElementById("repTo").value = r.replyTo || ""; document.getElementById("repCc").value = r.replyCc || "";
     document.getElementById("repText").value =
       (client ? client + (/(㈱|株式会社)/.test(client) ? "" : "株式会社") + "\n" : "") + (r.tanto ? r.tanto + "\n" : "") + "\n" +
       "いつもお世話になっております。\n島倉鉄工所の本村です。\n\n" +
@@ -5514,7 +5537,7 @@
         driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || "",
         loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]), loadFull: skkFullDate(r[iLoadDate]), dateFull: skkFullDate(r[iDate]),
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
-        irai: ex(r, "依頼日"), reported: ex(r, "報告"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
+        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).filter(r => r.site);
       skkRenderAll();
     } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
