@@ -1526,7 +1526,7 @@
     </header>
     <div class="ts3-split two" id="skkSplit">
       <div class="ts3-pane" id="skkPaneMain">
-        <div class="ts3-pane-title">出荷(詳細)</div>
+        <div class="ts3-pane-title">詳細</div>
         <div class="ts3-filter-bar">
           <input type="text" id="skkSearchInput" class="ts3-filter-input" placeholder="現場名・品名・会社・製番で検索">
           <div class="ts3-seg" id="skkScope">
@@ -1541,8 +1541,8 @@
           <tbody id="skkDetailTbody"></tbody></table></div>
       </div>
       <div class="ts3-pane" id="skkPaneSub" style="flex:0 0 42%;">
-        <div class="ts3-pane-title">入出庫予定表</div>
-        <div class="ts3-filter-bar"><span style="font-size:11px;color:var(--color-neutral-600);">確定は積込日ごとの表、予定は下に1行ずつ(貼り出し用 A4縦)</span><button type="button" class="ts3-btn" id="skkPrintBtn">予定表を印刷</button></div>
+        <div class="ts3-pane-title">予定表</div>
+        <div class="ts3-filter-bar"><button type="button" class="ts3-btn" id="skkPrintBtn">予定表を印刷</button></div>
         <div class="ts3-list-scroll" id="skkScheduleView" style="overflow:hidden;"></div>
       </div>
     </div>
@@ -5594,16 +5594,16 @@
       '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:14mm 16mm;font-size:11pt}' +
       'h1{font-size:20pt;margin:0;text-align:center}.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;margin-bottom:10px}.rt{text-align:right;font-size:11pt}' +
       '.g{margin:10px 0 0;font-weight:700;font-size:12pt}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0 0 0}' +
-      'th,td{border:1px solid #000;padding:2px 5px;font-size:10.5pt;height:20px;white-space:nowrap;overflow:hidden}th{background:#eee;font-weight:700}' +
+      'th,td{border:1px solid #000;padding:2px 5px;font-size:10.5pt;height:20px;white-space:nowrap;overflow:hidden;text-align:center}th{background:#eee;font-weight:700}' +
       '.y{margin-top:36px}.y div{margin:3px 0;font-size:11pt}.none{color:#666;font-size:10pt;margin-top:8px}</style></head><body>' +
       '<div class="hd"><span></span><h1>入出庫予定表</h1><div class="rt"><span class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</span>　<span class="fc">草加工場</span></div></div>';
     if (!groups.size) h += '<div class="none">確定した出荷はありません</div>';
     groups.forEach((rs, k) => {
-      h += '<div class="g">・' + e(k) + '</div><table><colgroup><col style="width:8%"><col style="width:8%"><col style="width:26%"><col style="width:42%"><col style="width:8%"><col style="width:8%"></colgroup>' +
+      h += '<div class="g">・' + e((String(k).match(/\d{1,2}\/\d{1,2}/) || [k])[0]) + '</div><table><colgroup><col style="width:8%"><col style="width:8%"><col style="width:26%"><col style="width:42%"><col style="width:8%"><col style="width:8%"></colgroup>' +
         '<tr><th>搬入日</th><th>搬入時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th></tr>' +
         rs.map(r => '<tr><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td><td>' + e(r.site) + '</td><td>' + e(r.item) + '</td><td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td></tr>').join("") + '</table>';
     });
-    if (yotei.length) h += '<div class="y">' + yotei.map(r => '<div>・' + [r.date || r.loadDate, r.site, r.item, r.note].filter(Boolean).map(e).join("　") + '</div>').join("") + '</div>';
+    if (yotei.length) h += '<div class="y">' + yotei.map(r => '<div>・' + [String(r.date || r.loadDate || "").replace(/\s*希望\s*$/, ""), r.site, r.item, r.note].filter(Boolean).map(e).join("　") + '</div>').join("") + '</div>';
     return h + '</body></html>';
   }
   function skkRenderSchedule() {
