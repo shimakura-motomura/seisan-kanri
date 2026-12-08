@@ -1631,7 +1631,8 @@
             <div class="ich2-edit-field s4"><label>住所</label><input type="text" id="skkf-addr"></div>
             <div class="ich2-edit-field s2"><label>目的地(市区)</label><input type="text" id="skkf-dest" placeholder="東京都大田区"></div>
             <div class="ich2-edit-field s3"><label>製番(、で区切る)</label><input type="text" id="skkf-seiban" placeholder="OS-37634、OS-37635"></div>
-            <div class="ich2-edit-field s3"><label>備考</label><input type="text" id="skkf-note"></div>
+            <div class="ich2-edit-field s3"><label>備考(詳細・予定表に出す)</label><input type="text" id="skkf-note"></div>
+            <div class="ich2-edit-field" style="grid-column:1/-1"><label>ドライバーへ(依頼書の備考にだけ出す。詳細・予定表には出さない)</label><input type="text" id="skkf-driverNote" placeholder="現場付近になりましたら川上様へ連絡し、指示を仰いでください。"></div>
           </div>
         </div>
         <div class="ich2-edit-foot">
@@ -4715,7 +4716,7 @@
     const d = tsCalDate(row.date ? ich2NormalizeDateInput(row.date) : "");
     const when = (d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (row.date || "")) + (row.time ? "　" + row.time : "");
     const v = { site: row.site, when, vclass: row.vclass, client: row.client, addr: String(row.addr || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, ""), tel: row.tel, tanto: row.tanto, kubunH: row.kubunH || "車上渡し", item: row.item,
-      biko: [row.loadDate ? row.loadDate + "積" : "", row.note].filter(Boolean).join("　") };
+      biko: [row.loadDate ? row.loadDate + "積" : "", row.note, row.driverNote].filter(Boolean).join("　") };
     document.getElementById("irBody").innerHTML = IR_ROWS.map(([lb, k]) => '<tr><th>' + lb + '</th><td>' + (k === "biko" ? '<textarea data-ir="' + k + '" rows="3">' + ich2Esc(v[k] || "") + '</textarea>' : '<input data-ir="' + k + '" value="' + ich2Esc(v[k] || "") + '">') + '</td></tr>').join("");
     document.getElementById("irWarn").textContent = row.irai ? "この出荷は " + row.irai + " に依頼書を出しています。" : "";
     document.getElementById("irOverlay").hidden = false;
@@ -5386,7 +5387,9 @@
   function skkDateVal(v) {
     if (v == null || v === "") return 99999999;
     if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) { const d = new Date(v); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
-    return tsDateVal(v);
+    const r = tsDateVal(v);
+    if (r === 99999999) { const m = String(v).trim().match(/^(\d{4}\/)?\d{1,2}\/\d{1,2}(?=\D)/); if (m) return tsDateVal(m[0]); }   // 「12/18希望」なども先頭の日付で並べる
+    return r;
   }
   // シートの日付を、年つきの「2019/9/14」に(書き戻すときに年が変わらないように)。日付でないもの(1/上旬など)はそのまま
   function skkFullDate(v) {
@@ -5589,7 +5592,7 @@
         driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || "",
         loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]), loadFull: skkFullDate(r[iLoadDate]), dateFull: skkFullDate(r[iDate]),
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
-        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
+        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), driverNote: ex(r, "ドライバーへ"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).filter(r => r.site);
       skkRenderAll();
     } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
@@ -5670,7 +5673,7 @@
   }
 
   const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
-    "status","client","tanto","tel","addr","kubunH","from","dest","seiban"];   // 後ろの9つは、シートの見出し名で書く追加の項目
+    "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote"];   // statusから後ろは、シートの見出し名で書く追加の項目
 
   function skkOpenModal(row) {
     skkEditing = row || null;
