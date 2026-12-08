@@ -4625,6 +4625,8 @@
   let irRow = null;
   function irOpen(row) {
     irRow = row;
+    const ov = document.getElementById("irOverlay");
+    if (ov.parentNode !== document.body) document.body.appendChild(ov);   // 塗装画面の中に置いてあるので、出荷画面からも見えるように外に出す
     const c = IR_CARRIERS.find(x => String(row.company || "").includes(x[0]));
     const sel = document.getElementById("irCarrier");
     sel.innerHTML = IR_CARRIERS.map((x, i) => '<option value="' + i + '">' + x[0] + '</option>').join("") + '<option value="">その他(手入力)</option>';
