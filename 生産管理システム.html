@@ -1385,8 +1385,8 @@
       <div class="ich2-edit-panel" style="width:min(1260px,96vw);max-height:92vh;display:flex;flex-direction:column;">
         <div class="ich2-edit-head"><span class="ttl" id="tsBillTtl">請求</span><span class="sub" id="tsBillSub"></span></div>
         <div class="tsb-filter">
-          <label>納品月 <select id="tsBillMonth"></select></label>
-          <label>業者 <select id="tsBillVendor"></select></label>
+          <label><span id="tsBillLblM">納品月</span> <select id="tsBillMonth"></select></label>
+          <label><span id="tsBillLblV">業者</span> <select id="tsBillVendor"></select></label>
           <label>製番 <input id="tsBillSearch" type="search" placeholder="全部の月から探す" style="width:140px;font:inherit;padding:3px 6px;"></label>
           <label>状態 <select id="tsBillState"><option value="">すべて</option><option value="no">未請求のみ</option><option value="yes">請求済のみ</option></select></label>
           <span class="tsb-term" id="tsBillTerm"></span>
@@ -1533,8 +1533,13 @@
             <button type="button" class="active" data-scope="open">これから</button>
             <button type="button" data-scope="all" title="済んだ出荷(2019年からの台帳)も出す">すべて</button>
           </div>
+          <div class="ts3-seg" id="skkSort">
+            <button type="button" class="active" data-sort="date">日付順</button>
+            <button type="button" data-sort="company" title="会社ごとにまとめて、その中は日付順">会社順</button>
+          </div>
           <span class="ts3-count-label" id="skkCountLabel">読み込み中...</span>
-          <button type="button" class="ts3-btn" id="skkMailBtn" style="margin-left:auto" title="Gmailに転送した依頼書メールを今すぐ読む(10分おきにも自動で読みます)">依頼書メールを確認</button>
+          <button type="button" class="ts3-btn" id="skkBillBtn" style="margin-left:auto" title="運送会社ごと・搬入月ごとに、請求済をつける">請求</button>
+          <button type="button" class="ts3-btn" id="skkMailBtn" title="Gmailに転送した依頼書メールを今すぐ読む(10分おきにも自動で読みます)">依頼書メールを確認</button>
         </div>
         <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:28px"><col style="width:48px"><col style="width:44px"><col style="width:46px"><col style="width:48px"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:4%"><col style="width:9%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:7%"><col><col style="width:40px"></colgroup>
           <thead><tr><th class="ts3-chk"><input type="checkbox" id="skkChkAll" title="表示中すべて"></th><th>状態</th><th>積込</th><th>搬入</th><th>時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th><th>製番</th><th class="r">金額</th><th>運転手</th><th>車番</th><th>携帯</th><th>備考</th><th>依頼</th></tr></thead>
@@ -4380,7 +4385,8 @@
 
 
   // ===== 請求(塗装の各タブ。納品月・業者で絞って、現場ごとに「請求済」をチェック。チェックしたらすぐ保存) =====
-  let tsBillPane = null, tsBillRows = [];
+  let tsBillPane = null, tsBillRows = [], tsBillMode = "tosou";   // tosou=塗装 / skk=出荷(運送会社)
+  const tsbL = () => tsBillMode === "skk" ? { dim: "車両", nou: "搬入", ven: "会社", pr: "金額", all: "全会社" } : { dim: "寸法", nou: "納品", ven: "業者", pr: "価格", all: "全業者" };
   const tsBillSel = new Set();   // 請求画面でチェックして選んだ行(まだ確定していない)
   // 請求画面を開いたとき、最初に選んでおく業者(塗装ごと)。その月に無ければ、次の業者(納品件数の多い順)
   const TSB_DEFAULT_VENDOR = { "酸洗": "小柴", "研磨": "小柴", "エポ": "川熱", "FRP": "小山", "メッキ": "大森", "外装": "東洋" };
@@ -4389,13 +4395,13 @@
     const m = Number(document.getElementById("tsBillMonth").value) || 0;
     const cnt = new Map();
     tsBillRows.forEach(o => { if (tsbMonthOf(o) === m) { const n = String(o.get("業者") || "").trim(); cnt.set(n, (cnt.get(n) || 0) + 1); } });
-    const def = TSB_DEFAULT_VENDOR[tsBillPane && tsBillPane.tabKey] || "";
+    const def = tsBillMode === "skk" ? "富士" : (TSB_DEFAULT_VENDOR[tsBillPane && tsBillPane.tabKey] || "");
     const isDef = n => !!def && n.includes(def);
     const names = [...cnt.keys()].sort((a, b) => (isDef(b) - isDef(a)) || (cnt.get(b) - cnt.get(a)) || a.localeCompare(b, "ja"));
-    vs.innerHTML = '<option value="">全業者</option>' + names.map(n => '<option value="' + ich2Esc(n) + '">' + ich2Esc(n || "(業者なし)") + '</option>').join("");
+    vs.innerHTML = '<option value="">' + tsbL().all + '</option>' + names.map(n => '<option value="' + ich2Esc(n) + '">' + ich2Esc(n || "(" + tsbL().ven + "なし)") + '</option>').join("");
     vs.value = (keep && cur === "") ? "" : (keep && names.includes(cur)) ? cur : (names.find(isDef) || names.find(n => n) || names[0] || "");
   }
-  const tsbMonthOf = o => { const v = tsDateVal(o.get("完成納品")); return v === 99999999 ? 0 : Math.floor(v / 100); };   // 202610 など
+  const tsbMonthOf = o => { if (o.ym !== undefined) return o.ym; const v = tsDateVal(o.get("完成納品")); return v === 99999999 ? 0 : Math.floor(v / 100); };   // 202610 など
   const tsbPrice = o => { const n = parseFloat(String(o.get("価格") || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
   function tsbEom(ym, add) {   // ym=202610, add=0 → 2026/10/31 / add=1 → 2026/11/30
     const y = Math.floor(ym / 100), m = ym % 100;
@@ -4404,9 +4410,10 @@
   }
   async function tsBillOpen(p) {
     if (!p.tabKey || p.tabKey === TS_SCHEDULE_KEY || p.tabKey === TS_PAINT_KEY) return;
-    tsBillPane = p;
+    tsBillPane = p; tsBillMode = "tosou";
     const ov = document.getElementById("tsBillOverlay"), st = document.getElementById("tsBillStatus");
     document.getElementById("tsBillTtl").textContent = p.tabKey + " 請求";
+    document.getElementById("tsBillLblM").textContent = "納品月"; document.getElementById("tsBillLblV").textContent = "業者";
     document.getElementById("tsBillKsBtn").hidden = !KS_TABS.includes(p.tabKey);   // 小柴の納品書・請求書は、酸洗・研磨の請求画面だけに出す
     document.getElementById("tsBillBody").innerHTML = "";
     st.textContent = "読み込み中..."; ov.hidden = false;
@@ -4414,6 +4421,30 @@
       await tsEnsureArch(p);
       tsBillSel.clear();
       tsBillRows = p.all.filter(o => tsIsDone(o)).concat(p.archAll || []).filter(o => String(o.get("完成納品") || "").trim());
+      tsBillInit();
+      st.textContent = "";
+    } catch (e) { st.textContent = "読み込めませんでした: " + e.message; }
+  }
+  // 出荷(運送会社)の請求。搬入日の月でまとめ、最初は富士。確定した出荷で会社が入っている行だけ
+  function skkBillOpen() {
+    tsBillPane = null; tsBillMode = "skk";
+    document.getElementById("tsBillTtl").textContent = "出荷 請求";
+    document.getElementById("tsBillLblM").textContent = "搬入月"; document.getElementById("tsBillLblV").textContent = "会社";
+    document.getElementById("tsBillKsBtn").hidden = true;
+    document.getElementById("tsBillStatus").textContent = "";
+    const MAP = { "製造番号": "seiban", "現場名": "site", "品名": "item", "寸法": "vclass", "完成納品": "dateFull", "業者": "company", "価格": "amount", "請求済": "billed", "請求日": "billDate" };
+    tsBillSel.clear();
+    tsBillRows = skkAll.filter(r => r.status === "確定" && String(r.company || "").trim()).map(r => ({
+      key: "skk" + r.rowIndex, r, ym: r.dateVal === 99999999 ? 0 : Math.floor(r.dateVal / 100),
+      get: k => k === "完成納品" ? (r.dateFull || r.date) : r[MAP[k]], set: (k, v) => { r[MAP[k]] = v; }
+    }));
+    tsBillInit();
+    const ov = document.getElementById("tsBillOverlay");
+    if (ov.parentNode !== document.body) document.body.appendChild(ov);   // 塗装画面の中に置いてあるので、出荷画面からも見えるように外に出す
+    ov.hidden = false;
+  }
+  function tsBillInit() {
+    {
       const months = [...new Set(tsBillRows.map(tsbMonthOf))].sort((a, b) => b - a);
       const ms = document.getElementById("tsBillMonth");
       ms.innerHTML = months.map(m => '<option value="' + m + '">' + (m ? Math.floor(m / 100) + "年" + (m % 100) + "月" : "日付なし") + '</option>').join("") || '<option value="">(なし)</option>';
@@ -4427,9 +4458,8 @@
       ms.value = String(ym);
       tsBillVendors(false);   // 業者は、その月に納品がある業者だけ。最初はこの塗装の決まった業者
       document.getElementById("tsBillSearch").value = "";
-      st.textContent = "";
       tsBillRender();
-    } catch (e) { st.textContent = "読み込めませんでした: " + e.message; }
+    }
   }
   function tsBillRender() {
     const body = document.getElementById("tsBillBody");
@@ -4443,11 +4473,11 @@
       .slice().sort((x, y) => String(x.get("現場名") || "").localeCompare(String(y.get("現場名") || ""), "ja") || String(x.get("製造番号") || "").localeCompare(String(y.get("製造番号") || ""), "ja") || tsDateVal(x.get("完成納品")) - tsDateVal(y.get("完成納品")));
     document.getElementById("tsBillTerm").textContent = (m && !q) ? "締め " + tsbEom(m, 0) + " → 支払期限 " + tsbEom(m, 1) : "";
     const nPaid = list.filter(paid).length, sum = list.reduce((a, o) => a + tsbPrice(o), 0);
-    document.getElementById("tsBillSub").textContent = list.length + "件 / 請求済 " + nPaid + " / 未請求 " + (list.length - nPaid) + (sum ? " / 価格計 " + sum.toLocaleString() : "");
+    document.getElementById("tsBillSub").textContent = list.length + "件 / 請求済 " + nPaid + " / 未請求 " + (list.length - nPaid) + (sum ? " / " + tsbL().pr + "計 " + sum.toLocaleString() : "");
     const td = (v, t) => '<td title="' + ich2Esc(t == null ? v : t) + '">' + ich2Esc(v) + '</td>';
-    let h = (q ? '<div class="tsb-searchnote">「' + ich2Esc(document.getElementById("tsBillSearch").value.trim()) + '」を、全部の月・全業者から探しています(月・業者・状態の指定は使っていません)</div>' : "");
+    let h = (q ? '<div class="tsb-searchnote">「' + ich2Esc(document.getElementById("tsBillSearch").value.trim()) + '」を、全部の月・' + tsbL().all + 'から探しています(月・' + tsbL().ven + '・状態の指定は使っていません)</div>' : "");
     h += '<table class="tsb"><colgroup><col class="c-chk"><col class="c-no"><col class="c-gen"><col class="c-hin"><col class="c-sun"><col class="c-nou"><col class="c-ven"><col class="c-pr"><col class="c-st"></colgroup>';
-    h += '<tr class="tsb-head"><td><input type="checkbox" data-all="1" title="表示中すべてを選ぶ"' + (list.length && list.every(o => tsBillSel.has(o.key)) ? " checked" : "") + '></td><td>製番</td><td>現場名</td><td>品名</td><td>寸法</td><td>納品</td><td>業者</td><td class="r">価格</td><td>状態</td></tr>';
+    h += '<tr class="tsb-head"><td><input type="checkbox" data-all="1" title="表示中すべてを選ぶ"' + (list.length && list.every(o => tsBillSel.has(o.key)) ? " checked" : "") + '></td><td>製番</td><td>現場名</td><td>品名</td><td>' + tsbL().dim + '</td><td>' + tsbL().nou + '</td><td>' + tsbL().ven + '</td><td class="r">' + tsbL().pr + '</td><td>状態</td></tr>';
     list.forEach(o => {
       const pd = paid(o), bd = String(o.get("請求日") || "").trim();
       h += '<tr class="' + (pd ? "tsb-paid" : "") + '"><td><input type="checkbox" data-key="' + ich2Esc(o.key) + '"' + (tsBillSel.has(o.key) ? " checked" : "") + '></td>'
@@ -4467,6 +4497,13 @@
     const olds = todo.map(o => [o.get("請求済"), o.get("請求日")]);
     todo.forEach(o => { o.set("請求済", on ? "済" : ""); o.set("請求日", on ? today : ""); });   // 先に画面を変える
     st.textContent = ""; tsBillRender();
+    if (tsBillMode === "skk") {
+      bgSave("請求済", async () => {
+        const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "shukkaBilling", value: on ? "済" : "", date: on ? today : "", rows: todo.map(o => o.r.rowIndex) }) });
+        const d = await res.json(); if (d.result !== "success") throw new Error(d.message || "保存に失敗しました");
+      }, () => { todo.forEach((o, k) => { o.set("請求済", olds[k][0]); o.set("請求日", olds[k][1]); }); tsBillRender(); });
+      return;
+    }
     bgSave("請求済", async () => {
       await tsPost({ type: "tosouBilling", value: on ? "済" : "", items: todo.map(o => ({ tab: o.tab, rowIndex: o.rowIndex, seizouBangou: o.get("製造番号"), sheet: o.arch ? "塗装_過去" : undefined })) });
       if (todo.some(o => o.arch)) tsArchCache = null;   // 次に開いたとき読み直す
@@ -5358,7 +5395,7 @@
     return ich2NormalizeDateInput(shown);
   }
   function skkTodayVal() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
-  let skkShowAll = false;
+  let skkShowAll = false, skkSortCo = false;
   function skkFormatDate(v) {
     if (!v) return "";
     if (typeof v === "string" && /^\d{1,2}\/\d{1,2}$/.test(v)) return v; // 既に mm/dd ならそのまま
@@ -5382,6 +5419,10 @@
     document.querySelectorAll("#skkScope button").forEach(b => b.addEventListener("click", () => {
       skkShowAll = b.dataset.scope === "all"; document.querySelectorAll("#skkScope button").forEach(x => x.classList.toggle("active", x === b)); skkRenderAll();
     }));
+    document.querySelectorAll("#skkSort button").forEach(b => b.addEventListener("click", () => {
+      skkSortCo = b.dataset.sort === "company"; document.querySelectorAll("#skkSort button").forEach(x => x.classList.toggle("active", x === b)); skkRenderDetail();
+    }));
+    document.getElementById("skkBillBtn").addEventListener("click", skkBillOpen);
     document.getElementById("skkNewBtn").addEventListener("click", () => skkOpenModal(null));
     let skkDownOnBg = false;
     document.getElementById("skkModalBackdrop").addEventListener("mousedown", (e) => { skkDownOnBg = (e.target.id === "skkModalBackdrop"); });
@@ -5537,7 +5578,7 @@
         driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || "",
         loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]), loadFull: skkFullDate(r[iLoadDate]), dateFull: skkFullDate(r[iDate]),
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
-        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
+        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).filter(r => r.site);
       skkRenderAll();
     } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
@@ -5547,7 +5588,8 @@
     const q = skkQuery.toLowerCase();
     let rows = skkAll.filter(r => !q || (r.site + r.item + r.company + r.seiban).toLowerCase().includes(q));
     if (!skkShowAll) { const t = skkTodayVal(); rows = rows.filter(r => r.status !== "確定" || Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal) >= t); }   // 済んだ出荷は隠す
-    rows = rows.slice().sort((a, b) => (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time || "").localeCompare(String(b.time || "")));
+    rows = rows.slice().sort((a, b) => (skkSortCo ? (!String(a.company || "").trim() - !String(b.company || "").trim()) || String(a.company || "").localeCompare(String(b.company || ""), "ja") : 0)
+      || (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time || "").localeCompare(String(b.time || "")));
     return rows;
   }
 
