@@ -5547,6 +5547,9 @@
   // 表と予定表の高さを、画面の下の操作バーまでにそろえる(ページ全体はスクロールさせない)
   function skkFit() {
     const bar = document.getElementById("skkSelbar"), bh = bar ? bar.offsetHeight : 54;
+    // 予定表の枠の上端を、詳細の表の枠の上端にそろえる
+    const sv = document.getElementById("skkScheduleView"), dl = document.querySelector("#skkPaneMain .ts3-list-scroll");
+    if (sv && dl && sv.offsetParent) { let m = 0; for (let i = 0; i < 3; i++) { sv.style.marginTop = m + "px"; const d = dl.getBoundingClientRect().top - sv.getBoundingClientRect().top; if (Math.abs(d) < 0.5) break; m = Math.max(0, m + d); } }
     document.querySelectorAll("#skkSplit .ts3-list-scroll").forEach(el => {
       if (!el.offsetParent) return;
       const top = el.getBoundingClientRect().top + window.scrollY;
