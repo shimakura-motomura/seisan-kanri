@@ -1552,9 +1552,23 @@
         <span id="skkSelCount">未選択</span>
         <button type="button" class="ich2-selbar-primary" id="skkBtnEdit" disabled>編集</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnIrai" disabled title="運送会社への配送依頼書">依頼書</button>
+        <button type="button" class="ich2-selbar-primary" id="skkBtnEnv" disabled title="ドライバーに渡す封筒(長3)。選んだ出荷の数だけ印刷">封筒</button>
         <button type="button" class="ich2-selbar-primary" id="skkNewBtn">新規登録</button>
       </div>
       <button type="button" class="ich2-selbar-clear" id="skkBtnClear">選択を解除</button>
+    </div>
+
+    <!-- 封筒(長3)の印刷 -->
+    <div class="ich2-edit-overlay" id="envOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(760px,96vw);max-height:90vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">封筒(長3)</span><span class="sub">宛名・現場名を確かめて印刷。プリンターの用紙は「長形3号」を選んでください</span></div>
+        <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;"><table class="ir"><thead><tr><th style="width:auto">宛名(御中は自動で付きます)</th><th style="width:auto">現場名</th></tr></thead><tbody id="envBody"></tbody></table></div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status"></span>
+          <button type="button" class="ich2-edit-cancel" id="envCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-save" id="envPrintBtn">印刷</button>
+        </div>
+      </div>
     </div>
 
     <!-- 出荷の編集(塗装の編集と同じ形) -->
@@ -5355,6 +5369,9 @@
     document.getElementById("skkBtnEdit").addEventListener("click", () => { const r = one(); if (r) skkOpenModal(r); });
     document.getElementById("skkBtnIrai").addEventListener("click", () => { const r = one(); if (r) irOpen(r); });
     document.getElementById("skkBtnClear").addEventListener("click", () => { skkSel.clear(); skkRenderDetail(); });
+    document.getElementById("skkBtnEnv").addEventListener("click", envOpen);
+    document.getElementById("envCloseBtn").addEventListener("click", () => { document.getElementById("envOverlay").hidden = true; });
+    document.getElementById("envPrintBtn").addEventListener("click", envPrint);
     document.getElementById("skkChkAll").addEventListener("change", e => { skkFilteredRows().forEach(r => { if (e.target.checked) skkSel.add(r.rowIndex); else skkSel.delete(r.rowIndex); }); skkRenderDetail(); });
     const tb = document.getElementById("skkDetailTbody");
     tb.addEventListener("click", e => {
@@ -5371,6 +5388,31 @@
     window.addEventListener("resize", skkFit);
     skkLoadList();
   }
+  // ---- 封筒(長3):「顧客 御中/現場名/納品書在中」(封筒印刷.xlsx と同じ並び) ----
+  function envOpen() {
+    const rows = skkAll.filter(r => skkSel.has(r.rowIndex));
+    if (!rows.length) return;
+    const nm = c => { c = String(c || "").trim(); if (!c) return ""; return /(㈱|株式会社|\(株\)|㈲|有限会社)/.test(c) ? c : c + "㈱"; };
+    document.getElementById("envBody").innerHTML = rows.map(r => '<tr><td><input class="env-to" value="' + ich2Esc(nm(r.client)) + '" placeholder="高砂熱学工業㈱"></td><td><input class="env-site" value="' + ich2Esc(r.site) + '"></td></tr>').join("");
+    document.getElementById("envOverlay").hidden = false;
+  }
+  function envPrint() {
+    const e = s => ich2Esc(s == null ? "" : s);
+    const list = [...document.querySelectorAll("#envBody tr")].map(tr => [tr.querySelector(".env-to").value.trim(), tr.querySelector(".env-site").value.trim()]).filter(x => x[0] || x[1]);
+    if (!list.length) return;
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>封筒</title><style>' +
+      '@page{size:120mm 235mm;margin:0}body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-size:16pt;color:#000}' +
+      '.pg{width:120mm;height:235mm;box-sizing:border-box;padding:46mm 18mm 0 18mm;page-break-after:always;position:relative}.pg:last-child{page-break-after:auto}' +
+      '.l{height:18mm;display:flex;align-items:center;white-space:nowrap}.c{justify-content:center}.r{justify-content:flex-end}</style></head><body>' +
+      list.map(([to, site]) => '<div class="pg"><div class="l">' + e(to) + '御中</div><div class="l c">' + e(site) + '</div><div class="l r">納品書在中</div></div>').join("") + '</body></html>';
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    document.getElementById("envOverlay").hidden = true;
+  }
+
   // 表と予定表の高さを、画面の下の操作バーまでにそろえる(ページ全体はスクロールさせない)
   function skkFit() {
     const bar = document.getElementById("skkSelbar"), bh = bar ? bar.offsetHeight : 54;
@@ -5448,6 +5490,7 @@
     document.getElementById("skkSelCount").textContent = n ? n + "件を選択中" : "未選択";
     document.getElementById("skkBtnEdit").disabled = n !== 1;
     document.getElementById("skkBtnIrai").disabled = n !== 1;
+    document.getElementById("skkBtnEnv").disabled = n === 0;
     document.getElementById("skkChkAll").checked = rows.length > 0 && rows.every(r => skkSel.has(r.rowIndex));
   }
 
