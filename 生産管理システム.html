@@ -776,7 +776,17 @@
   #screen-shukka .row-edit-btn { font-size: 11px; padding: 1px 4px; min-height: 0; white-space: nowrap; }
 
   #screen-shukka .sheet { padding: 10px 0 32px; max-width: 820px; }
-  #screen-shukka .skk-split { display: flex; gap: 14px; align-items: flex-start; }
+  body:has(#screen-shukka.active) { padding-bottom: 0; }
+  #screen-shukka .ts3-split { padding: 0 16px; }
+  table.skk-data { table-layout: fixed; }
+  table.skk-data td { overflow: hidden; text-overflow: ellipsis; }
+  table.skk-data td.r, table.skk-data th.r { text-align: right; }
+  table.skk-data tbody tr.selected td { background: var(--color-accent-100); }
+  table.skk-data tbody tr:hover td { background: #ffe1d9; }
+  table.skk-data tbody tr:hover td:first-child { box-shadow: inset 4px 0 0 #ec3013; }
+  .skk-grid { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+  .skk-grid select { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--color-neutral-400); background: #fff; height: 32px; }
+  .skk-grid .s2 { grid-column: span 2; } .skk-grid .s3 { grid-column: span 3; } .skk-grid .s4 { grid-column: span 4; }
   #screen-shukka .skk-split > .detail-wrap { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
   #screen-shukka .skk-split > #skkScheduleView { flex: 0 0 560px; padding: 0; position: sticky; top: 0; }
   #screen-shukka .sheet-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 0 7px; border-bottom: 2px solid var(--color-text); }
@@ -1514,129 +1524,75 @@
         <a href="#" class="active" onclick="return false;">出荷</a>
       </nav>
     </header>
-
-    <div class="page-title-row no-print">
-      <div>
-        <div class="kicker">SHIPPING / 配送管理</div>
-        <h1 class="page-title">出荷</h1>
-      </div>
-      <div class="page-actions">
-        <button class="btn btn-secondary" id="skkPrintBtn">予定表を印刷</button>
-        <button class="btn btn-primary" id="skkNewBtn">＋ 新規登録</button>
-      </div>
-    </div>
-
-    <div class="tab-row no-print">
-      <span style="font-size:12px;color:var(--color-neutral-600);align-self:center;">左:詳細 ／ 右:入出庫予定表(貼り出し用)</span>
-      <div class="tab-spacer"></div>
-      <div class="tab-search">
-        <label style="font-size:12px;display:flex;align-items:center;gap:4px;white-space:nowrap;"><input type="checkbox" id="skkShowAll">済んだ出荷も表示</label>
-        <input class="input" id="skkSearchInput" placeholder="現場名・品名・会社で検索">
-        <span class="count" id="skkCountLabel">読み込み中...</span>
-      </div>
-    </div>
-
-    <div class="skk-split">
-    <div class="detail-wrap" id="skkDetailView">
-      <div class="table-scroll">
-        <table class="detail-table">
-          <thead>
-            <tr>
-              <th class="col-status">状態</th>
-              <th class="col-loadDate">積込日</th>
-              <th class="col-date">搬入日</th>
-              <th class="col-time">時間</th>
-              <th class="col-site">現場名</th>
-              <th class="col-item">品名</th>
-              <th class="col-vclass">車両</th>
-              <th class="col-company">会社</th>
-              <th class="col-amount">金額</th>
-              <th class="col-driver">運転手</th>
-              <th class="col-hired">傭車</th>
-              <th class="col-plate">車番</th>
-              <th class="col-phone">携帯</th>
-              <th class="col-note">備考</th>
-              <th class="col-ops">操作</th>
-            </tr>
-          </thead>
-          <tbody id="skkDetailTbody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="sheet" id="skkScheduleView">
-      <div class="sheet-head">
-        <div>
-          <div class="sheet-kicker">SHIPPING SCHEDULE</div>
-          <div class="sheet-title">配送予定表　<span id="skkPeriodLabel"></span></div>
-        </div>
-        <div class="sheet-issued">
-          <div id="skkIssuedDate"></div>
-          <div><span id="skkScheduleCount"></span>件 ／ <span id="skkScheduleUnits"></span>台</div>
-        </div>
-      </div>
-      <div class="sheet-print-row no-print">
-        <span>A4縦1枚に収まる印刷レイアウト(操作UIは印刷されません)</span>
-        <button class="btn btn-secondary" id="skkSheetPrintBtn">この予定表を印刷</button>
-      </div>
-      <div class="section-head">
-        <span class="section-dot"></span>
-        <span class="section-title">車両手配済み</span>
-        <span class="section-sub">搬入日・時間・車両・会社まで確定</span>
-        <span class="section-line"></span>
-        <span class="section-count"><span id="skkArrangedCount"></span>件 / <span id="skkArrangedUnits"></span>台</span>
-      </div>
-      <div class="group-stack" id="skkGroupStack"></div>
-
-      <section class="pending-section">
-        <div class="pending-head">
-          <span class="pending-title">車両未手配・要手配</span>
-          <span class="pending-sub">本社依頼あり／車両・会社が未確定</span>
-          <span class="pending-count"><span id="skkPendingCount"></span>件 / <span id="skkPendingUnits"></span>台</span>
-        </div>
-        <ul class="pending-list" id="skkPendingList"></ul>
-      </section>
-    </div>
-
-    </div>
-    <div class="modal-backdrop no-print" id="skkModalBackdrop" hidden>
-      <div class="modal">
-        <div class="modal-head">
-          <h2 class="modal-title" id="skkModalTitle">出荷を新規登録</h2>
-          <button class="btn btn-secondary" id="skkModalCloseBtn" onclick="skkCloseModal()">閉じる</button>
-        </div>
-        <div class="modal-body">
-          <div class="field"><label>状態</label><select class="input" id="skkf-status"><option value="予定">予定(未確定)</option><option value="確定">確定</option></select></div>
-          <div class="field"><label>積込日</label><input class="input" id="skkf-loadDate" placeholder="例: 9/9"></div>
-          <div class="field"><label>搬入日</label><input class="input" id="skkf-date" placeholder="例: 9/10"></div>
-          <div class="field"><label>搬入時間</label><input class="input" id="skkf-time" placeholder="例: 9:00"></div>
-          <div class="field span-2"><label>現場名</label><input class="input" id="skkf-site"></div>
-          <div class="field span-2"><label>品名</label><input class="input" id="skkf-item"></div>
-          <div class="field"><label>車両(車格)</label><input class="input" id="skkf-vclass" placeholder="例: 4t"></div>
-          <div class="field"><label>台数</label><input class="input" id="skkf-units" type="number"></div>
-          <div class="field"><label>会社</label><input class="input" id="skkf-company"></div>
-          <div class="field"><label>金額</label><input class="input" id="skkf-amount" type="number"></div>
-          <div class="field"><label>運転手</label><input class="input" id="skkf-driver"></div>
-          <div class="field"><label>傭車</label><input class="input" id="skkf-hired"></div>
-          <div class="field"><label>車番</label><input class="input" id="skkf-plate"></div>
-          <div class="field"><label>携帯</label><input class="input" id="skkf-phone"></div>
-          <div class="field span-4"><label>備考</label><textarea class="input" id="skkf-note"></textarea></div>
-          <div class="field span-4" style="border-top:1px solid var(--color-divider);padding-top:6px;font-weight:700;font-size:12px;">配送先(配送依頼書・封筒に使います)</div>
-          <div class="field span-2"><label>顧客(会社)</label><input class="input" id="skkf-client" placeholder="例: 新菱冷熱工業"></div>
-          <div class="field"><label>担当</label><input class="input" id="skkf-tanto" placeholder="例: 川上様"></div>
-          <div class="field"><label>TEL</label><input class="input" id="skkf-tel"></div>
-          <div class="field" style="grid-column:span 3"><label>住所</label><input class="input" id="skkf-addr"></div>
-          <div class="field"><label>区分</label><input class="input" id="skkf-kubunH" list="skk_kubun_list" placeholder="車上渡し"><datalist id="skk_kubun_list"><option value="車上渡し"><option value="降ろし方まで"><option value="顧客引取"></datalist></div>
-          <div class="field"><label>出発</label><input class="input" id="skkf-from" placeholder="草加"></div>
-          <div class="field"><label>目的地(市区)</label><input class="input" id="skkf-dest" placeholder="例: 東京都大田区"></div>
-          <div class="field span-2"><label>製番</label><input class="input" id="skkf-seiban" placeholder="例: OS-37634、OS-37635"></div>
-        </div>
-        <div class="modal-foot">
-          <button class="btn btn-ghost" id="skkModalDeleteBtn" onclick="skkDelete()">削除</button>
-          <div class="modal-foot-right">
-            <button class="btn btn-secondary" id="skkModalCancelBtn" onclick="skkCloseModal()">キャンセル</button>
-            <button class="btn btn-primary" id="skkModalSaveBtn">保存する</button>
+    <div class="ts3-split two" id="skkSplit">
+      <div class="ts3-pane" id="skkPaneMain">
+        <div class="ts3-pane-title">出荷(詳細)</div>
+        <div class="ts3-filter-bar">
+          <input type="text" id="skkSearchInput" class="ts3-filter-input" placeholder="現場名・品名・会社・製番で検索">
+          <div class="ts3-seg" id="skkScope">
+            <button type="button" class="active" data-scope="open">これから</button>
+            <button type="button" data-scope="all" title="済んだ出荷(2019年からの台帳)も出す">すべて</button>
           </div>
+          <span class="ts3-count-label" id="skkCountLabel">読み込み中...</span>
+        </div>
+        <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:30px"><col style="width:56px"><col style="width:52px"><col style="width:52px"><col style="width:52px"><col style="width:150px"><col style="width:160px"><col style="width:70px"><col style="width:50px"><col style="width:120px"><col style="width:66px"><col style="width:70px"><col style="width:96px"><col style="width:100px"><col><col style="width:44px"></colgroup>
+          <thead><tr><th class="ts3-chk"><input type="checkbox" id="skkChkAll" title="表示中すべて"></th><th>状態</th><th>積込</th><th>搬入</th><th>時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th><th>製番</th><th class="r">金額</th><th>運転手</th><th>車番</th><th>携帯</th><th>備考</th><th>依頼</th></tr></thead>
+          <tbody id="skkDetailTbody"></tbody></table></div>
+      </div>
+      <div class="ts3-pane" id="skkPaneSub" style="flex:0 0 560px;">
+        <div class="ts3-pane-title">入出庫予定表</div>
+        <div class="ts3-filter-bar"><span style="font-size:11px;color:var(--color-neutral-600);">確定は積込日ごとの表、予定は下に1行ずつ(貼り出し用 A4縦)</span><button type="button" class="ts3-btn" id="skkPrintBtn">予定表を印刷</button></div>
+        <div class="ts3-list-scroll" id="skkScheduleView" style="overflow:hidden;background:#e9e7e4;"></div>
+      </div>
+    </div>
+
+    <div class="ich2-selbar" id="skkSelbar">
+      <div class="ts3-bargrp">
+        <b class="ts3-barlbl">出荷</b>
+        <span id="skkSelCount">未選択</span>
+        <button type="button" class="ich2-selbar-primary" id="skkBtnEdit" disabled>編集</button>
+        <button type="button" class="ich2-selbar-primary" id="skkBtnIrai" disabled title="運送会社への配送依頼書">依頼書</button>
+        <button type="button" class="ich2-selbar-primary" id="skkNewBtn">新規登録</button>
+      </div>
+      <button type="button" class="ich2-selbar-clear" id="skkBtnClear">選択を解除</button>
+    </div>
+
+    <!-- 出荷の編集(塗装の編集と同じ形) -->
+    <div class="ich2-edit-overlay" id="skkModalBackdrop" hidden>
+      <div class="ich2-edit-panel" style="width:min(1100px,96vw);">
+        <div class="ich2-edit-head"><span class="ttl" id="skkModalTitle">出荷を新規登録</span><span class="sub">積込日・搬入日は 12/9 のように入れます</span></div>
+        <div class="ich2-edit-body">
+          <div class="ich2-edit-grid skk-grid">
+            <div class="ich2-edit-field"><label>状態</label><select id="skkf-status"><option value="予定">予定(未確定)</option><option value="確定">確定</option></select></div>
+            <div class="ich2-edit-field"><label>積込日</label><input type="text" id="skkf-loadDate" placeholder="12/9"></div>
+            <div class="ich2-edit-field"><label>搬入日</label><input type="text" id="skkf-date" placeholder="12/10"></div>
+            <div class="ich2-edit-field"><label>搬入時間</label><input type="text" id="skkf-time" placeholder="9:00"></div>
+            <div class="ich2-edit-field"><label>台数</label><input type="text" id="skkf-units" inputmode="numeric"></div>
+            <div class="ich2-edit-field"><label>出発</label><input type="text" id="skkf-from" placeholder="草加"></div>
+            <div class="ich2-edit-field s3"><label>現場名</label><input type="text" id="skkf-site"></div>
+            <div class="ich2-edit-field s3"><label>品名</label><input type="text" id="skkf-item" placeholder="熱交2基"></div>
+            <div class="ich2-edit-field"><label>車両(車格)</label><input type="text" id="skkf-vclass" placeholder="4t平"></div>
+            <div class="ich2-edit-field"><label>会社(運送)</label><input type="text" id="skkf-company" list="skk_carrier_list" placeholder="富士"><datalist id="skk_carrier_list"><option value="富士"><option value="仲"><option value="八洲"><option value="フジ梱包"></datalist></div>
+            <div class="ich2-edit-field"><label>金額</label><input type="text" id="skkf-amount" inputmode="numeric"></div>
+            <div class="ich2-edit-field"><label>運転手</label><input type="text" id="skkf-driver"></div>
+            <div class="ich2-edit-field"><label>車番</label><input type="text" id="skkf-plate"></div>
+            <div class="ich2-edit-field"><label>携帯</label><input type="text" id="skkf-phone"></div>
+            <div class="ich2-edit-field s2"><label>顧客(会社)</label><input type="text" id="skkf-client" placeholder="新菱冷熱工業"></div>
+            <div class="ich2-edit-field"><label>担当</label><input type="text" id="skkf-tanto" placeholder="川上様"></div>
+            <div class="ich2-edit-field"><label>TEL</label><input type="text" id="skkf-tel"></div>
+            <div class="ich2-edit-field"><label>区分</label><input type="text" id="skkf-kubunH" list="skk_kubun_list" placeholder="車上渡し"><datalist id="skk_kubun_list"><option value="車上渡し"><option value="降ろし方まで"><option value="顧客引取"></datalist></div>
+            <div class="ich2-edit-field"><label>傭車</label><input type="text" id="skkf-hired"></div>
+            <div class="ich2-edit-field s4"><label>住所</label><input type="text" id="skkf-addr"></div>
+            <div class="ich2-edit-field s2"><label>目的地(市区)</label><input type="text" id="skkf-dest" placeholder="東京都大田区"></div>
+            <div class="ich2-edit-field s3"><label>製番(、で区切る)</label><input type="text" id="skkf-seiban" placeholder="OS-37634、OS-37635"></div>
+            <div class="ich2-edit-field s3"><label>備考</label><input type="text" id="skkf-note"></div>
+          </div>
+        </div>
+        <div class="ich2-edit-foot">
+          <button type="button" class="ich2-edit-cancel" id="skkModalDeleteBtn" onclick="skkDelete()" style="margin-right:auto;color:#b00020;">削除</button>
+          <span class="ich2-edit-status" id="skkModalStatus"></span>
+          <button type="button" class="ich2-edit-cancel" onclick="skkCloseModal()">キャンセル</button>
+          <button type="button" class="ich2-edit-save" id="skkModalSaveBtn">保存する</button>
         </div>
       </div>
     </div>
@@ -5339,7 +5295,6 @@
   // ================= 出荷 =================
   // ================= 出荷(Claude Code版デザイン + 実データ接続) =================
   let skkAll = []; // {loadDate,date,time,site,item,vclass,units,company,amount,driver,hired,plate,phone,note,rowIndex}
-  let skkTab = "detail";
   let skkQuery = "";
   let skkEditing = null; // 編集中の行(rowIndex)。nullなら新規登録
 
@@ -5381,27 +5336,56 @@
     return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
   }
 
+  const skkSel = new Set();   // 詳細の表で選んだ行(rowIndex)
+  let skkLastKey = null;
   function initShukka() {
-    document.querySelectorAll('[data-skktab]').forEach(btn => {
-      btn.addEventListener("click", () => { skkTab = btn.dataset.skktab; skkRenderAll(); });
-    });
     document.getElementById("skkSearchInput").addEventListener("input", (e) => { skkQuery = e.target.value.trim(); skkRenderAll(); });
-    document.getElementById("skkShowAll").addEventListener("change", e => { skkShowAll = e.target.checked; skkRenderAll(); });
+    document.querySelectorAll("#skkScope button").forEach(b => b.addEventListener("click", () => {
+      skkShowAll = b.dataset.scope === "all"; document.querySelectorAll("#skkScope button").forEach(x => x.classList.toggle("active", x === b)); skkRenderAll();
+    }));
     document.getElementById("skkNewBtn").addEventListener("click", () => skkOpenModal(null));
     let skkDownOnBg = false;
     document.getElementById("skkModalBackdrop").addEventListener("mousedown", (e) => { skkDownOnBg = (e.target.id === "skkModalBackdrop"); });
     document.getElementById("skkModalBackdrop").addEventListener("click", (e) => { if (e.target.id === "skkModalBackdrop" && skkDownOnBg) skkCloseModal(); });
     document.getElementById("skkModalSaveBtn").addEventListener("click", skkSave);
     document.getElementById("skkPrintBtn").addEventListener("click", skkPrintSchedule);
-    document.getElementById("skkDetailTbody").addEventListener("click", (e) => {
-      const ib = e.target.closest("[data-skkirai]");
-      if (ib) { const row = skkAll.find(r => String(r.rowIndex) === ib.dataset.skkirai); if (row) irOpen(row); return; }
-      const btn = e.target.closest("[data-skkedit]");
-      if (!btn) return;
-      const row = skkAll.find(r => String(r.rowIndex) === btn.dataset.skkedit);
-      if (row) skkOpenModal(row);
+    const one = () => skkAll.find(r => skkSel.has(r.rowIndex));
+    document.getElementById("skkBtnEdit").addEventListener("click", () => { const r = one(); if (r) skkOpenModal(r); });
+    document.getElementById("skkBtnIrai").addEventListener("click", () => { const r = one(); if (r) irOpen(r); });
+    document.getElementById("skkBtnClear").addEventListener("click", () => { skkSel.clear(); skkRenderDetail(); });
+    document.getElementById("skkChkAll").addEventListener("change", e => { skkFilteredRows().forEach(r => { if (e.target.checked) skkSel.add(r.rowIndex); else skkSel.delete(r.rowIndex); }); skkRenderDetail(); });
+    const tb = document.getElementById("skkDetailTbody");
+    tb.addEventListener("click", e => {
+      const cb = e.target.closest("input[data-skkrow]"); if (!cb) return;
+      const keys = skkFilteredRows().map(r => r.rowIndex), k = Number(cb.dataset.skkrow), a = keys.indexOf(skkLastKey), b = keys.indexOf(k);
+      if (e.shiftKey && a !== -1 && b !== -1) keys.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => { if (cb.checked) skkSel.add(x); else skkSel.delete(x); });
+      else if (cb.checked) skkSel.add(k); else skkSel.delete(k);
+      skkLastKey = k; skkRenderDetail();
     });
+    tb.addEventListener("dblclick", e => {   // 行をダブルクリックで編集
+      const tr = e.target.closest("tr[data-skkrow]"); if (!tr || e.target.closest("input")) return;
+      const r = skkAll.find(x => String(x.rowIndex) === tr.dataset.skkrow); if (r) skkOpenModal(r);
+    });
+    window.addEventListener("resize", skkFit);
     skkLoadList();
+  }
+  // 表と予定表の高さを、画面の下の操作バーまでにそろえる(ページ全体はスクロールさせない)
+  function skkFit() {
+    const bar = document.getElementById("skkSelbar"), bh = bar ? bar.offsetHeight : 54;
+    document.querySelectorAll("#skkSplit .ts3-list-scroll").forEach(el => {
+      if (!el.offsetParent) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.maxHeight = "none"; el.style.boxSizing = "border-box";
+      el.style.height = Math.max(200, window.innerHeight - top - bh - 6) + "px";
+    });
+    skkZoomSchedule();
+  }
+  function skkZoomSchedule() {   // 予定表のA4を、枠の高さにちょうど収まる大きさで見せる
+    const box = document.getElementById("skkScheduleView"), fr = box && box.querySelector("iframe");
+    if (!fr || !fr.contentDocument || !fr.contentDocument.body) return;
+    const h = box.clientHeight - 16, z = Math.min(1, h / 1123), w = Math.round(794 * z);
+    fr.style.width = w + "px"; fr.style.height = Math.round(1123 * z) + "px";
+    fr.contentDocument.body.style.zoom = z;
   }
 
   function skkPrintSchedule() {
@@ -5438,40 +5422,37 @@
 
   function skkFilteredRows() {
     const q = skkQuery.toLowerCase();
-    let rows = skkAll.filter(r => !q || (r.site + r.item + r.company).toLowerCase().includes(q));
+    let rows = skkAll.filter(r => !q || (r.site + r.item + r.company + r.seiban).toLowerCase().includes(q));
     if (!skkShowAll) { const t = skkTodayVal(); rows = rows.filter(r => r.status !== "確定" || Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal) >= t); }   // 済んだ出荷は隠す
     rows = rows.slice().sort((a, b) => (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time || "").localeCompare(String(b.time || "")));
     return rows;
   }
 
   function skkRenderAll() {   // 左に詳細、右に入出庫予定表を同時に出す
+    setTimeout(skkFit, 0);
     skkRenderDetail();
     skkRenderSchedule();
   }
 
   function skkRenderDetail() {
-    const rows = skkFilteredRows();
+    const rows = skkFilteredRows(), e = v => ich2Esc(v == null ? "" : v);
     document.getElementById("skkCountLabel").textContent = rows.length + "件";
     document.getElementById("skkDetailTbody").innerHTML = rows.map(r => {
-      const hired = r.hired || (r.company === "自社便" ? "—" : "");
-      return '<tr>' +
-        '<td class="col-status"><span class="skk-st ' + (r.status === "確定" ? "ok" : "yo") + '">' + ich2Esc(r.status) + '</span></td>' +
-        '<td class="col-loadDate">'+ich2Esc(r.loadDate)+'</td>' +
-        '<td class="col-date">'+ich2Esc(r.date)+'</td>' +
-        '<td class="col-time">'+ich2Esc(r.time)+'</td>' +
-        '<td class="col-site">'+ich2Esc(r.site)+'</td>' +
-        '<td class="col-item">'+ich2Esc(r.item)+'</td>' +
-        '<td class="col-vclass">'+ich2Esc(r.vclass)+'</td>' +
-        '<td class="col-company">'+ich2Esc(r.company)+'</td>' +
-        '<td class="col-amount">'+(r.amount ? ich2Esc(skkYen(r.amount)) : "—")+'</td>' +
-        '<td class="col-driver">'+ich2Esc(r.driver)+'</td>' +
-        '<td class="col-hired">'+ich2Esc(hired)+'</td>' +
-        '<td class="col-plate">'+ich2Esc(r.plate)+'</td>' +
-        '<td class="col-phone">'+ich2Esc(r.phone)+'</td>' +
-        '<td class="col-note">'+ich2Esc(r.note)+'</td>' +
-        '<td class="col-ops"><button class="btn btn-ghost row-edit-btn" data-skkedit="'+r.rowIndex+'">編集</button><button class="btn btn-ghost row-edit-btn" data-skkirai="'+r.rowIndex+'" title="' + (r.irai ? r.irai + " に依頼書を出しました" : "運送会社への配送依頼書") + '">依頼書' + (r.irai ? "✓" : "") + '</button></td>' +
-        '</tr>';
+      const sel = skkSel.has(r.rowIndex);
+      return '<tr data-skkrow="' + r.rowIndex + '"' + (sel ? ' class="selected"' : "") + '>' +
+        '<td class="ts3-chk"><input type="checkbox" data-skkrow="' + r.rowIndex + '"' + (sel ? " checked" : "") + '></td>' +
+        '<td><span class="skk-st ' + (r.status === "確定" ? "ok" : "yo") + '">' + e(r.status) + '</span></td>' +
+        '<td>' + e(r.loadDate) + '</td><td><b>' + e(r.date) + '</b></td><td>' + e(r.time) + '</td>' +
+        '<td title="' + e(r.site) + '"><b>' + e(r.site) + '</b></td><td title="' + e(r.item) + '">' + e(r.item) + '</td>' +
+        '<td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td><td title="' + e(r.seiban) + '">' + e(r.seiban) + '</td>' +
+        '<td class="r">' + (r.amount ? e(skkYen(r.amount)) : "") + '</td><td>' + e(r.driver) + '</td><td>' + e(r.plate) + '</td><td>' + e(r.phone) + '</td>' +
+        '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e(r.irai ? r.irai + " に依頼書" : "") + '">' + (r.irai ? "✓" : "") + '</td></tr>';
     }).join("");
+    const n = skkSel.size;
+    document.getElementById("skkSelCount").textContent = n ? n + "件を選択中" : "未選択";
+    document.getElementById("skkBtnEdit").disabled = n !== 1;
+    document.getElementById("skkBtnIrai").disabled = n !== 1;
+    document.getElementById("skkChkAll").checked = rows.length > 0 && rows.every(r => skkSel.has(r.rowIndex));
   }
 
   // 入出庫予定表(配送.xlsx の「予定表」と同じ形)。確定は積込日ごとの表、予定(未確定)は下に1行ずつ
@@ -5503,8 +5484,8 @@
   function skkRenderSchedule() {
     const box = document.getElementById("skkScheduleView");
     let fr = box.querySelector("iframe.skk-prev");
-    if (!fr) { box.innerHTML = '<div class="sheet-print-row no-print" style="font-size:11px;"><span>入出庫予定表(A4縦)。確定は積込日ごと、予定は下に1行ずつ</span></div><iframe class="skk-prev" style="width:100%;height:calc(100vh - 250px);min-height:500px;border:1px solid #ccc;background:#fff;display:block;"></iframe>'; fr = box.querySelector("iframe.skk-prev"); }
-    fr.srcdoc = skkScheduleHtml().replace("</style>", "@media screen{body{zoom:.72;padding:8mm 10mm}}</style>");   // 画面では小さく表示(印刷は原寸)
+    if (!fr) { box.innerHTML = '<iframe class="skk-prev" style="border:0;background:#fff;display:block;margin:8px auto;box-shadow:0 1px 4px rgba(0,0,0,.2);"></iframe>'; fr = box.querySelector("iframe.skk-prev"); fr.addEventListener("load", skkZoomSchedule); }
+    fr.srcdoc = skkScheduleHtml().replace("</style>", "@media screen{html,body{overflow:hidden}}</style>");
   }
 
   const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
@@ -5535,8 +5516,30 @@
       const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
       const data = await res.json();
       if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
+      await skkSyncIchiran(payload);
       await skkLoadList();
     }, () => skkLoadList());
+  }
+  // 出荷の積込日・搬入日を、製番の一覧(「出」=出荷日、「搬入」=搬入日)にも入れる。日付として読めないもの(1/上旬など)は入れない
+  async function skkSyncIchiran(pl) {
+    const nos = String(pl.seiban || "").split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean);
+    if (!nos.length) return;
+    const full = v => { const d = tsCalDate(v); return d ? d.y + "/" + d.m + "/" + d.d : ""; };
+    const cols = [["出荷日", full(pl.loadDate)], ["搬入日", full(pl.date)]].filter(c => c[1]);
+    if (!cols.length) return;
+    const items = []; nos.forEach(no => cols.forEach(([col, v]) => items.push({ type: "updateProgress", seizouBangou: no, columnName: col, value: v })));
+    const rs = await gasBatch(items).catch(() => []);
+    // 一覧を開いていれば、画面の中のデータも同じにする
+    try {
+      const iNo = ich2Header.indexOf("製造番号");
+      items.forEach((it, i) => {
+        if (rs[i] && rs[i].result !== "success") return;
+        let ci = ich2Header.indexOf(it.columnName); if (ci === -1) return;
+        ich2All.filter(r => String(r[iNo]).trim() === it.seizouBangou).forEach(r => { r[ci] = it.value; });
+      });
+    } catch (e) { /* 一覧は開き直したときに読み直される */ }
+    const ng = rs.filter(r => r && r.result !== "success");
+    if (ng.length) document.getElementById("skkCountLabel").textContent += "(一覧に入らなかった製番あり:" + [...new Set(items.filter((it, i) => rs[i] && rs[i].result !== "success").map(it => it.seizouBangou))].join("、") + ")";
   }
 
   function skkDelete() {
