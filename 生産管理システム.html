@@ -5468,7 +5468,7 @@
       '<h1>入出庫予定表</h1><div class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</div><div class="fc">草加工場</div>';
     if (!groups.size) h += '<div class="none">確定した出荷はありません</div>';
     groups.forEach((rs, k) => {
-      h += '<div class="g">・' + e(k) + '</div><table><colgroup><col style="width:11%"><col style="width:11%"><col style="width:26%"><col style="width:28%"><col style="width:12%"><col style="width:12%"></colgroup>' +
+      h += '<div class="g">・' + e(k) + '</div><table><colgroup><col style="width:8%"><col style="width:8%"><col style="width:26%"><col style="width:42%"><col style="width:8%"><col style="width:8%"></colgroup>' +
         '<tr><th>搬入日</th><th>搬入時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th></tr>' +
         rs.map(r => '<tr><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td><td>' + e(r.site) + '</td><td>' + e(r.item) + '</td><td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td></tr>').join("") + '</table>';
     });
