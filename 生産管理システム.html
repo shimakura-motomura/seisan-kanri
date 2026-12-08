@@ -4716,7 +4716,7 @@
     const d = tsCalDate(row.date ? ich2NormalizeDateInput(row.date) : "");
     const when = (d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (row.date || "")) + (row.time ? "　" + row.time : "");
     const v = { site: row.site, when, vclass: row.vclass, client: row.client, addr: String(row.addr || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, ""), tel: row.tel, tanto: row.tanto, kubunH: row.kubunH || "車上渡し", item: row.item,
-      biko: [row.loadDate ? row.loadDate + "積" : "", row.note, row.driverNote].filter(Boolean).join("　") };
+      biko: [row.loadDate ? row.loadDate + "積" : "", String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　") };   // 備考とドライバーへが同じなら1回だけ
     document.getElementById("irBody").innerHTML = IR_ROWS.map(([lb, k]) => '<tr><th>' + lb + '</th><td>' + (k === "biko" ? '<textarea data-ir="' + k + '" rows="3">' + ich2Esc(v[k] || "") + '</textarea>' : '<input data-ir="' + k + '" value="' + ich2Esc(v[k] || "") + '">') + '</td></tr>').join("");
     document.getElementById("irWarn").textContent = row.irai ? "この出荷は " + row.irai + " に依頼書を出しています。" : "";
     document.getElementById("irOverlay").hidden = false;
