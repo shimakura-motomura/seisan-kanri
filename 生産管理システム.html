@@ -1535,7 +1535,7 @@
           </div>
           <span class="ts3-count-label" id="skkCountLabel">読み込み中...</span>
         </div>
-        <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:28px"><col style="width:48px"><col style="width:44px"><col style="width:46px"><col style="width:48px"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:4%"><col style="width:9%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:7%"><col><col style="width:30px"></colgroup>
+        <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:28px"><col style="width:48px"><col style="width:44px"><col style="width:46px"><col style="width:48px"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:4%"><col style="width:9%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:7%"><col><col style="width:40px"></colgroup>
           <thead><tr><th class="ts3-chk"><input type="checkbox" id="skkChkAll" title="表示中すべて"></th><th>状態</th><th>積込</th><th>搬入</th><th>時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th><th>製番</th><th class="r">金額</th><th>運転手</th><th>車番</th><th>携帯</th><th>備考</th><th>依頼</th></tr></thead>
           <tbody id="skkDetailTbody"></tbody></table></div>
       </div>
@@ -1552,10 +1552,29 @@
         <span id="skkSelCount">未選択</span>
         <button type="button" class="ich2-selbar-primary" id="skkBtnEdit" disabled>編集</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnIrai" disabled title="運送会社への配送依頼書">依頼書</button>
+        <button type="button" class="ich2-selbar-primary" id="skkBtnRep" disabled title="車番・運転手が決まったら、顧客・営業への報告文を作る">報告文</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnEnv" disabled title="ドライバーに渡す封筒(長3)。選んだ出荷の数だけ印刷">封筒</button>
         <button type="button" class="ich2-selbar-primary" id="skkNewBtn">新規登録</button>
       </div>
       <button type="button" class="ich2-selbar-clear" id="skkBtnClear">選択を解除</button>
+    </div>
+
+    <!-- 車両の報告文(顧客・営業へ) -->
+    <div class="ich2-edit-overlay" id="repOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(760px,96vw);max-height:92vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">車両の報告文</span><span class="sub">直してから「コピー」して、メールに貼り付けてください</span></div>
+        <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
+          <div class="od-warn" id="repWarn" hidden></div>
+          <label class="od-memo-l">件名<input id="repSubj" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
+          <label class="od-memo-l">本文<textarea id="repText" rows="16" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.6;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></textarea></label>
+        </div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status" id="repStatus"></span>
+          <button type="button" class="ich2-edit-cancel" id="repCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-cancel" id="repSubjBtn">件名をコピー</button>
+          <button type="button" class="ich2-edit-save" id="repCopyBtn">本文をコピー(報告済にする)</button>
+        </div>
+      </div>
     </div>
 
     <!-- 封筒(長3)の印刷 -->
@@ -5370,6 +5389,10 @@
     document.getElementById("skkBtnIrai").addEventListener("click", () => { const r = one(); if (r) irOpen(r); });
     document.getElementById("skkBtnClear").addEventListener("click", () => { skkSel.clear(); skkRenderDetail(); });
     document.getElementById("skkBtnEnv").addEventListener("click", envOpen);
+    document.getElementById("skkBtnRep").addEventListener("click", () => { const r = one(); if (r) repOpen(r); });
+    document.getElementById("repCloseBtn").addEventListener("click", () => { document.getElementById("repOverlay").hidden = true; });
+    document.getElementById("repSubjBtn").addEventListener("click", () => repCopy("repSubj", false));
+    document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", true));
     document.getElementById("envCloseBtn").addEventListener("click", () => { document.getElementById("envOverlay").hidden = true; });
     document.getElementById("envPrintBtn").addEventListener("click", envPrint);
     document.getElementById("skkChkAll").addEventListener("change", e => { skkFilteredRows().forEach(r => { if (e.target.checked) skkSel.add(r.rowIndex); else skkSel.delete(r.rowIndex); }); skkRenderDetail(); });
@@ -5388,6 +5411,45 @@
     window.addEventListener("resize", skkFit);
     skkLoadList();
   }
+  // ---- 車両の報告文(車番・運転手が決まったら、顧客・営業へ) ----
+  let repRow = null;
+  function repOpen(r) {
+    repRow = r;
+    const d = tsCalDate(r.dateFull || r.date), wd = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (r.date || "");
+    const lack = [["運転手", r.driver], ["車番", r.plate], ["携帯", r.phone]].filter(x => !String(x[1] || "").trim()).map(x => x[0]);
+    const w = document.getElementById("repWarn"); w.textContent = lack.length ? "まだ入っていない項目があります:" + lack.join("・") + "(「編集」で入れてから作ると、文にも入ります)" : ""; w.hidden = !lack.length;
+    const client = String(r.client || "").trim();
+    document.getElementById("repSubj").value = "【車両のご連絡】" + r.site + "　" + wd + "搬入分";
+    document.getElementById("repText").value =
+      (client ? client + (/(㈱|株式会社)/.test(client) ? "" : "株式会社") + "\n" : "") + (r.tanto ? r.tanto + "\n" : "") + "\n" +
+      "いつもお世話になっております。\n島倉鉄工所の本村です。\n\n" +
+      r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
+      "搬入日時：" + wd + (r.time ? "　" + r.time : "") + "\n" +
+      "車両　　：" + (r.vclass || "") + "\n" +
+      "運転手　：" + (r.driver ? r.driver + "様" : "") + "\n" +
+      "車番　　：" + (r.plate || "") + "\n" +
+      "携帯　　：" + (r.phone || "") + "\n" +
+      (r.kubunH ? "区分　　：" + r.kubunH + "\n" : "") +
+      "\nよろしくお願いいたします。\n";
+    document.getElementById("repStatus").textContent = r.reported ? r.reported + " に報告済" : "";
+    document.getElementById("repOverlay").hidden = false;
+  }
+  async function repCopy(id, mark) {
+    const t = document.getElementById(id).value, st = document.getElementById("repStatus");
+    try { await navigator.clipboard.writeText(t); } catch (e) { const el = document.getElementById(id); el.select(); document.execCommand("copy"); }
+    st.textContent = (id === "repSubj" ? "件名" : "本文") + "をコピーしました";
+    if (!mark || !repRow) return;
+    const row = repRow, nd = new Date(), ds = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate(), old = row.reported;
+    row.reported = ds; skkRenderAll();
+    const payload = { type: "updateShukka", rowIndex: row.rowIndex, reported: ds };
+    SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
+    payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
+    bgSave("報告済", async () => {
+      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+      const data = await res.json(); if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
+    }, () => { row.reported = old; skkRenderAll(); });
+  }
+
   // ---- 封筒(長3):「顧客 御中/現場名/納品書在中」(封筒印刷.xlsx と同じ並び) ----
   function envOpen() {
     const rows = skkAll.filter(r => skkSel.has(r.rowIndex));
@@ -5452,7 +5514,7 @@
         driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || "",
         loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]), loadFull: skkFullDate(r[iLoadDate]), dateFull: skkFullDate(r[iDate]),
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
-        irai: ex(r, "依頼日"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
+        irai: ex(r, "依頼日"), reported: ex(r, "報告"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).filter(r => r.site);
       skkRenderAll();
     } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
@@ -5484,13 +5546,14 @@
         '<td title="' + e(r.site) + '"><b>' + e(r.site) + '</b></td><td title="' + e(r.item) + '">' + e(r.item) + '</td>' +
         '<td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td><td title="' + e(r.seiban) + '">' + e(r.seiban) + '</td>' +
         '<td class="r">' + (r.amount ? e(skkYen(r.amount)) : "") + '</td><td>' + e(r.driver) + '</td><td>' + e(r.plate) + '</td><td>' + e(r.phone) + '</td>' +
-        '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e(r.irai ? r.irai + " に依頼書" : "") + '">' + (r.irai ? "✓" : "") + '</td></tr>';
+        '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e([r.irai ? r.irai + " に依頼書" : "", r.reported ? r.reported + " に報告" : ""].filter(Boolean).join(" / ")) + '">' + (r.irai ? "✓" : "") + (r.reported ? "報" : "") + '</td></tr>';
     }).join("");
     const n = skkSel.size;
     document.getElementById("skkSelCount").textContent = n ? n + "件を選択中" : "未選択";
     document.getElementById("skkBtnEdit").disabled = n !== 1;
     document.getElementById("skkBtnIrai").disabled = n !== 1;
     document.getElementById("skkBtnEnv").disabled = n === 0;
+    document.getElementById("skkBtnRep").disabled = n !== 1;
     document.getElementById("skkChkAll").checked = rows.length > 0 && rows.every(r => skkSel.has(r.rowIndex));
   }
 
