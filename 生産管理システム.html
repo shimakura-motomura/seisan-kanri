@@ -1467,6 +1467,25 @@
         </div>
       </div>
     </div>
+    <!-- フジ梱包の送り状(混載便)。登録したExcelのひな形に書き込んで、ダウンロードする -->
+    <div class="ich2-edit-overlay" id="fjOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(820px,96vw);max-height:94vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">フジ梱包 送り状</span><span class="sub">Excelのひな形に書き込みます。どの欄も直せます</span></div>
+        <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
+          <div class="od-top">
+            <span class="ks-tpl" id="fjTplState"></span>
+            <label class="ks-tpl-btn">ひな形を登録<input type="file" id="fjTplFile" accept=".xlsx" hidden></label>
+          </div>
+          <div class="od-warn" id="fjWarn" style="background:none;border:none;padding:0 0 6px;"></div>
+          <table class="ir"><tbody id="fjBody"></tbody></table>
+        </div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status" id="fjStatus"></span>
+          <button type="button" class="ich2-edit-cancel" id="fjCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-save" id="fjMakeBtn">Excelを作る(依頼日を記録)</button>
+        </div>
+      </div>
+    </div>
     <!-- 小柴(ケミカルコウケン)の納品書・請求書。小柴さんはPCを使わないので、こちらで作る -->
     <div class="ich2-edit-overlay" id="ksOverlay" hidden>
       <div class="ich2-edit-panel" style="width:min(1150px,96vw);max-height:92vh;display:flex;flex-direction:column;">
@@ -4768,6 +4787,132 @@
   const ks = { rows: [], extras: [], view: "nouhin", seikyuName: {} };
   const ksYm = d => d.y * 100 + d.m;
   const ksMD = d => d.m + "/" + d.d;
+  // ===== フジ梱包 送り状 =====
+  // ひな形(「例」シート)の左上の「送り状」の欄にだけ書く。請求票・原票A・Bは、ひな形の式で同じ内容になる。No.は触らない
+  const FJ_RE = /フジ梱|ﾌｼﾞ梱|ﾌｼﾞ|フジ梱包/, FJ_TPL_KEY = "fjTplXlsx";
+  const FJ_ROWS = [["作成日", "issue", "F2・I2・L2(令和)"], ["発送日", "ship", "F6・I6・K6"], ["〒", "zip", "O7"], ["住所", "addr", "N8"], ["現場(届け先)", "site", "N9"], ["TEL", "tel", "P10"],
+    ["会社", "client", "N11"], ["担当", "tanto", "N12"], ["品名・荷姿", "item", "C13"], ["記事1", "k1", "C14"], ["記事2", "k2", "C15"], ["記事3", "k3", "C17"], ["着日指定", "chaku", "C21"], ["個数", "kosu", "B24"]];
+  let fjRow = null;
+  function fjTplState() {
+    const has = !!ksLsGet(FJ_TPL_KEY), el = document.getElementById("fjTplState");
+    el.textContent = has ? "ひな形:登録済み" : "ひな形が未登録です。送り状のExcel(.xlsxで保存したもの)を1度だけ登録してください";
+    el.className = "ks-tpl" + (has ? "" : " ng");
+  }
+  function fjOpen(row) {
+    fjRow = row;
+    const ov = document.getElementById("fjOverlay");
+    if (ov.parentNode !== document.body) document.body.appendChild(ov);
+    const nd = new Date(), today = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
+    const ad = String(row.addr || ""), zm = ad.match(/^\s*〒?\s*(\d{3}[-－ー]?\d{4})\s*/);
+    const d = tsCalDate(row.date ? ich2NormalizeDateInput(row.date) : "");
+    const chaku = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" + (row.time ? row.time + " " : "") + "着日指定" : "";
+    const ship = String(row.loadFull || row.loadDate || "").replace(/[^0-9\/].*$/, "");
+    const v = { issue: today, ship: ship ? ich2NormalizeDateInput(ship) : "", zip: zm ? zm[1] : "", addr: zm ? ad.slice(zm[0].length) : ad, site: row.site, tel: row.tel, client: row.client,
+      tanto: String(row.tanto || "").replace(/\s*様\s*$/, ""), item: row.item, k1: "", k2: "", k3: "", chaku, kosu: row.units || 1 };
+    document.getElementById("fjBody").innerHTML = FJ_ROWS.map(([lb, k]) => '<tr><th>' + lb + '</th><td><input data-fj="' + k + '" value="' + ich2Esc(v[k] == null ? "" : v[k]) + '"></td></tr>').join("");
+    document.getElementById("fjWarn").textContent = row.irai ? "この出荷は " + row.irai + " に依頼(送り状)を出しています。" : "";
+    document.getElementById("fjStatus").textContent = "";
+    fjTplState();
+    ov.hidden = false;
+  }
+  async function fjRegisterTpl(file) {
+    if (!file) return;
+    const st = document.getElementById("fjStatus"); st.textContent = "ひな形を確認しています...";
+    try {
+      const u8 = new Uint8Array(await file.arrayBuffer()); let bin = "";
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      const b64 = btoa(bin), JSZip = await ksLoadJsZip(), zip = await JSZip.loadAsync(b64, { base64: true });
+      const path = await fjSheetPath(zip);
+      const x = await zip.file(path).async("string");
+      ["F2", "C13", "N8"].forEach(r => { if (!new RegExp('<c r="' + r + '"').test(x)) throw new Error("送り状の形ではないようです(" + r + "の欄がありません)"); });
+      if (!ksLsSet(FJ_TPL_KEY, b64)) throw new Error("このブラウザに保存できませんでした(容量不足)");
+      st.textContent = "ひな形を登録しました"; fjTplState();
+    } catch (e) { st.textContent = ""; alert("ひな形を登録できませんでした: " + e.message); }
+  }
+  async function fjSheetPath(zip) {   // 「例」シート。無ければ1枚目
+    try { return await ksSheetPath(zip, "例"); } catch (e) {
+      const wb = await zip.file("xl/workbook.xml").async("string"), m = wb.match(/<sheet [^>]*name="([^"]+)"/);
+      if (!m) throw new Error("シートがありません");
+      return ksSheetPath(zip, m[1]);
+    }
+  }
+  // 「=C13」のような、ほかのセルをそのまま写す式の表示値も入れておく(保護ビューなど、開いても計算し直さないときに古い見本の値が見えないように)
+  function fjFillRefs(x) {
+    const val = new Map();
+    const read = () => {
+      val.clear();
+      (x.match(/<c r="[A-Z]+\d+"[^>]*?(?:\/>|>.*?<\/c>)/g) || []).forEach(c => {
+        const r = c.match(/<c r="([A-Z]+\d+)"/)[1];
+        if (/<f>/.test(c)) { const v = c.match(/<v>(.*?)<\/v>/); val.set(r, v ? { v: v[1], s: /t="str"/.test(c) } : null); return; }
+        const t = c.match(/<t[^>]*>(.*?)<\/t>/), v = c.match(/<v>(.*?)<\/v>/);
+        if (/t="inlineStr"/.test(c)) val.set(r, t ? { v: t[1], s: true } : null);
+        else if (/t="s"/.test(c)) val.set(r, "shared");
+        else val.set(r, v ? { v: v[1], s: false } : null);
+      });
+    };
+    for (let k = 0; k < 3; k++) {   // 式が式を写していることもあるので、数回くり返す
+      read();
+      x = x.replace(/<c r="([A-Z]+\d+)"([^>]*?)>\s*<f(?:\s[^>]*)?>\$?([A-Z]+)\$?(\d+)<\/f>(?:<v>.*?<\/v>|<v\/>)?\s*<\/c>/g, (all, r, at, col, row) => {
+        const src = val.get(col + row);
+        if (src === "shared" || src === undefined) return all;
+        const a = at.replace(/\s+t="[^"]*"/, "");
+        if (src === null) return '<c r="' + r + '"' + a + '><f>' + col + row + '</f><v>0</v></c>';
+        return '<c r="' + r + '"' + a + (src.s ? ' t="str"' : "") + '><f>' + col + row + '</f><v>' + src.v + '</v></c>';
+      });
+    }
+    return x;
+  }
+  async function fjMake() {
+    const b64 = ksLsGet(FJ_TPL_KEY);
+    if (!b64) { alert("先に「ひな形を登録」で、送り状のExcel(.xlsx)を登録してください。"); return; }
+    const g = k => (document.querySelector('[data-fj="' + k + '"]').value || "").trim();
+    const issue = tsCalDate(ich2NormalizeDateInput(g("issue"))), ship = g("ship") ? tsCalDate(ich2NormalizeDateInput(g("ship"))) : null;
+    if (!issue) { alert("作成日を 2026/12/8 のように入れてください"); return; }
+    if (g("ship") && !ship) { alert("発送日を 2026/12/18 のように入れてください"); return; }
+    const st = document.getElementById("fjStatus"); st.textContent = "Excelを作っています...";
+    try {
+      const JSZip = await ksLoadJsZip(), zip = await JSZip.loadAsync(b64, { base64: true });
+      const path = await fjSheetPath(zip);
+      let x = await zip.file(path).async("string");
+      const num = s => { const n = Number(String(s).replace(/[^0-9.]/g, "")); return s !== "" && !isNaN(n) ? n : s; };
+      x = ksSetCell(x, "F2", issue.y - 2018); x = ksSetCell(x, "I2", issue.m); x = ksSetCell(x, "L2", issue.d);
+      x = ksSetCell(x, "F6", ship ? ship.y - 2018 : null); x = ksSetCell(x, "I6", ship ? ship.m : null); x = ksSetCell(x, "K6", ship ? ship.d : null);
+      [["O7", "zip"], ["N8", "addr"], ["N9", "site"], ["P10", "tel"], ["N11", "client"], ["N12", "tanto"], ["C13", "item"], ["C14", "k1"], ["C15", "k2"], ["C17", "k3"], ["C21", "chaku"]]
+        .forEach(([ref, k]) => { x = ksSetCell(x, ref, g(k) || null); });
+      x = ksSetCell(x, "B24", g("kosu") ? num(g("kosu")) : null);
+      x = fjFillRefs(x);
+      zip.file(path, x);
+      let wb = await zip.file("xl/workbook.xml").async("string");
+      wb = /<calcPr[^>]*fullCalcOnLoad/.test(wb) ? wb : (/<calcPr/.test(wb) ? wb.replace(/<calcPr([^>]*?)\/>/, '<calcPr$1 fullCalcOnLoad="1"/>') : wb.replace("</workbook>", '<calcPr fullCalcOnLoad="1"/></workbook>'));
+      zip.file("xl/workbook.xml", wb);
+      if (zip.file("xl/calcChain.xml")) {
+        zip.remove("xl/calcChain.xml");
+        zip.file("xl/_rels/workbook.xml.rels", (await zip.file("xl/_rels/workbook.xml.rels").async("string")).replace(/<Relationship [^>]*calcChain[^>]*\/>/, ""));
+        zip.file("[Content_Types].xml", (await zip.file("[Content_Types].xml").async("string")).replace(/<Override [^>]*calcChain[^>]*\/>/, ""));
+      }
+      const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const dd = tsCalDate(fjRow.date ? ich2NormalizeDateInput(fjRow.date) : "");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "送り状" + (dd ? String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + ".xlsx";
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      st.textContent = "Excelを作りました(ダウンロードフォルダ)";
+      // 依頼日を記録(裏で保存)
+      const row = fjRow, ds = issue.y + "/" + issue.m + "/" + issue.d, old = row.irai;
+      row.irai = ds; skkRenderAll();
+      const payload = { type: "updateShukka", rowIndex: row.rowIndex, irai: ds };
+      SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
+      payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
+      bgSave("依頼日", async () => {
+        const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+        const data = await res.json(); if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
+      }, () => { row.irai = old; skkRenderAll(); });
+    } catch (e) { st.textContent = ""; alert("Excelを作れませんでした: " + e.message); }
+  }
+  (function () {
+    document.getElementById("fjCloseBtn").addEventListener("click", () => { document.getElementById("fjOverlay").hidden = true; });
+    document.getElementById("fjMakeBtn").addEventListener("click", fjMake);
+    document.getElementById("fjTplFile").addEventListener("change", e => { fjRegisterTpl(e.target.files[0]); e.target.value = ""; });
+  })();
   function ksLsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function ksLsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 
@@ -5439,7 +5584,7 @@
     document.getElementById("skkPrintBtn").addEventListener("click", skkPrintSchedule);
     const one = () => skkAll.find(r => skkSel.has(r.rowIndex));
     document.getElementById("skkBtnEdit").addEventListener("click", () => { const r = one(); if (r) skkOpenModal(r); });
-    document.getElementById("skkBtnIrai").addEventListener("click", () => { const r = one(); if (r) irOpen(r); });
+    document.getElementById("skkBtnIrai").addEventListener("click", () => { const r = one(); if (r) (FJ_RE.test(r.company || "") ? fjOpen(r) : irOpen(r)); });   // フジ梱包は送り状(Excel)、ほかはFAXの依頼書
     document.getElementById("skkBtnClear").addEventListener("click", () => { skkSel.clear(); skkRenderDetail(); });
     document.getElementById("skkBtnEnv").addEventListener("click", envOpen);
     document.getElementById("skkMailBtn").addEventListener("click", async e => {
