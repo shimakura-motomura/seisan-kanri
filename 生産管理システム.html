@@ -5399,7 +5399,7 @@
         const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "checkIraiMail" }) });
         const d = await res.json();
         if (d.result !== "success") throw new Error(d.message || "確認できませんでした");
-        alert(d.busy ? "ちょうど自動で読み込み中でした。少し待ってからもう一度押してください。" : (d.msg || (d.added ? d.added + "件の依頼書を、出荷に「予定」で登録しました。" : "新しい依頼書メールはありませんでした。")) + ((d.errors || []).length ? "\n読めなかったもの:" + d.errors.join("\n") : ""));
+        alert(d.busy ? "ちょうど自動で読み込み中でした。少し待ってからもう一度押してください。" : (d.msg || (d.added ? d.added + "件の依頼書を、出荷に「予定」で登録しました。" : "新しい依頼書メールはありませんでした。")) + ((d.skips || []).length ? "\n\n出荷に登録済みのため、読み込まなかったもの:\n" + d.skips.join("\n") : "") + ((d.errors || []).length ? "\n\n読めなかったもの:\n" + d.errors.join("\n") : ""));
         if (d.added) await skkLoadList();
       } catch (err) { alert("依頼書メールを確認できませんでした: " + err.message); }
       b.disabled = false; b.textContent = "依頼書メールを確認";
