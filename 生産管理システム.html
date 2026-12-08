@@ -1538,8 +1538,7 @@
             <button type="button" data-sort="company" title="会社ごとにまとめて、その中は日付順">会社順</button>
           </div>
           <span class="ts3-count-label" id="skkCountLabel">読み込み中...</span>
-          <button type="button" class="ts3-btn" id="skkBillBtn" style="margin-left:auto" title="運送会社ごと・搬入月ごとに、請求済をつける">請求</button>
-          <button type="button" class="ts3-btn" id="skkMailBtn" title="Gmailに転送した依頼書メールを今すぐ読む(10分おきにも自動で読みます)">依頼書メールを確認</button>
+
         </div>
         <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:28px"><col style="width:48px"><col style="width:44px"><col style="width:46px"><col style="width:48px"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:4%"><col style="width:9%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:7%"><col><col style="width:40px"></colgroup>
           <thead><tr><th class="ts3-chk"><input type="checkbox" id="skkChkAll" title="表示中すべて"></th><th>状態</th><th>積込</th><th>搬入</th><th>時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th><th>製番</th><th class="r">金額</th><th>運転手</th><th>車番</th><th>携帯</th><th>備考</th><th>依頼</th></tr></thead>
@@ -1547,13 +1546,12 @@
       </div>
       <div class="ts3-pane" id="skkPaneSub" style="flex:0 0 42%;">
         <div class="ts3-pane-title">予定表</div>
-        <div class="ts3-filter-bar"><button type="button" class="ts3-btn" id="skkPrintBtn">予定表を印刷</button></div>
         <div class="ts3-list-scroll" id="skkScheduleView" style="overflow:hidden;"></div>
       </div>
     </div>
 
     <div class="ich2-selbar" id="skkSelbar">
-      <div class="ts3-bargrp">
+      <div class="ts3-bargrp" id="skkBarMain">
         <b class="ts3-barlbl">出荷</b>
         <span id="skkSelCount">未選択</span>
         <button type="button" class="ich2-selbar-primary" id="skkBtnEdit" disabled>編集</button>
@@ -1561,8 +1559,14 @@
         <button type="button" class="ich2-selbar-primary" id="skkBtnRep" disabled title="車番・運転手が決まったら、顧客・営業への報告文を作る">報告文</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnEnv" disabled title="ドライバーに渡す封筒(長3)。選んだ出荷の数だけ印刷">封筒</button>
         <button type="button" class="ich2-selbar-primary" id="skkNewBtn">新規登録</button>
+        <button type="button" class="ich2-selbar-primary" id="skkBillBtn" title="運送会社ごと・搬入月ごとに、請求済をつける">請求</button>
+        <button type="button" class="ich2-selbar-primary" id="skkMailBtn" title="Gmailに転送した依頼書メールを今すぐ読む(10分おきにも自動で読みます)">依頼書メールを確認</button>
+        <button type="button" class="ich2-selbar-clear" id="skkBtnClear" style="margin-left:auto">選択を解除</button>
       </div>
-      <button type="button" class="ich2-selbar-clear" id="skkBtnClear">選択を解除</button>
+      <div class="ts3-bargrp" id="skkBarSub">
+        <b class="ts3-barlbl">予定表</b>
+        <button type="button" class="ich2-selbar-primary" id="skkPrintBtn">予定表を印刷</button>
+      </div>
     </div>
 
     <!-- 車両の報告文(顧客・営業へ) -->
@@ -4401,6 +4405,7 @@
     vs.innerHTML = '<option value="">' + tsbL().all + '</option>' + names.map(n => '<option value="' + ich2Esc(n) + '">' + ich2Esc(n || "(" + tsbL().ven + "なし)") + '</option>').join("");
     vs.value = (keep && cur === "") ? "" : (keep && names.includes(cur)) ? cur : (names.find(isDef) || names.find(n => n) || names[0] || "");
   }
+  const tsbDv = o => o.r ? o.r.dateVal : tsDateVal(o.get("完成納品"));
   const tsbMonthOf = o => { if (o.ym !== undefined) return o.ym; const v = tsDateVal(o.get("完成納品")); return v === 99999999 ? 0 : Math.floor(v / 100); };   // 202610 など
   const tsbPrice = o => { const n = parseFloat(String(o.get("価格") || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
   function tsbEom(ym, add) {   // ym=202610, add=0 → 2026/10/31 / add=1 → 2026/11/30
@@ -4470,7 +4475,7 @@
     // 製番で探すときは、月・業者・状態に関係なく、全部の中から探す(二重請求の確認用)
     const list = (q ? tsBillRows.filter(o => nz(o.get("製造番号")).includes(q))
       : tsBillRows.filter(o => tsbMonthOf(o) === m && (!ven || String(o.get("業者") || "").trim() === ven) && (stt === "" || (stt === "yes") === paid(o))))
-      .slice().sort((x, y) => String(x.get("現場名") || "").localeCompare(String(y.get("現場名") || ""), "ja") || String(x.get("製造番号") || "").localeCompare(String(y.get("製造番号") || ""), "ja") || tsDateVal(x.get("完成納品")) - tsDateVal(y.get("完成納品")));
+      .slice().sort((x, y) => tsBillMode === "skk" ? (tsbDv(x) - tsbDv(y)) || String(x.get("現場名") || "").localeCompare(String(y.get("現場名") || ""), "ja") : String(x.get("現場名") || "").localeCompare(String(y.get("現場名") || ""), "ja") || String(x.get("製造番号") || "").localeCompare(String(y.get("製造番号") || ""), "ja") || tsDateVal(x.get("完成納品")) - tsDateVal(y.get("完成納品")));
     document.getElementById("tsBillTerm").textContent = (m && !q) ? "締め " + tsbEom(m, 0) + " → 支払期限 " + tsbEom(m, 1) : "";
     const nPaid = list.filter(paid).length, sum = list.reduce((a, o) => a + tsbPrice(o), 0);
     document.getElementById("tsBillSub").textContent = list.length + "件 / 請求済 " + nPaid + " / 未請求 " + (list.length - nPaid) + (sum ? " / " + tsbL().pr + "計 " + sum.toLocaleString() : "");
@@ -5548,6 +5553,9 @@
       el.style.maxHeight = "none"; el.style.boxSizing = "border-box";
       el.style.height = Math.max(200, window.innerHeight - top - bh - 6) + "px";
     });
+    // 下のボタンの列を、上の「詳細」「予定表」の幅にそろえる(選択を解除は詳細の右端に来る)
+    const pm = document.getElementById("skkPaneMain"), bm = document.getElementById("skkBarMain");
+    if (pm && bm && pm.offsetParent) { bm.style.flex = "0 0 auto"; bm.style.width = Math.max(300, pm.getBoundingClientRect().right - bm.getBoundingClientRect().left) + "px"; }
     skkZoomSchedule();
   }
   function skkZoomSchedule() { }
