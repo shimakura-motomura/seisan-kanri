@@ -1629,29 +1629,29 @@
         <div class="ich2-edit-body">
           <div class="ich2-edit-grid skk-grid">
             <div class="ich2-edit-field"><label>状態</label><select id="skkf-status"><option value="予定">予定(未確定)</option><option value="確定">確定</option></select></div>
-            <div class="ich2-edit-field"><label>積込日</label><input type="text" id="skkf-loadDate" placeholder="12/9"></div>
-            <div class="ich2-edit-field"><label>搬入日</label><input type="text" id="skkf-date" placeholder="12/10"></div>
-            <div class="ich2-edit-field"><label>搬入時間</label><input type="text" id="skkf-time" placeholder="9:00"></div>
+            <div class="ich2-edit-field"><label>積込日</label><input type="text" id="skkf-loadDate"></div>
+            <div class="ich2-edit-field"><label>搬入日</label><input type="text" id="skkf-date"></div>
+            <div class="ich2-edit-field"><label>搬入時間</label><input type="text" id="skkf-time"></div>
             <div class="ich2-edit-field"><label>台数</label><input type="text" id="skkf-units" inputmode="numeric"></div>
-            <div class="ich2-edit-field"><label>出発</label><input type="text" id="skkf-from" placeholder="草加"></div>
+            <div class="ich2-edit-field"><label>出発</label><input type="text" id="skkf-from"></div>
             <div class="ich2-edit-field s3"><label>現場名</label><input type="text" id="skkf-site"></div>
-            <div class="ich2-edit-field s3"><label>品名</label><input type="text" id="skkf-item" placeholder="熱交2基"></div>
-            <div class="ich2-edit-field"><label>車両(車格)</label><input type="text" id="skkf-vclass" placeholder="4t平"></div>
-            <div class="ich2-edit-field"><label>会社(運送)</label><input type="text" id="skkf-company" list="skk_carrier_list" placeholder="富士"><datalist id="skk_carrier_list"><option value="富士"><option value="仲"><option value="八洲"><option value="フジ梱包"></datalist></div>
+            <div class="ich2-edit-field s3"><label>品名</label><input type="text" id="skkf-item"></div>
+            <div class="ich2-edit-field"><label>車両(車格)</label><select id="skkf-vclass" data-skksel="vclass"></select></div>
+            <div class="ich2-edit-field"><label>会社(運送)</label><select id="skkf-company" data-skksel="company"></select></div>
             <div class="ich2-edit-field"><label>金額</label><input type="text" id="skkf-amount" inputmode="numeric"></div>
             <div class="ich2-edit-field"><label>運転手</label><input type="text" id="skkf-driver"></div>
             <div class="ich2-edit-field"><label>車番</label><input type="text" id="skkf-plate"></div>
             <div class="ich2-edit-field"><label>携帯</label><input type="text" id="skkf-phone"></div>
-            <div class="ich2-edit-field s2"><label>顧客(会社)</label><input type="text" id="skkf-client" placeholder="新菱冷熱工業"></div>
-            <div class="ich2-edit-field"><label>担当</label><input type="text" id="skkf-tanto" placeholder="川上様"></div>
+            <div class="ich2-edit-field s2"><label>顧客(会社)</label><input type="text" id="skkf-client"></div>
+            <div class="ich2-edit-field"><label>担当</label><input type="text" id="skkf-tanto"></div>
             <div class="ich2-edit-field"><label>TEL</label><input type="text" id="skkf-tel"></div>
-            <div class="ich2-edit-field"><label>区分</label><input type="text" id="skkf-kubunH" list="skk_kubun_list" placeholder="車上渡し"><datalist id="skk_kubun_list"><option value="車上渡し"><option value="降ろし方まで"><option value="顧客引取"></datalist></div>
+            <div class="ich2-edit-field"><label>区分</label><select id="skkf-kubunH" data-skksel="kubunH"></select></div>
             <div class="ich2-edit-field"><label>傭車</label><input type="text" id="skkf-hired"></div>
             <div class="ich2-edit-field s4"><label>住所</label><input type="text" id="skkf-addr"></div>
-            <div class="ich2-edit-field s2"><label>目的地(市区)</label><input type="text" id="skkf-dest" placeholder="東京都大田区"></div>
-            <div class="ich2-edit-field s3"><label>製番(、で区切る)</label><input type="text" id="skkf-seiban" placeholder="OS-37634、OS-37635"></div>
+            <div class="ich2-edit-field s2"><label>目的地(市区)</label><input type="text" id="skkf-dest"></div>
+            <div class="ich2-edit-field s3"><label>製番(、で区切る)</label><input type="text" id="skkf-seiban"></div>
             <div class="ich2-edit-field s3"><label>備考(詳細・予定表に出す)</label><input type="text" id="skkf-note"></div>
-            <div class="ich2-edit-field" style="grid-column:1/-1"><label>ドライバーへ(依頼書の備考にだけ出す。詳細・予定表には出さない)</label><input type="text" id="skkf-driverNote" placeholder="現場付近になりましたら川上様へ連絡し、指示を仰いでください。"></div>
+            <div class="ich2-edit-field" style="grid-column:1/-1"><label>ドライバーへ(依頼書の備考にだけ出す。詳細・予定表には出さない)</label><input type="text" id="skkf-driverNote"></div>
           </div>
         </div>
         <div class="ich2-edit-foot">
@@ -5848,15 +5848,49 @@
   const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
     "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote"];   // statusから後ろは、シートの見出し名で書く追加の項目
 
+  // 車両・会社・区分はプルダウン。よく使う順に、これまでの出荷に出てくる値も並べる。「その他」で手入力もできる
+  const SKK_SEL_BASE = { vclass: ["2t", "2tﾕﾆｯｸ", "2tﾛﾝｸﾞ", "2tｼｮｰﾄ", "4t", "4t平", "4tﾕﾆｯｸ", "7tﾕﾆｯｸ", "10t", "10t平", "混載"], company: ["富士", "仲", "八洲", "ﾌｼﾞ梱"], kubunH: ["車上渡し", "降ろし方まで", "顧客引取"] };
+  function skkFillSelects(row) {
+    document.querySelectorAll("[data-skksel]").forEach(sel => {
+      const k = sel.dataset.skksel, cnt = new Map();
+      skkAll.forEach(r => { const v = String(r[k] || "").trim(); if (v) cnt.set(v, (cnt.get(v) || 0) + 1); });
+      const list = SKK_SEL_BASE[k].slice();
+      [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).forEach(([v]) => { if (!list.includes(v)) list.push(v); });
+      const cur = row ? String(row[k] || "").trim() : ""; if (cur && !list.includes(cur)) list.unshift(cur);
+      sel.innerHTML = '<option value="">(未定)</option>' + list.map(v => '<option value="' + ich2Esc(v) + '">' + ich2Esc(v) + '</option>').join("") + '<option value="__other">その他(入力する)…</option>';
+    });
+  }
+  // 住所から目的地(都道府県＋市区町村)を作る。例:埼玉県深谷市榛沢325→埼玉県深谷市、神奈川県横浜市港北区…→神奈川県横浜市港北区
+  function skkAddrToDest(a) {
+    a = String(a || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, "").trim();
+    const m = a.match(/^(北海道|東京都|(?:京都|大阪)府|[^\s\d]{2,3}県)((?:四日市|廿日市)市|[^\s\d]{1,5}?郡[^\s\d]{1,5}?[町村]|[^\s\d]{1,5}?市[^\s\d]{1,4}?区|[^\s\d]{1,5}?[市区町村])/);
+    return m ? m[1] + m[2] : "";
+  }
   function skkOpenModal(row) {
     skkEditing = row || null;
+    skkFillSelects(row);
     document.getElementById("skkModalTitle").textContent = row ? "出荷を編集" : "出荷を新規登録";
     SKK_FIELDS.forEach(k => { document.getElementById("skkf-" + k).value = row ? (row[k] ?? "") : ""; });
     if (!row || !row.status) document.getElementById("skkf-status").value = "予定";
     if (!row) document.getElementById("skkf-from").value = "草加";
+    const dst = document.getElementById("skkf-dest"); dst.dataset.auto = "";
+    if (!dst.value.trim()) { dst.value = skkAddrToDest(document.getElementById("skkf-addr").value); dst.dataset.auto = dst.value ? "1" : ""; }
     document.getElementById("skkModalDeleteBtn").hidden = !row;
     document.getElementById("skkModalBackdrop").hidden = false;
   }
+  (function () {
+    document.querySelectorAll("[data-skksel]").forEach(sel => sel.addEventListener("change", () => {
+      if (sel.value !== "__other") return;
+      const v = (prompt("入れる内容を打ってください") || "").trim();
+      if (v) { const o = document.createElement("option"); o.value = v; o.textContent = v; sel.insertBefore(o, sel.lastElementChild); sel.value = v; } else sel.value = "";
+    }));
+    // 住所を打つと、目的地が空か自動で入れたものなら、目的地も書き換える
+    document.getElementById("skkf-addr").addEventListener("input", e => {
+      const dst = document.getElementById("skkf-dest");
+      if (!dst.value.trim() || dst.dataset.auto === "1") { dst.value = skkAddrToDest(e.target.value); dst.dataset.auto = "1"; }
+    });
+    document.getElementById("skkf-dest").addEventListener("input", e => { e.target.dataset.auto = ""; });
+  })();
   function skkCloseModal() {
     document.getElementById("skkModalBackdrop").hidden = true;
     skkEditing = null;
