@@ -99,6 +99,10 @@
   .gs-gh { display: flex; gap: 14px; align-items: center; background: #f5f2ef; padding: 5px 10px; font-size: 13px; }
   .gs-gh input { font: inherit; font-size: 13px; padding: 2px 6px; border: 1px solid var(--color-neutral-400); }
   .gs-gh .hint { color: var(--color-neutral-600); font-size: 12px; }
+  table.ir { width: 100%; border-collapse: collapse; }
+  table.ir th { width: 120px; background: #f0f0f0; font-size: 13px; font-weight: 700; border: 1px solid var(--color-divider); padding: 3px 6px; }
+  table.ir td { border: 1px solid var(--color-divider); padding: 0; }
+  table.ir input, table.ir textarea { width: 100%; box-sizing: border-box; border: none; padding: 5px 7px; font: inherit; font-size: 14px; background: transparent; resize: vertical; }
   /* 小柴 納品書・請求書 */
   .ks-tabs { display: inline-flex; border: 1px solid var(--color-divider); }
   .ks-tabs button { font: inherit; font-size: 13px; padding: 4px 14px; border: none; background: var(--color-neutral-100); cursor: pointer; }
@@ -759,7 +763,7 @@
   #screen-shukka .col-plate { width: 110px; }
   #screen-shukka .col-phone { width: 92px; }
   #screen-shukka .col-note { width: auto; min-width: 190px; }   /* 余った幅は備考に */
-  #screen-shukka .col-ops { width: 52px; position: sticky; right: 0; z-index: 3; background: var(--color-neutral-200); border-left: 2px solid var(--color-divider); text-align: center; }
+  #screen-shukka .col-ops { width: 104px; position: sticky; right: 0; z-index: 3; background: var(--color-neutral-200); border-left: 2px solid var(--color-divider); text-align: center; }
   #screen-shukka td.col-loadDate { position: sticky; left: 52px; z-index: 1; background: inherit; padding: 4px 8px; border-right: 1px solid var(--color-divider); color: var(--color-neutral-800); }
   #screen-shukka td.col-date { position: sticky; left: 106px; z-index: 1; background: inherit; padding: 4px 8px; border-right: 2px solid var(--color-divider); font-weight: 700; }
   #screen-shukka td.col-time { position: sticky; left: 166px; z-index: 1; background: inherit; padding: 4px 8px; border-right: 2px solid var(--color-divider); }
@@ -1429,6 +1433,27 @@
           <span class="ich2-edit-status" id="gsStatus"></span>
           <button type="button" class="ich2-edit-cancel" id="gsCloseBtn">閉じる</button>
           <button type="button" class="ich2-edit-save" id="gsPrintBtn">印刷・PDF(注文日を記録)</button>
+        </div>
+      </div>
+    </div>
+    <!-- 配送依頼書(運送会社へFAX) -->
+    <div class="ich2-edit-overlay" id="irOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(820px,96vw);max-height:94vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">配送依頼書</span><span class="sub">運送会社へFAXする依頼書。どの欄も直せます</span></div>
+        <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
+          <div class="od-top">
+            <label>運送会社 <select id="irCarrier"></select></label>
+            <label>宛先 <input id="irTo" style="width:240px"></label>
+            <label><input id="irFax" style="width:160px"></label>
+            <label>日付 <input id="irDate" style="width:100px"></label>
+          </div>
+          <div class="od-warn" id="irWarn" style="background:none;border:none;padding:0 0 6px;"></div>
+          <table class="ir"><tbody id="irBody"></tbody></table>
+        </div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status"></span>
+          <button type="button" class="ich2-edit-cancel" id="irCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-save" id="irPrintBtn">印刷・PDF(依頼日を記録)</button>
         </div>
       </div>
     </div>
@@ -4638,6 +4663,65 @@
     document.getElementById("gsPrintBtn").addEventListener("click", gsPrint);
   })();
 
+  // ===== 配送依頼書(運送会社へFAX) =====
+  const IR_CARRIERS = [["富士", "㈱富士運輸倉庫　井樽様", "FAX048-984-5005"], ["仲", "有限会社仲運送　社長様", "FAX03-3879-7070"], ["八洲", "八洲運輸株式会社　長谷川様", "FAX　0474-04-2425"]];
+  const IR_ROWS = [["名称", "site"], ["搬入日時", "when"], ["車種", "vclass"], ["会社", "client"], ["住所", "addr"], ["TEL", "tel"], ["担当", "tanto"], ["区分", "kubunH"], ["品物（寸法）", "item"], ["備考", "biko"]];
+  let irRow = null;
+  function irOpen(row) {
+    irRow = row;
+    const c = IR_CARRIERS.find(x => String(row.company || "").includes(x[0]));
+    const sel = document.getElementById("irCarrier");
+    sel.innerHTML = IR_CARRIERS.map((x, i) => '<option value="' + i + '">' + x[0] + '</option>').join("") + '<option value="">その他(手入力)</option>';
+    sel.value = c ? String(IR_CARRIERS.indexOf(c)) : "";
+    irSetCarrier();
+    const nd = new Date(); document.getElementById("irDate").value = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
+    const d = tsCalDate(row.date ? ich2NormalizeDateInput(row.date) : "");
+    const when = (d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (row.date || "")) + (row.time ? "　" + row.time : "");
+    const v = { site: row.site, when, vclass: row.vclass, client: row.client, addr: row.addr, tel: row.tel, tanto: row.tanto, kubunH: row.kubunH || "車上渡し", item: row.item,
+      biko: [row.loadDate ? row.loadDate + "積" : "", row.note].filter(Boolean).join("　") };
+    document.getElementById("irBody").innerHTML = IR_ROWS.map(([lb, k]) => '<tr><th>' + lb + '</th><td>' + (k === "biko" ? '<textarea data-ir="' + k + '" rows="3">' + ich2Esc(v[k] || "") + '</textarea>' : '<input data-ir="' + k + '" value="' + ich2Esc(v[k] || "") + '">') + '</td></tr>').join("");
+    document.getElementById("irWarn").textContent = row.irai ? "この出荷は " + row.irai + " に依頼書を出しています。" : "";
+    document.getElementById("irOverlay").hidden = false;
+  }
+  function irSetCarrier() {
+    const i = document.getElementById("irCarrier").value, c = IR_CARRIERS[Number(i)];
+    if (i !== "" && c) { document.getElementById("irTo").value = c[1]; document.getElementById("irFax").value = c[2]; }
+  }
+  function irPrint() {
+    const e = s => ich2Esc(s == null ? "" : s), g = id => document.getElementById(id).value.trim();
+    const val = {}; document.querySelectorAll("#irBody [data-ir]").forEach(el => { val[el.dataset.ir] = el.value.trim(); });
+    if (!g("irTo")) { alert("宛先を入れてください"); return; }
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>配送依頼書</title><style>' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:14mm 22mm 10mm}' +
+      '.to{font-size:15pt}.fx{display:flex;justify-content:space-between;font-size:10pt;margin-top:4px}h1{text-align:center;font-size:18pt;margin:6px 0 4px}h1 span{border-bottom:2px solid #000}' +
+      '.lead{font-size:10pt;margin-bottom:2px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;font-size:12pt;height:24px;padding:1px 6px;font-weight:400}' +
+      'th{width:18%;text-align:center}td{white-space:pre-wrap}tr.b td,tr.b th{height:64px}.ft{display:flex;justify-content:space-between;margin-top:4px;font-size:9.5pt}.ft .me{text-align:right;line-height:1.7}' +
+      '</style></head><body><div class="to">' + e(g("irTo")) + '</div><div class="fx"><span>' + e(g("irFax")) + '</span><span>' + e(g("irDate")) + '</span></div>' +
+      '<h1><span>配送依頼書</span></h1><div class="lead">お世話になります。以下配送手配お願いします。</div><table>' +
+      IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + e(val[k]) + '</td></tr>').join("") +
+      '</table><div class="ft"><div>※大型車で特に指示なき場合は<br>低床で手配願います</div><div class="me">㈱島倉鉄工所　草加工場<br>埼玉県八潮市木曽根906<br>TEL　048-996-7311<br>FAX　048-995-0372<br>業務課　本村</div></div></body></html>';
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    // 依頼日を記録(裏で保存)
+    const row = irRow, ds = g("irDate"), old = row.irai;
+    row.irai = ds; document.getElementById("irOverlay").hidden = true; skkRenderAll();
+    const payload = { type: "updateShukka", rowIndex: row.rowIndex, irai: ds };
+    SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
+    payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
+    bgSave("依頼日", async () => {
+      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+      const data = await res.json(); if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
+    }, () => { row.irai = old; skkRenderAll(); });
+  }
+  (function () {
+    document.getElementById("irCarrier").addEventListener("change", irSetCarrier);
+    document.getElementById("irCloseBtn").addEventListener("click", () => { document.getElementById("irOverlay").hidden = true; });
+    document.getElementById("irPrintBtn").addEventListener("click", irPrint);
+  })();
+
   // ===== 小柴(ケミカルコウケン)の納品書・請求書 =====
   // 酸洗・研磨で業者が「小柴」の行を、納品日ごとに1枚の納品書にする。塗装画面に無い品物は「小柴追加」シートに足す。
   // 月末は、会社指定の請求書Excel(ひな形)に、納品書1枚を1行として書き込んでダウンロードする。
@@ -5268,6 +5352,17 @@
     if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) { const d = new Date(v); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
     return tsDateVal(v);
   }
+  // シートの日付を、年つきの「2019/9/14」に(書き戻すときに年が変わらないように)。日付でないもの(1/上旬など)はそのまま
+  function skkFullDate(v) {
+    if (v == null || v === "") return "";
+    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) { const d = new Date(v); return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate(); }
+    return String(v);
+  }
+  // 保存するときの日付:画面の「12/9」が元のままなら元の年つきの日付、直していれば近い年を補う
+  function skkSaveDate(row, key, shown) {
+    if (row && shown === row[key]) return row[key === "loadDate" ? "loadFull" : "dateFull"] || shown;
+    return ich2NormalizeDateInput(shown);
+  }
   function skkTodayVal() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
   let skkShowAll = false;
   function skkFormatDate(v) {
@@ -5299,6 +5394,8 @@
     document.getElementById("skkModalSaveBtn").addEventListener("click", skkSave);
     document.getElementById("skkPrintBtn").addEventListener("click", skkPrintSchedule);
     document.getElementById("skkDetailTbody").addEventListener("click", (e) => {
+      const ib = e.target.closest("[data-skkirai]");
+      if (ib) { const row = skkAll.find(r => String(r.rowIndex) === ib.dataset.skkirai); if (row) irOpen(row); return; }
       const btn = e.target.closest("[data-skkedit]");
       if (!btn) return;
       const row = skkAll.find(r => String(r.rowIndex) === btn.dataset.skkedit);
@@ -5331,9 +5428,9 @@
         loadDate: skkFormatDate(r[iLoadDate]), date: skkFormatDate(r[iDate]), time: skkFormatTime(r[iTime]), site: r[iSite] || "", item: r[iItem] || "",
         vclass: r[iVclass] || "", units: Number(r[iUnits]) || 0, company: r[iCompany] || "", amount: Number(r[iAmount]) || 0,
         driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || "",
-        loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]),
+        loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]), loadFull: skkFullDate(r[iLoadDate]), dateFull: skkFullDate(r[iDate]),
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
-        client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
+        irai: ex(r, "依頼日"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).filter(r => r.site);
       skkRenderAll();
     } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
@@ -5372,7 +5469,7 @@
         '<td class="col-plate">'+ich2Esc(r.plate)+'</td>' +
         '<td class="col-phone">'+ich2Esc(r.phone)+'</td>' +
         '<td class="col-note">'+ich2Esc(r.note)+'</td>' +
-        '<td class="col-ops"><button class="btn btn-ghost row-edit-btn" data-skkedit="'+r.rowIndex+'">編集</button></td>' +
+        '<td class="col-ops"><button class="btn btn-ghost row-edit-btn" data-skkedit="'+r.rowIndex+'">編集</button><button class="btn btn-ghost row-edit-btn" data-skkirai="'+r.rowIndex+'" title="' + (r.irai ? r.irai + " に依頼書を出しました" : "運送会社への配送依頼書") + '">依頼書' + (r.irai ? "✓" : "") + '</button></td>' +
         '</tr>';
     }).join("");
   }
@@ -5431,6 +5528,7 @@
     const val = id => document.getElementById("skkf-" + id).value.trim();
     const payload = { type: skkEditing ? "updateShukka" : "addShukka" };
     SKK_FIELDS.forEach(k => { payload[k] = val(k); });
+    payload.loadDate = skkSaveDate(skkEditing, "loadDate", payload.loadDate); payload.date = skkSaveDate(skkEditing, "date", payload.date);
     if (skkEditing) payload.rowIndex = skkEditing.rowIndex;
     skkCloseModal();
     bgSave("出荷", async () => {
