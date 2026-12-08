@@ -1598,6 +1598,10 @@
           <label class="od-memo-l" style="flex:1">CC<input id="repCc" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label></div>
           <label class="od-memo-l">件名<input id="repSubj" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
           <label class="od-memo-l">本文<textarea id="repText" rows="16" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.6;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></textarea></label>
+          <details id="repSigBox" style="margin-top:6px;font-size:12px;"><summary style="cursor:pointer;">署名(本文の最後に付けます。このパソコンにだけ保存)</summary>
+            <textarea id="repSig" rows="6" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.5;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:4px;"></textarea>
+            <button type="button" class="ts3-btn" id="repSigSave" style="margin-top:4px;">署名を保存して本文に付ける</button>
+          </details>
         </div>
         <div class="ich2-edit-foot">
           <span class="ich2-edit-status" id="repStatus"></span>
@@ -5604,6 +5608,12 @@
     document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", true));
     document.getElementById("repPick").addEventListener("change", e => { if (e.target.value) { document.getElementById("repTo").value = e.target.value; repRehead(); } e.target.value = ""; });
     document.getElementById("repTo").addEventListener("change", repRehead);
+    document.getElementById("repSigSave").addEventListener("click", () => {
+      const t = document.getElementById("repSig").value;
+      if (!ksLsSet(REP_SIG_KEY, t)) { alert("保存できませんでした"); return; }
+      repBodyDirty = false; repRehead();
+      document.getElementById("repStatus").textContent = "署名を保存しました";
+    });
     document.getElementById("repText").addEventListener("input", () => { repBodyDirty = true; });
     document.getElementById("repMailBtn").addEventListener("click", () => {
       const v = id => document.getElementById(id).value.trim(), enc = encodeURIComponent;
@@ -5668,6 +5678,8 @@
     document.getElementById("repTo").value = r.replyTo || ""; document.getElementById("repCc").value = r.replyCc || "";
     repFillPick(r);
     repBodyDirty = false;
+    document.getElementById("repSig").value = ksLsGet(REP_SIG_KEY) || "";
+    document.getElementById("repSigBox").open = !ksLsGet(REP_SIG_KEY);
     document.getElementById("repText").value = repHead(r, document.getElementById("repTo").value) + repBodyMain(r, wd);
     document.getElementById("repStatus").textContent = r.reported ? r.reported + " に報告済" : "";
     document.getElementById("repOverlay").hidden = false;
@@ -5691,6 +5703,8 @@
     const r = repRow, d = tsCalDate(r.dateFull || r.date), wd = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (r.date || "");
     document.getElementById("repText").value = repHead(r, document.getElementById("repTo").value) + repBodyMain(r, wd);
   }
+  const REP_SIG_KEY = "repSignature";
+  function repSig() { const t = (ksLsGet(REP_SIG_KEY) || "").replace(/\s+$/, ""); return t ? "\n" + t + "\n" : ""; }
   function repBodyMain(r, wd) {
     return r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
       "搬入日時：" + wd + (r.time ? "　" + r.time : "") + "\n" +
@@ -5700,7 +5714,7 @@
       "車番　　：" + (r.plate || "") + "\n" +
       "携帯　　：" + (r.phone || "") + "\n" +
       (r.kubunH ? "区分　　：" + r.kubunH + "\n" : "") +
-      "\nよろしくお願いいたします。\n";
+      "\nよろしくお願いいたします。\n" + repSig();
   }
   async function repCopy(id, mark) {
     const t = document.getElementById(id).value, st = document.getElementById("repStatus");
