@@ -1594,7 +1594,7 @@
         <div class="ich2-edit-head"><span class="ttl">車両の報告文</span><span class="sub">直してから「コピー」して、メールに貼り付けてください</span></div>
         <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
           <div class="od-warn" id="repWarn" hidden></div>
-          <div style="display:flex;gap:10px"><label class="od-memo-l" style="flex:1">宛先(依頼書メールの「全員に返信」と同じ)<input id="repTo" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
+          <div style="display:flex;gap:10px"><label class="od-memo-l" style="flex:1">宛先 <select id="repPick" style="font:inherit;font-size:12px;margin-left:6px;max-width:220px"><option value="">一覧から選ぶ...</option></select><input id="repTo" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
           <label class="od-memo-l" style="flex:1">CC<input id="repCc" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label></div>
           <label class="od-memo-l">件名<input id="repSubj" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
           <label class="od-memo-l">本文<textarea id="repText" rows="16" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.6;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></textarea></label>
@@ -5602,6 +5602,7 @@
     document.getElementById("repCloseBtn").addEventListener("click", () => { document.getElementById("repOverlay").hidden = true; });
     document.getElementById("repSubjBtn").addEventListener("click", () => repCopy("repSubj", false));
     document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", true));
+    document.getElementById("repPick").addEventListener("change", e => { if (e.target.value) document.getElementById("repTo").value = e.target.value; e.target.value = ""; });
     document.getElementById("repMailBtn").addEventListener("click", () => {
       const v = id => document.getElementById(id).value.trim(), enc = encodeURIComponent;
       const to = v("repTo").split(/[,;、\s]+/).filter(Boolean).join(","), cc = v("repCc").split(/[,;、\s]+/).filter(Boolean).join(",");
@@ -5635,6 +5636,25 @@
     const c = String(r.company || "").trim(), k = IR_CARRIERS.find(x => c && (c === x[0] || c.indexOf(x[0]) === 0));
     return k ? k[1].split(/[\s　]/)[0] : c;
   }
+  // 「営業」シート(区分・名前・メール)から宛先を選べるようにする。アドレスはGitHubに置かず、シートから読む
+  let repPeople = null;
+  async function repLoadPeople() {
+    if (repPeople) return repPeople;
+    try {
+      const vr = await ich2FetchSheetsRanges(["営業!A2:C"]);
+      repPeople = ((vr[0] && vr[0].values) || []).filter(x => x[1] && x[2]).map(x => ({ g: String(x[0] || "").trim(), n: String(x[1]).trim(), m: String(x[2]).trim() }));
+    } catch (e) { repPeople = []; }
+    return repPeople;
+  }
+  async function repFillPick(r) {
+    const sel = document.getElementById("repPick"), ps = await repLoadPeople();
+    const groups = [...new Set(ps.map(p => p.g))];
+    sel.innerHTML = '<option value="">' + (ps.length ? "一覧から選ぶ..." : "(営業シートがありません)") + '</option>' +
+      groups.map(g => '<optgroup label="' + ich2Esc(g) + '">' + ps.filter(p => p.g === g).map(p => '<option value="' + ich2Esc(p.m) + '">' + ich2Esc(p.n) + '</option>').join("") + '</optgroup>').join("");
+    // 依頼書メールから来ていない行は、営業欄の名前で宛先を入れておく
+    const to = document.getElementById("repTo");
+    if (!to.value.trim() && r.eigyo) { const k = String(r.eigyo).replace(/\s|様/g, ""); const p = ps.find(p => k && (p.n.replace(/\s/g, "").indexOf(k) === 0 || k.indexOf(p.n.split(/\s/)[0]) === 0)); if (p) to.value = p.m; }
+  }
   function repOpen(r) {
     repRow = r;
     const d = tsCalDate(r.dateFull || r.date), wd = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (r.date || "");
@@ -5643,6 +5663,7 @@
     const client = String(r.client || "").trim();
     document.getElementById("repSubj").value = r.replySubj ? "RE: " + r.replySubj : "【車両のご連絡】" + r.site + "　" + wd + "搬入分";
     document.getElementById("repTo").value = r.replyTo || ""; document.getElementById("repCc").value = r.replyCc || "";
+    repFillPick(r);
     document.getElementById("repText").value =
       (client ? client + (/(㈱|株式会社)/.test(client) ? "" : "株式会社") + "\n" : "") + (r.tanto ? r.tanto + "\n" : "") + "\n" +
       "いつもお世話になっております。\n島倉鉄工所の本村です。\n\n" +
