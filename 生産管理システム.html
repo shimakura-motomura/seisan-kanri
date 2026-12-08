@@ -5410,7 +5410,7 @@
     document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", true));
     document.getElementById("repMailBtn").addEventListener("click", () => {
       const v = id => document.getElementById(id).value.trim(), enc = encodeURIComponent;
-      const to = v("repTo").split(/[,;、\s]+/).filter(Boolean).join(";"), cc = v("repCc").split(/[,;、\s]+/).filter(Boolean).join(";");
+      const to = v("repTo").split(/[,;、\s]+/).filter(Boolean).join(","), cc = v("repCc").split(/[,;、\s]+/).filter(Boolean).join(",");
       if (!to) { alert("宛先がありません。依頼書メールから作った出荷でない場合は、宛先を入れてください。"); return; }
       location.href = "mailto:" + to + "?" + (cc ? "cc=" + enc(cc) + "&" : "") + "subject=" + enc(v("repSubj")) + "&body=" + enc(document.getElementById("repText").value);
       repCopy("repText", true);
