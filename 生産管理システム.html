@@ -2010,14 +2010,14 @@
     const v = String(seisaku || "");
     if (v === "第一") return "第1";
     if (v === "1") return "第1";
-    if (v.includes("コイル")) return "ｺｲﾙ";   // コイルは半角ｺｲﾙで統一
+    if (/コイル|ｺｲﾙ/.test(v)) return "ｺｲﾙ";   // コイルは半角ｺｲﾙで統一
     return v;
   }
 
   // 製作部署ごとの色分け(SUS工場=黄、杉原=緑、コイル・第1工場=ピンク)
   function ich2SeisakuColor(seisaku, ku) {
     const v = String(seisaku || "");
-    if ((ku||"").includes("コイル") || v.includes("コイル")) return { bg: "var(--color-accent-100)", fg: "var(--color-accent-800)", bd: "var(--color-accent-300)" };
+    if (/コイル|ｺｲﾙ/.test(ku || "") || /コイル|ｺｲﾙ/.test(v)) return { bg: "var(--color-accent-100)", fg: "var(--color-accent-800)", bd: "var(--color-accent-300)" };
     if (v === "1" || v.includes("第一") || v.includes("第1")) return { bg: "var(--color-accent-100)", fg: "var(--color-accent-800)", bd: "var(--color-accent-300)" };
     if (v === "S" || v.includes("SUS")) return { bg: "#FAEEDA", fg: "#854F0B", bd: "#D98324" };
     if (v.includes("杉原") || v === "杉") return { bg: "#dfeee4", fg: "#1e5c37", bd: "#2f7d4f" };
