@@ -5807,6 +5807,15 @@
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
         irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), driverNote: ex(r, "ドライバーへ"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).filter(r => r.site);
+      // 搬入日が「12/12,13」のような年なしの文字で、積込日に年がある(古い行など)ときは、積込日の年に合わせる
+      // (そうしないと2019年の行が今年の12/12として「これから」に出てしまう)
+      rows.slice(1).forEach((r, i) => {
+        const o = skkAll.find(x => x.rowIndex === i + 2); if (!o) return;
+        const yl = v => !(v instanceof Date) && !/^\d{4}/.test(String(v || "").trim());
+        const fix = (val, baseVal) => { if (val === 99999999 || baseVal === 99999999) return val; const by = Math.floor(baseVal / 10000), md = val % 10000; let y = by; if (md < baseVal % 10000 - 600) y++; return y * 10000 + md; };
+        if (yl(r[iDate]) && !yl(r[iLoadDate])) o.dateVal = fix(o.dateVal, o.loadVal);
+        else if (yl(r[iLoadDate]) && !yl(r[iDate])) o.loadVal = fix(o.loadVal, o.dateVal);
+      });
       skkRenderAll();
     } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
   }
