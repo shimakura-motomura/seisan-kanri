@@ -301,6 +301,7 @@
   .ts3-cal-kg { font-size: 9.5px; line-height: 13px; padding: 0 3px; border: 1px dashed var(--color-neutral-400, #b5b0ab); color: var(--color-neutral-600); background: rgba(255,255,255,0.7); cursor: text; white-space: nowrap; }
   .ts3-cal-kg.has { border-style: solid; color: var(--color-text); font-weight: 700; }
   .ts3-cal-kg.big { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .ts3-cal-kg.auto:not(.big) { border-style: dotted; color: #3a5f8a; }   /* 自動の合計(手で入れた数字は実線・黒) */
   .ts3-cal-hol { font-size: 9px; line-height: 11px; color: #c0392b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ts3-cal-day.hol { background-image: linear-gradient(rgba(192,57,43,0.07), rgba(192,57,43,0.07)); }
   .ts3-cal-big { font-size: 9.5px; font-weight: 800; color: #c0392b; line-height: 12px; text-align: right; }
@@ -5252,11 +5253,18 @@
       [["搬入予定", "持込"], ["完成日", "引取"]].forEach(([col, kubun]) => {
         const d = tsCalDate(o.get(col)); if (!d) return;
         const genba = String(o.get("現場名") || "").trim(), k = tsDKey(d.y, d.m, d.d) + "|" + kubun + "|" + genba;
-        if (!g.has(k)) g.set(k, { date: d, kubun, genba, kisuu: "", biko: "", nos: [] });
+        if (!g.has(k)) g.set(k, { date: d, kubun, genba, kisuu: "", biko: "", nos: [], kg: 0 });
         g.get(k).nos.push(String(o.get("製造番号") || "").trim());
+        g.get(k).kg += parseFloat(String(o.get("vol") || "").replace(/,/g, "")) || 0;
       });
     });
     return [...g.values()].map(e => Object.assign(e, { biko: e.nos.join("・"), genba: e.genba + (e.nos.length > 1 ? " " + e.nos.length + "件" : "") }));
+  }
+  // その日の積載重量(自動):大森の持込と引取の重量(vol)の合計。手で入れた日は手の数字を使う
+  function tsCalAutoLoads(evs) {
+    const m = {};
+    evs.forEach(e => { if (e.kg) { const k = tsDKey(e.date.y, e.date.m, e.date.d); m[k] = (m[k] || 0) + e.kg; } });
+    return m;
   }
   function tsCalRefresh() { if (TSP.sub && TSP.sub.tabKey === TS_SCHEDULE_KEY) tsRenderCalendar(TSP.sub); }
 
@@ -5291,7 +5299,8 @@
     const endD = new Date(y0, m0 + 2, 1);
     document.getElementById("tsCalTitle").textContent = y0 + "年" + (m0 + 1) + "月〜" + (endD.getFullYear() !== y0 ? endD.getFullYear() + "年" : "") + (endD.getMonth() + 1) + "月";
     const q = p.query.toLowerCase();
-    const evs = tsCalAutoEvents().filter(e => e.date && (!q || (e.genba + e.biko).toLowerCase().includes(q)));
+    const allEvs = tsCalAutoEvents(), autoKg = tsCalAutoLoads(allEvs.filter(e => e.date));
+    const evs = allEvs.filter(e => e.date && (!q || (e.genba + e.biko).toLowerCase().includes(q)));
     const byDay = {};
     const put = (k, e) => { (byDay[k] = byDay[k] || []).push(e); };
     evs.forEach(e => put(tsDKey(e.date.y, e.date.m, e.date.d), e));
@@ -5313,13 +5322,13 @@
         const list = byDay[key] || [];
         const yoko = tsCal.yoko.has(key), hol = tsHolName(y, m, d);
         list.forEach(e => { const n = e.nos ? e.nos.length : 0; if (e.kubun === "持込") nIn += n; else if (e.kubun === "引取") nOut += n; });   // 製品の件数
-        const kg = tsCal.loads[key], big = kg > TS_BIG_KG;
+        const manual = tsCal.loads[key], kg = manual || Math.round(autoKg[key] || 0), big = kg > TS_BIG_KG, isAuto = !manual && !!kg;
         if (big) nBig++;
         const isToday = y === today.getFullYear() && m === today.getMonth() + 1 && d === today.getDate();
         const show = list.slice(0, 3);
         html += '<div class="ts3-cal-day' + (yoko ? " yoko" : "") + (hol ? " hol" : "") + (big ? " big" : "") + (isToday ? " today" : "") + '" data-date="' + key + '">' +
           '<div class="ts3-cal-top"><span class="ts3-cal-num' + (dow === 0 || hol ? " sun" : dow === 6 ? " sat" : "") + '">' + d + '</span>' +
-          '<span class="ts3-cal-kg' + (kg ? " has" : "") + (big ? " big" : "") + '" data-kg="' + key + '" title="当日の積載合計重量(kg)。クリックして入力">' + (kg ? fmtKg(kg) + "kg" : "kg") + '</span></div>' +
+          '<span class="ts3-cal-kg' + (kg ? " has" : "") + (big ? " big" : "") + (isAuto ? " auto" : "") + '" data-kg="' + key + '" title="' + (isAuto ? "持込・引取の重量の合計(自動)。クリックして手で入れると、そちらを使います" : "当日の積載合計重量(kg)。クリックして入力") + '">' + (kg ? fmtKg(kg) + "kg" : "kg") + '</span></div>' +
           (hol ? '<div class="ts3-cal-hol" title="' + hol + '">' + hol + '</div>' : "") +
           (big ? '<div class="ts3-cal-big">大型車両</div>' : "") +
           show.map(e => '<span class="ts3-cal-ev ' + (e.kubun === "引取" ? "out" : "in") + (e.auto ? " auto" : "") + '" title="' + ich2Esc((e.auto ? "【メッキ一覧より】" : "") + e.kubun + " " + e.genba + (e.kisuu ? " ×" + e.kisuu : "") + (e.biko ? "（" + e.biko + "）" : "")) + '">' +
@@ -5328,7 +5337,7 @@
       }
       html += '</div>';
     }
-    html += '<div class="ts3-cal-legend"><span>メッキ一覧(大森)の持込・完成から自動表示</span><span><i style="background:#dcebf8"></i>横持日</span><span><i style="background:#f5dedb"></i>祝日</span><span><i style="border:2px solid #c0392b"></i>' + fmtKg(TS_BIG_KG) + 'kg超=大型車両</span><span>日付の空きをクリック→予定追加 ／ 「kg」の欄をクリック→重量を入力</span></div>';
+    html += '<div class="ts3-cal-legend"><span>メッキ一覧(大森)の持込・完成から自動表示</span><span><i style="background:#dcebf8"></i>横持日</span><span><i style="background:#f5dedb"></i>祝日</span><span><i style="border:2px solid #c0392b"></i>' + fmtKg(TS_BIG_KG) + 'kg超=大型車両</span><span>kgは持込・引取の重量の合計(青字＝自動)。「kg」をクリック→手で入れるとそちらを優先(消すと自動に戻る)</span></div>';
     box.innerHTML = html;
     box.querySelectorAll(".ts3-cal-kg").forEach(el => el.addEventListener("click", ev => { ev.stopPropagation(); tsEditLoad(el); }));
     tsEl(p, "stat").textContent = "持込 " + nIn + "件 ／ 引取 " + nOut + "件" + (nBig ? " ／ 大型 " + nBig + "日" : "");
