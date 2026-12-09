@@ -1924,9 +1924,12 @@
     return d.setHours(0,0,0,0) <= new Date().setHours(0,0,0,0);
   }
 
-  // 出荷済みかどうかの判定:出荷日が入っていて、かつ今日以前(今日を含む)の日付であれば出荷済み
+  // 出荷済みかどうかの判定:出荷日が入っていて、かつ昨日以前の日付であれば出荷済み
+  // (今日出す分は、今日のうちは一覧に残す。夜の自動処理で「出荷済み」シートへ移るのも昨日以前の分なので、どちらにも見えない日ができない)
   function ich2IsShipped(shukkaVal) {
-    return ich2DatePassed(shukkaVal) || /^[?？]$|取消/.test((shukkaVal||"").toString().trim());
+    const s = (shukkaVal || "").toString().trim(), d = new Date(s);
+    const before = s && s !== "***" && !isNaN(d.getTime()) && d.setHours(0,0,0,0) < new Date().setHours(0,0,0,0);
+    return before || /^[?？]$|取消/.test(s);
   }
 
   // 第3工場(検査・塗装・出荷)対象かどうかの判定:部署を問わず、完成日が入っていれば対象
