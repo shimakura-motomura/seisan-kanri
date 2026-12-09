@@ -2293,7 +2293,7 @@
         '<td class="ich2-sticky-col ich2-tabular" style="left:84px;" title="'+ich2Esc(ich2FullDate(r[iNouki], ich2RowRef(r, progIdx)))+'">'+ich2Esc(formatDateShort(r[iNouki]))+'</td>' +
         '<td class="ich2-sticky-col ich2-nowrap ich2-ellipsis" style="left:122px;">'+ich2Esc(r[iGenba])+'</td>' +
         '<td class="ich2-sticky-col ich2-muted ich2-nowrap ich2-ellipsis grp-end" style="left:218px;">'+ich2Esc(r[iHinmei])+'</td>' +
-        '<td class="ich2-nowrap ich2-tabular">'+ich2Esc(r[iSunpou])+'</td>' +
+        '<td class="ich2-nowrap ich2-tabular ich2-ellipsis" title="'+ich2Esc(r[iSunpou])+'">'+ich2Esc(r[iSunpou])+'</td>' +   // 長い寸法は「…」で切って、マウスを乗せると全部出す(隣の材質に重ならないように)
         '<td class="ich2-nowrap ich2-tabular ich2-ellipsis" title="'+ich2Esc(iZairyou !== -1 ? r[iZairyou] : "")+'">'+ich2Esc(iZairyou !== -1 ? r[iZairyou] : "")+'</td>' +
         '<td class="ich2-nowrap ich2-tabular ich2-muted" title="'+ich2Esc(ich2FullDate(r[iJuken], ich2RowRef(r, progIdx)))+'">'+ich2Esc(formatDateShort(r[iJuken]))+'</td>' +
         '<td class="center ich2-muted">'+ich2Esc(r[iKu])+'</td>' +
