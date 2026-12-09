@@ -778,8 +778,11 @@
   #screen-shukka .sheet { padding: 10px 0 32px; max-width: 820px; }
   body:has(#screen-shukka.active) { padding-bottom: 0; }
   #screen-shukka .ts3-split { padding: 0 16px; }
+  .rep-panel .ich2-edit-foot button { white-space: nowrap; }
+  .rep-panel .ich2-edit-foot .ich2-edit-status { flex: 1; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table.skk-data { table-layout: fixed; }
-  table.skk-data td, table.skk-data th { overflow: hidden; text-overflow: ellipsis; padding-left: 4px; padding-right: 4px; }
+  table.skk-data td { padding-top: 0; padding-bottom: 0; height: 20px; line-height: 19px; }
+  table.skk-data td, table.skk-data th { overflow: hidden; text-overflow: ellipsis; padding-left: 3px; padding-right: 3px; }
   table.skk-data td.r, table.skk-data th.r { text-align: right; }
   table.skk-data tbody tr.selected td { background: var(--color-accent-100); }
   table.skk-data tbody tr:hover td { background: #ffe1d9; }
@@ -1559,8 +1562,8 @@
           <span class="ts3-count-label" id="skkCountLabel">読み込み中...</span>
 
         </div>
-        <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:28px"><col style="width:48px"><col style="width:44px"><col style="width:46px"><col style="width:48px"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:4%"><col style="width:9%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:7%"><col><col style="width:40px"></colgroup>
-          <thead><tr><th class="ts3-chk"><input type="checkbox" id="skkChkAll" title="表示中すべて"></th><th>状態</th><th>積込</th><th>搬入</th><th>時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th><th>製番</th><th class="r">金額</th><th>運転手</th><th>車番</th><th>携帯</th><th>備考</th><th>依頼</th></tr></thead>
+        <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:26px"><col style="width:38px"><col style="width:46px"><col style="width:40px"><col style="width:46px"><col style="width:120px"><col style="width:120px"><col style="width:54px"><col style="width:40px"><col style="width:64px"><col style="width:72px"><col style="width:58px"><col style="width:54px"><col style="width:42px"><col style="width:92px"><col><col style="width:30px"></colgroup>
+          <thead><tr><th class="ts3-chk"><input type="checkbox" id="skkChkAll" title="表示中すべて"></th><th>状態</th><th>積込</th><th>搬入</th><th>時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th><th>庸車</th><th>製番</th><th class="r">金額</th><th>運転手</th><th>車番</th><th>携帯</th><th>備考</th><th>依頼</th></tr></thead>
           <tbody id="skkDetailTbody"></tbody></table></div>
       </div>
       <div class="ts3-pane" id="skkPaneSub" style="flex:0 0 42%;">
@@ -1590,7 +1593,7 @@
 
     <!-- 車両の報告文(顧客・営業へ) -->
     <div class="ich2-edit-overlay" id="repOverlay" hidden>
-      <div class="ich2-edit-panel" style="width:min(760px,96vw);max-height:92vh;display:flex;flex-direction:column;">
+      <div class="ich2-edit-panel rep-panel" style="width:min(940px,96vw);max-height:92vh;display:flex;flex-direction:column;">
         <div class="ich2-edit-head"><span class="ttl">車両の報告文</span><span class="sub">直してから「コピー」して、メールに貼り付けてください</span></div>
         <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
           <div class="od-warn" id="repWarn" hidden></div>
@@ -5833,7 +5836,7 @@
         '<td><span class="skk-st ' + (r.status === "確定" ? "ok" : "yo") + '">' + e(r.status) + '</span></td>' +
         '<td>' + e(r.loadDate) + '</td><td><b>' + e(r.date) + '</b></td><td>' + e(r.time) + '</td>' +
         '<td title="' + e(r.site) + '"><b>' + e(r.site) + '</b></td><td title="' + e(r.item) + '">' + e(r.item) + '</td>' +
-        '<td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td><td title="' + e(r.seiban) + '">' + e(r.seiban) + '</td>' +
+        '<td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td><td title="' + e(r.hired) + '">' + e(r.hired) + '</td><td title="' + e(r.seiban) + '">' + e(r.seiban) + '</td>' +
         '<td class="r">' + (r.amount ? e(skkYen(r.amount)) : "") + '</td><td>' + e(r.driver) + '</td><td>' + e(r.plate) + '</td><td>' + e(r.phone) + '</td>' +
         '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e([r.irai ? r.irai + " に依頼書" : "", r.reported ? r.reported + " に報告" : ""].filter(Boolean).join(" / ")) + '">' + (r.irai ? "✓" : "") + (r.reported ? "報" : "") + '</td></tr>';
     }).join("");
@@ -5854,18 +5857,18 @@
       .sort((a, b) => (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time).localeCompare(String(b.time)));
     const yotei = all.filter(r => r.status !== "確定").sort((a, b) => (a.dateVal - b.dateVal) || (a.loadVal - b.loadVal));
     const groups = new Map();
-    fixed.forEach(r => { const k = r.loadDate || "積込日未定"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+    fixed.forEach(r => { const k = (String(r.loadDate || "").match(/\d{1,2}\/\d{1,2}/) || [r.loadDate || "積込日未定"])[0]; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const nd = new Date();
     let h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>入出庫予定表</title><style>' +
-      '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:14mm 16mm;font-size:11pt}' +
-      'h1{font-size:20pt;margin:0;text-align:center}.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;margin-bottom:10px}.rt{text-align:right;font-size:11pt}' +
-      '.g{margin:10px 0 0;font-weight:700;font-size:12pt}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:2px 0 0 0}' +
-      'th,td{border:1px solid #000;padding:2px 5px;font-size:10.5pt;height:20px;white-space:nowrap;overflow:hidden;text-align:center}th{background:#eee;font-weight:700}' +
-      '.y{margin-top:36px}.y div{margin:3px 0;font-size:11pt}.none{color:#666;font-size:10pt;margin-top:8px}</style></head><body>' +
-      '<div class="hd"><span></span><h1>入出庫予定表</h1><div class="rt"><span class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</span>　<span class="fc">草加工場</span></div></div>';
+      '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:16mm 14mm;font-size:7.5pt}' +
+      'h1{font-size:12pt;margin:0;text-align:center;text-decoration:underline;font-weight:400}.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;margin-bottom:12px}.rt{text-align:right;font-size:6.5pt;line-height:1.5;padding-top:14px}' +
+      '.g{margin:12px 0 0;font-size:7pt}table{width:96%;margin:1px 0 0 2%;border-collapse:collapse;table-layout:fixed}' +
+      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:400}th{background:#d9d9d9;border-bottom:.6pt solid #000}' +
+      '.y{margin-top:24px}.y div{margin:1px 0;font-size:7pt}.none{color:#666;font-size:7pt;margin-top:8px}</style></head><body>' +
+      '<div class="hd"><span></span><h1>入出庫予定表</h1><div class="rt"><div class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</div><div class="fc">草加工場</div></div></div>';
     if (!groups.size) h += '<div class="none">確定した出荷はありません</div>';
     groups.forEach((rs, k) => {
-      h += '<div class="g">・' + e((String(k).match(/\d{1,2}\/\d{1,2}/) || [k])[0]) + '</div><table><colgroup><col style="width:8%"><col style="width:8%"><col style="width:26%"><col style="width:42%"><col style="width:8%"><col style="width:8%"></colgroup>' +
+      h += '<div class="g">・' + e((String(k).match(/\d{1,2}\/\d{1,2}/) || [k])[0]) + '</div><table><colgroup><col style="width:9%"><col style="width:9%"><col style="width:26%"><col style="width:36%"><col style="width:10%"><col style="width:10%"></colgroup>' +
         '<tr><th>搬入日</th><th>搬入時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th></tr>' +
         rs.map(r => '<tr><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td><td>' + e(r.site) + '</td><td>' + e(r.item) + '</td><td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td></tr>').join("") + '</table>';
     });
@@ -5878,8 +5881,8 @@
     if (!fr) { box.innerHTML = '<iframe class="skk-prev" style="border:0;background:#fff;display:block;width:100%;height:100%;"></iframe>'; fr = box.querySelector("iframe.skk-prev"); }
     // 画面では、ほかの表と同じくらいの文字の大きさで見せる(印刷はA4の大きさのまま)
     fr.srcdoc = skkScheduleHtml().replace("<style>", '<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet"><style>')
-      .replace("</style>", "@media screen{body{padding:10px 14px;font-family:'Archivo','Noto Sans JP',sans-serif;font-size:11px;color:#201e1d;font-weight:500}h1{font-size:17px;margin:0;font-weight:700}" +
-        ".hd{margin-bottom:4px}.rt{font-size:11px}.g{font-size:12px;margin-top:8px}th,td{font-size:11px;height:auto;padding:2px 5px;border-color:#8a8784}th{background:#efedeb}.y{margin-top:28px}.y div{font-size:11.5px;margin:3px 0}}</style>");
+      .replace("</style>", "@media screen{body{padding:10px 14px;font-family:'Archivo','Noto Sans JP',sans-serif;font-size:11px;color:#201e1d}h1{font-size:15px}" +
+        ".hd{margin-bottom:6px}.rt{font-size:10px;padding-top:4px}.g{font-size:11px;margin-top:8px}th,td{font-size:11px;height:19px;padding:0 4px}.y{margin-top:20px}.y div{font-size:11px;margin:2px 0}}</style>");
   }
 
   const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
