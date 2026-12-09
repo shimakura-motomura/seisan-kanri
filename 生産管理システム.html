@@ -1656,7 +1656,8 @@
             <div class="ich2-edit-field"><label>傭車</label><input type="text" id="skkf-hired"></div>
             <div class="ich2-edit-field s4"><label>住所</label><input type="text" id="skkf-addr"></div>
             <div class="ich2-edit-field s2"><label>目的地(市区)</label><input type="text" id="skkf-dest"></div>
-            <div class="ich2-edit-field s3"><label>製番(、で区切る)</label><input type="text" id="skkf-seiban"></div>
+            <div class="ich2-edit-field s2"><label>製番(、で区切る)</label><input type="text" id="skkf-seiban"></div>
+            <div class="ich2-edit-field"><label>営業(報告メールの宛先)</label><select id="skkf-eigyo"></select></div>
             <div class="ich2-edit-field s3"><label>備考(詳細・予定表に出す)</label><input type="text" id="skkf-note"></div>
             <div class="ich2-edit-field" style="grid-column:1/-1"><label>ドライバーへ(依頼書の備考にだけ出す。詳細・予定表には出さない)</label><input type="text" id="skkf-driverNote"></div>
           </div>
@@ -3084,6 +3085,7 @@
       const set = (id, v) => { const el = document.getElementById("skkf-" + id); if (el && v) el.value = v; };
       set("site", genbaList); set("item", hinmei); set("seiban", seiban); set("units", "1");
       if (banyu.length === 1) set("date", banyu[0]);
+      const tan = uniq(selectedRows.map(r => g(r, "担当者"))); if (tan.length >= 1) skkFillEigyo(tan[0]);
       if (client.length === 1) set("client", client[0].replace(/[\s　]*(株式会社|\(株\)|㈱)[\s　]*/g, ""));
     }, 50);
   }
@@ -5668,7 +5670,8 @@
       groups.map(g => '<optgroup label="' + ich2Esc(g) + '">' + ps.filter(p => p.g === g).map(p => '<option value="' + ich2Esc(p.m) + '">' + ich2Esc(p.n) + '</option>').join("") + '</optgroup>').join("");
     // 依頼書メールから来ていない行は、営業欄の名前で宛先を入れておく
     const to = document.getElementById("repTo");
-    if (!to.value.trim() && r.eigyo) { const k = String(r.eigyo).replace(/\s|様/g, ""); const p = ps.find(p => k && (p.n.replace(/\s/g, "").indexOf(k) === 0 || k.indexOf(p.n.split(/\s/)[0]) === 0)); if (p) to.value = p.m; }
+    const eg = r.eigyo || skkEigyoFromSeiban(r.seiban);
+    if (!to.value.trim() && eg) { const k = String(eg).replace(/\s|様/g, ""); const p = ps.find(p => k && (p.n.replace(/\s/g, "").indexOf(k) === 0 || k.indexOf(p.n.split(/\s/)[0]) === 0)); if (p) to.value = p.m; }
     repRehead();
   }
   function repOpen(r) {
@@ -5895,7 +5898,7 @@
   }
 
   const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
-    "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote"];   // statusから後ろは、シートの見出し名で書く追加の項目
+    "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote","eigyo"];   // statusから後ろは、シートの見出し名で書く追加の項目
 
   // 車両・会社・区分はプルダウン。よく使う順に、これまでの出荷に出てくる値も並べる。「その他」で手入力もできる
   const SKK_SEL_BASE = { vclass: ["2t", "2tﾕﾆｯｸ", "2tﾛﾝｸﾞ", "2tｼｮｰﾄ", "4t", "4t平", "4tﾕﾆｯｸ", "7tﾕﾆｯｸ", "10t", "10t平", "混載"], company: ["富士", "仲", "八洲", "ﾌｼﾞ梱"], kubunH: ["車上渡し", "降ろし方まで", "顧客引取"] };
@@ -5915,13 +5918,36 @@
     const m = a.match(/^(北海道|東京都|(?:京都|大阪)府|[^\s\d]{2,3}県)((?:四日市|廿日市)市|[^\s\d]{1,5}?郡[^\s\d]{1,5}?[町村]|[^\s\d]{1,5}?市[^\s\d]{1,4}?区|[^\s\d]{1,5}?[市区町村])/);
     return m ? m[1] + m[2] : "";
   }
+  // 営業のプルダウン:「営業」シートの人(共用は除く)と、一覧の担当者の名前(苗字)
+  const SKK_EIGYO_BASE = ["田尻", "山内", "川元", "大庭", "高橋", "大内", "谷本", "鈴木", "山中", "鳥本", "滝澤", "大倉", "菊地", "宮本"];
+  function skkFillEigyo(cur) {
+    const sel = document.getElementById("skkf-eigyo");
+    const names = SKK_EIGYO_BASE.slice();
+    (repPeople || []).forEach(p => { if (!/共用/.test(p.n)) { const n = p.n.split(/[\s　]/)[0]; if (!names.includes(n)) names.push(n); } });
+    cur = String(cur || "").trim(); if (cur && !names.includes(cur)) names.unshift(cur);
+    sel.innerHTML = '<option value="">(未定)</option>' + names.map(n => '<option value="' + ich2Esc(n) + '">' + ich2Esc(n) + '</option>').join("");
+    sel.value = cur;
+  }
+  // 製番から一覧の担当者(営業)を探す
+  function skkEigyoFromSeiban(v) {
+    try {
+      const H = ich2Header || [], iNo = H.indexOf("製造番号"), iT = H.indexOf("担当者"); if (iNo === -1 || iT === -1) return "";
+      for (const no of skkSeibanList(v)) {
+        const r = (ich2All || []).find(r => String(r[iNo] || "").trim() === no); if (r && String(r[iT] || "").trim()) return String(r[iT]).trim();
+      }
+    } catch (e) { }
+    return "";
+  }
   function skkOpenModal(row) {
     skkEditing = row || null;
     skkFillSelects(row);
+    skkFillEigyo(row ? (row.eigyo || skkEigyoFromSeiban(row.seiban)) : "");
+    repLoadPeople().then(() => { const sel = document.getElementById("skkf-eigyo"); skkFillEigyo(sel.value); });
     document.getElementById("skkModalTitle").textContent = row ? "出荷を編集" : "出荷を新規登録";
     SKK_FIELDS.forEach(k => { document.getElementById("skkf-" + k).value = row ? (row[k] ?? "") : ""; });
     if (!row || !row.status) document.getElementById("skkf-status").value = "予定";
     if (!row) document.getElementById("skkf-from").value = "草加";
+    if (row && !row.eigyo) { const t = skkEigyoFromSeiban(row.seiban); if (t) { skkFillEigyo(t); } }
     const dst = document.getElementById("skkf-dest"); dst.dataset.auto = "";
     if (!dst.value.trim()) { dst.value = skkAddrToDest(document.getElementById("skkf-addr").value); dst.dataset.auto = dst.value ? "1" : ""; }
     document.getElementById("skkModalDeleteBtn").hidden = !row;
@@ -5939,6 +5965,11 @@
       if (!dst.value.trim() || dst.dataset.auto === "1") { dst.value = skkAddrToDest(e.target.value); dst.dataset.auto = "1"; }
     });
     document.getElementById("skkf-dest").addEventListener("input", e => { e.target.dataset.auto = ""; });
+    // 製番を入れたら、営業が空なら一覧の担当者を入れる
+    document.getElementById("skkf-seiban").addEventListener("change", e => {
+      const sel = document.getElementById("skkf-eigyo"); if (sel.value) return;
+      const t = skkEigyoFromSeiban(e.target.value); if (t) skkFillEigyo(t);
+    });
   })();
   function skkCloseModal() {
     document.getElementById("skkModalBackdrop").hidden = true;
