@@ -294,7 +294,7 @@
   .ts3-cal-dowrow .ts3-cal-dow { position: static; box-shadow: none; }
   .ts3-cal-mhead { font-size: 12px; font-weight: 800; padding: 5px 6px; background: var(--color-neutral-100); border-bottom: 1px solid var(--color-divider); }
   .ts3-cal-day { min-height: 66px; }
-  .ts3-cal-day.yoko { background: #fdecd0; }
+  .ts3-cal-day.yoko { background: #dcebf8; }   /* 横持日は水色(持込のオレンジ・引取の緑・祝日の赤と重ならない色) */
   .ts3-cal-day.out { opacity: 0.45; }
   .ts3-cal-day.big { box-shadow: inset 0 0 0 2px #c0392b; }
   .ts3-cal-top { display: flex; justify-content: space-between; align-items: center; gap: 2px; }
@@ -5328,7 +5328,7 @@
       }
       html += '</div>';
     }
-    html += '<div class="ts3-cal-legend"><span>メッキ一覧(大森)の持込・完成から自動表示</span><span><i style="background:#fdecd0"></i>横持日</span><span><i style="background:#f5dedb"></i>祝日</span><span><i style="border:2px solid #c0392b"></i>' + fmtKg(TS_BIG_KG) + 'kg超=大型車両</span><span>日付の空きをクリック→予定追加 ／ 「kg」の欄をクリック→重量を入力</span></div>';
+    html += '<div class="ts3-cal-legend"><span>メッキ一覧(大森)の持込・完成から自動表示</span><span><i style="background:#dcebf8"></i>横持日</span><span><i style="background:#f5dedb"></i>祝日</span><span><i style="border:2px solid #c0392b"></i>' + fmtKg(TS_BIG_KG) + 'kg超=大型車両</span><span>日付の空きをクリック→予定追加 ／ 「kg」の欄をクリック→重量を入力</span></div>';
     box.innerHTML = html;
     box.querySelectorAll(".ts3-cal-kg").forEach(el => el.addEventListener("click", ev => { ev.stopPropagation(); tsEditLoad(el); }));
     tsEl(p, "stat").textContent = "持込 " + nIn + "件 ／ 引取 " + nOut + "件" + (nBig ? " ／ 大型 " + nBig + "日" : "");
