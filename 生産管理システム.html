@@ -4872,7 +4872,7 @@
       '.to{display:flex;justify-content:space-around;border-bottom:1px solid #000;padding:0 4px 1px}.ln{display:flex;border-bottom:1px solid #000;padding:1px 0}.lb{width:56px}.v{flex:1;text-align:center}.v.sm{font-size:6.5pt;align-self:center}' +
       '.lead{margin-top:18px}.me{font-size:7.5pt;line-height:1.55;width:170px;padding-top:2px}.me .co{font-size:9.5pt}.me2{font-size:8.5pt;padding-top:68px;width:auto}' +
       'table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:16px}th,td{border-left:1px solid #000;border-right:1px solid #000;font-size:10.5pt;font-weight:400;text-align:center;height:23px;padding:0 4px;white-space:nowrap;overflow:hidden}' +
-      'th{border:1px solid #000}tr.it td{border-bottom:0}tr:last-child td{border-bottom:1.5px solid #000}tr.tt td{border-bottom:0}tr.t0 td{border-top:1px solid #000}table{border:1.5px solid #000}' +
+      'th{border:1px solid #000;background:#d9d9d9}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.it td{border-bottom:0}tr:last-child td{border-bottom:1.5px solid #000}tr.tt td{border-bottom:0}tr.t0 td{border-top:1px solid #000}table{border:1.5px solid #000}' +
       '</style></head><body>' + kinds.map(page).join("") + '</body></html>';
     const fr = document.createElement("iframe");
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
@@ -5973,7 +5973,7 @@
       '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:16mm 14mm;font-size:7.5pt}' +
       'h1{font-size:12pt;margin:0;text-align:center;text-decoration:underline;font-weight:400}.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;margin-bottom:12px}.rt{text-align:right;font-size:6.5pt;line-height:1.5;padding-top:14px}' +
       '.g{margin:12px 0 0;font-size:7pt}table{width:96%;margin:1px 0 0 2%;border-collapse:collapse;table-layout:fixed}' +
-      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:400}th{background:#d9d9d9;border-bottom:.6pt solid #000}tr.hn td{border-bottom:0}tr.nt td{text-align:left;height:9pt;font-size:6.5pt;padding-left:8px}' +
+      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:400}th{background:#d9d9d9;border-bottom:.6pt solid #000}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.hn td{border-bottom:0}tr.nt td{text-align:left;height:9pt;font-size:6.5pt;padding-left:8px}' +
       '.y{margin-top:24px}.y div{margin:1px 0;font-size:7pt}.none{color:#666;font-size:7pt;margin-top:8px}</style></head><body>' +
       '<div class="hd"><span></span><h1>入出庫予定表</h1><div class="rt"><div class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</div><div class="fc">草加工場</div></div></div>';
     if (!groups.size) h += '<div class="none">確定した出荷はありません</div>';
