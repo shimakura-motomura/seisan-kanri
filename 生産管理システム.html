@@ -5963,9 +5963,11 @@
   function skkScheduleHtml() {
     const e = v => ich2Esc(v == null ? "" : v), t = skkTodayVal();
     const all = skkAll.filter(r => !skkQuery || (r.site + r.item + r.company).toLowerCase().includes(skkQuery.toLowerCase()));
-    const fixed = all.filter(r => r.status === "確定" && Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal) >= t)
+    // 予定表に出すのは、まだ済んでいない分だけ:積込日と搬入日の遅いほうが明日以降(今日以前に済んだ分は出さない)
+    const ahead = r => { const v = Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal); return v === 0 || v > t; };
+    const fixed = all.filter(r => r.status === "確定" && ahead(r) && !(r.loadVal === 99999999 && r.dateVal === 99999999))
       .sort((a, b) => (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time).localeCompare(String(b.time)));
-    const yotei = all.filter(r => r.status !== "確定").sort((a, b) => (a.dateVal - b.dateVal) || (a.loadVal - b.loadVal));
+    const yotei = all.filter(r => r.status !== "確定" && ahead(r)).sort((a, b) => (a.dateVal - b.dateVal) || (a.loadVal - b.loadVal));
     const groups = new Map();
     fixed.forEach(r => { const k = (String(r.loadDate || "").match(/\d{1,2}\/\d{1,2}/) || [r.loadDate || "積込日未定"])[0]; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const nd = new Date();
