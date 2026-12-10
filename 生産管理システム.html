@@ -5973,7 +5973,7 @@
       '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:16mm 14mm;font-size:7.5pt}' +
       'h1{font-size:12pt;margin:0;text-align:center;text-decoration:underline;font-weight:400}.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;margin-bottom:12px}.rt{text-align:right;font-size:6.5pt;line-height:1.5;padding-top:14px}' +
       '.g{margin:12px 0 0;font-size:7pt}table{width:96%;margin:1px 0 0 2%;border-collapse:collapse;table-layout:fixed}' +
-      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:400}th{background:#d9d9d9;border-bottom:.6pt solid #000}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.hn td{border-bottom:0}tr.nt td{text-align:left;height:9pt;font-size:6.5pt;padding-left:8px}' +
+      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:400}th{background:#d9d9d9;border-bottom:.6pt solid #000}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.hn td{border-bottom:0}tr.nt td{height:9pt;font-size:6.5pt}' +
       '.y{margin-top:24px}.y div{margin:1px 0;font-size:7pt}.none{color:#666;font-size:7pt;margin-top:8px}</style></head><body>' +
       '<div class="hd"><span></span><h1>入出庫予定表</h1><div class="rt"><div class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</div><div class="fc">草加工場</div></div></div>';
     if (!groups.size) h += '<div class="none">確定した出荷はありません</div>';
@@ -5981,7 +5981,7 @@
       h += '<div class="g">・' + e((String(k).match(/\d{1,2}\/\d{1,2}/) || [k])[0]) + '</div><table><colgroup><col style="width:9%"><col style="width:9%"><col style="width:26%"><col style="width:36%"><col style="width:10%"><col style="width:10%"></colgroup>' +
         '<tr><th>搬入日</th><th>搬入時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th></tr>' +
         rs.map(r => '<tr' + (r.note ? ' class="hn"' : "") + '><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td><td>' + e(r.site) + '</td><td>' + e(r.item) + '</td><td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td></tr>' +
-          (r.note ? '<tr class="nt"><td></td><td colspan="5">※' + e(r.note) + '</td></tr>' : "")).join("") + '</table>';   // 備考は、その行のすぐ下に1行
+          (r.note ? '<tr class="nt"><td></td><td></td><td></td><td>※' + e(r.note) + '</td><td></td><td></td></tr>' : "")).join("") + '</table>';   // 備考は、その行のすぐ下に1行
     });
     if (yotei.length) h += '<div class="y">' + yotei.map(r => '<div>・' + [String(r.date || r.loadDate || "").replace(/\s*希望\s*$/, ""), r.site, r.item, r.note].filter(Boolean).map(e).join("　") + '</div>').join("") + '</div>';
     return h + '</body></html>';
