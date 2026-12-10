@@ -1471,6 +1471,28 @@
         </div>
       </div>
     </div>
+    <!-- 納品書・納品受領書・出荷チェックリスト(A4横)。いただいたExcelと同じ形で、画面から印刷する -->
+    <div class="ich2-edit-overlay" id="nhOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(860px,96vw);max-height:94vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">納品書</span><span class="sub">どの欄も直せます。品名は1行に1つ</span></div>
+        <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
+          <div class="ich2-edit-grid" style="grid-template-columns:repeat(6,minmax(0,1fr));">
+            <div class="ich2-edit-field" style="grid-column:span 3"><label>宛名(御中の前)</label><input type="text" id="nhTo"></div>
+            <div class="ich2-edit-field" style="grid-column:span 3"><label>現場名</label><input type="text" id="nhSite"></div>
+            <div class="ich2-edit-field" style="grid-column:span 2"><label>納品日</label><input type="text" id="nhDate"></div>
+            <div class="ich2-edit-field" style="grid-column:span 2"><label>発行元</label><select id="nhFrom"><option value="soka">草加工場</option><option value="kansai">関西営業所</option></select></div>
+            <div class="ich2-edit-field" style="grid-column:span 2"><label>印刷するもの</label><div style="display:flex;gap:10px;font-size:13px;align-items:center;height:32px;">
+              <label><input type="checkbox" id="nhP1" checked> 納品書</label><label><input type="checkbox" id="nhP2" checked> 受領書</label><label><input type="checkbox" id="nhP3" checked> チェックリスト</label></div></div>
+          </div>
+          <table class="ir" style="margin-top:8px;"><thead><tr><th style="text-align:center">品名・寸法・仕様</th><th style="width:110px;text-align:center">数量</th></tr></thead><tbody id="nhItems"></tbody></table>
+        </div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status"></span>
+          <button type="button" class="ich2-edit-cancel" id="nhCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-save" id="nhPrintBtn">印刷・PDF</button>
+        </div>
+      </div>
+    </div>
     <!-- フジ梱包の送り状(混載便)。登録したExcelのひな形に書き込んで、ダウンロードする -->
     <div class="ich2-edit-overlay" id="fjOverlay" hidden>
       <div class="ich2-edit-panel" style="width:min(820px,96vw);max-height:94vh;display:flex;flex-direction:column;">
@@ -1580,6 +1602,7 @@
         <button type="button" class="ich2-selbar-primary" id="skkBtnEdit" disabled>編集</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnIrai" disabled title="運送会社への配送依頼書">依頼書</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnRep" disabled title="車番・運転手が決まったら、顧客・営業への報告文を作る">報告文</button>
+        <button type="button" class="ich2-selbar-primary" id="skkBtnNh" disabled title="納品書・納品受領書・出荷チェックリスト(A4横)を印刷">納品書</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnEnv" disabled title="ドライバーに渡す封筒(長3)。選んだ出荷の数だけ印刷">封筒</button>
         <button type="button" class="ich2-selbar-primary" id="skkNewBtn">新規登録</button>
         <button type="button" class="ich2-selbar-primary" id="skkBillBtn" title="運送会社ごと・搬入月ごとに、請求済をつける">請求</button>
@@ -4801,6 +4824,66 @@
   const ks = { rows: [], extras: [], view: "nouhin", seikyuName: {} };
   const ksYm = d => d.y * 100 + d.m;
   const ksMD = d => d.m + "/" + d.d;
+  // ===== 納品書・納品受領書・出荷チェックリスト =====
+  const NH_ROWS = 14, NH_FROM = {
+    soka: ["株式会社島倉鉄工所", "〒104-0061 東京都中央区銀座 4-11-6", "03-3543-8951", "草加工場", "〒340-0813 埼玉県八潮市木曽根 906", "048-996-7311"],
+    kansai: ["株式会社島倉鉄工所", "〒104-0061 東京都中央区銀座 4-11-6", "03-3543-8951", "関西営業所", "〒532-0011 大阪府大阪市淀川区", "西中島 7-1-26　オリエンタル新大阪ビル", "066-885-4521"] };
+  function nhOpen(row) {
+    const ov = document.getElementById("nhOverlay");
+    if (ov.parentNode !== document.body) document.body.appendChild(ov);
+    const c = String(row.client || "").trim();
+    document.getElementById("nhTo").value = c;
+    document.getElementById("nhSite").value = row.site || "";
+    const d = tsCalDate(row.dateFull || (row.date ? ich2NormalizeDateInput(row.date) : ""));
+    document.getElementById("nhDate").value = d ? d.y + "年" + d.m + "月" + d.d + "日" : (row.date || "");
+    document.getElementById("nhFrom").value = ksLsGet("nhFrom") || "soka";
+    const items = String(row.item || "").split(/[、,]/).map(x => x.trim()).filter(Boolean);
+    let h = "";
+    for (let i = 0; i < NH_ROWS; i++) h += '<tr><td><input data-nh="n" value="' + ich2Esc(items[i] || "") + '"></td><td><input data-nh="q" style="text-align:center" value="' + (items[i] ? "1式" : "") + '"></td></tr>';
+    document.getElementById("nhItems").innerHTML = h;
+    ov.hidden = false;
+  }
+  function nhPrint() {
+    const e = s => ich2Esc(s == null ? "" : s), g = id => document.getElementById(id).value.trim();
+    const names = [...document.querySelectorAll('#nhItems [data-nh="n"]')].map(x => x.value.trim());
+    const qtys = [...document.querySelectorAll('#nhItems [data-nh="q"]')].map(x => x.value.trim());
+    const from = NH_FROM[g("nhFrom")] || NH_FROM.soka; ksLsSet("nhFrom", g("nhFrom"));
+    // 1枚分を作る。kind: 1=納品書 2=受領書 3=チェックリスト
+    const page = kind => {
+      const ttl = ["", "納品書", "納品受領書", "出荷チェックリスト"][kind], dl = kind === 1 ? "納品日" : "受領日";
+      const lead = ["", "下記の通り納品致します。", "下記の通り受領致しました。", "下記の通り出荷致しました。"][kind];
+      const right = kind === 1 ? '<div class="me"><div class="co">' + e(from[0]) + '</div>' + from.slice(1).map(t => '<div>' + e(t) + '</div>').join("") + '</div>'
+        : kind === 2 ? '<div class="me me2">株式会社島倉鉄工所　宛</div>' : '<div class="me"></div>';
+      const lastHead = kind === 1 ? '<th>単価</th><th>金額</th>' : '<th></th><th>' + (kind === 2 ? "受領" : "確認") + '</th>';
+      let rows = "";
+      const n = kind === 1 ? NH_ROWS : NH_ROWS + 3;
+      for (let i = 0; i < n; i++) rows += '<tr class="it"><td class="nm">' + e(names[i] || "") + '</td><td>' + e(qtys[i] || "") + '</td><td></td><td></td></tr>';
+      if (kind === 1) rows += ["小計", "消費税(10%)", "合計"].map((t, i) => '<tr class="tt' + (i === 0 ? " t0" : "") + '"><td></td><td></td><td>' + t + '</td><td></td></tr>').join("");
+      return '<section><h1>' + ttl + '</h1><div class="hd"><div class="lf"><div class="to"><span class="tn">' + e(g("nhTo")) + '</span><span>御中</span></div>' +
+        '<div class="ln"><span class="lb">現場名：</span><span class="v' + (g("nhSite").length > 22 ? " sm" : "") + '">' + e(g("nhSite")) + '</span></div><div class="ln"><span class="lb">' + dl + '：</span><span class="v">' + e(g("nhDate")) + '</span></div>' +
+        '<div class="lead">' + lead + '</div></div>' + right + '</div>' +
+        '<table><colgroup><col style="width:57.5%"><col style="width:12.5%"><col style="width:15%"><col style="width:15%"></colgroup><tr><th>品名・寸法・仕様</th><th>数量</th>' + lastHead + '</tr>' + rows + '</table></section>';
+    };
+    const kinds = [1, 2, 3].filter(k => document.getElementById("nhP" + k).checked);
+    if (!kinds.length) { alert("印刷するものを選んでください"); return; }
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>納品書</title><style>' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0}section{padding:14mm 16mm 0;height:210mm;box-sizing:border-box;page-break-after:always}section:last-child{page-break-after:auto}' +
+      'h1{text-align:center;font-size:17pt;font-weight:400;margin:0 0 14px}.hd{display:flex;justify-content:space-between;align-items:flex-start}.lf{width:270px;font-size:10.5pt}' +
+      '.to{display:flex;justify-content:space-around;border-bottom:1px solid #000;padding:0 4px 1px}.ln{display:flex;border-bottom:1px solid #000;padding:1px 0}.lb{width:56px}.v{flex:1;text-align:center}.v.sm{font-size:6.5pt;align-self:center}' +
+      '.lead{margin-top:18px}.me{font-size:7.5pt;line-height:1.55;width:170px;padding-top:2px}.me .co{font-size:9.5pt}.me2{font-size:8.5pt;padding-top:68px;width:auto}' +
+      'table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:16px}th,td{border-left:1px solid #000;border-right:1px solid #000;font-size:10.5pt;font-weight:400;text-align:center;height:23px;padding:0 4px;white-space:nowrap;overflow:hidden}' +
+      'th{border:1px solid #000}tr.it td{border-bottom:0}tr:last-child td{border-bottom:1.5px solid #000}tr.tt td{border-bottom:0}tr.t0 td{border-top:1px solid #000}table{border:1.5px solid #000}' +
+      '</style></head><body>' + kinds.map(page).join("") + '</body></html>';
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+  }
+  (function () {
+    document.getElementById("nhCloseBtn").addEventListener("click", () => { document.getElementById("nhOverlay").hidden = true; });
+    document.getElementById("nhPrintBtn").addEventListener("click", nhPrint);
+  })();
   // ===== フジ梱包 送り状 =====
   // ひな形(「例」シート)の左上の「送り状」の欄にだけ書く。請求票・原票A・Bは、ひな形の式で同じ内容になる。No.は触らない
   const FJ_RE = /フジ梱|ﾌｼﾞ梱|ﾌｼﾞ|フジ梱包/, FJ_TPL_KEY = "fjTplXlsx";
@@ -5609,6 +5692,7 @@
     document.getElementById("skkBtnIrai").addEventListener("click", () => { const r = one(); if (r) (FJ_RE.test(r.company || "") ? fjOpen(r) : irOpen(r)); });   // フジ梱包は送り状(Excel)、ほかはFAXの依頼書
     document.getElementById("skkBtnClear").addEventListener("click", () => { skkSel.clear(); skkRenderDetail(); });
     document.getElementById("skkBtnEnv").addEventListener("click", envOpen);
+    document.getElementById("skkBtnNh").addEventListener("click", () => { const r = one(); if (r) nhOpen(r); });
     document.getElementById("skkMailBtn").addEventListener("click", async e => {
       const b = e.target; b.disabled = true; b.textContent = "確認中...";
       try {
@@ -5870,6 +5954,7 @@
     document.getElementById("skkBtnEdit").disabled = n !== 1;
     document.getElementById("skkBtnIrai").disabled = n !== 1;
     document.getElementById("skkBtnEnv").disabled = n === 0;
+    document.getElementById("skkBtnNh").disabled = n !== 1;
     document.getElementById("skkBtnRep").disabled = n !== 1;
     document.getElementById("skkChkAll").checked = rows.length > 0 && rows.every(r => skkSel.has(r.rowIndex));
   }
@@ -5888,14 +5973,15 @@
       '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:16mm 14mm;font-size:7.5pt}' +
       'h1{font-size:12pt;margin:0;text-align:center;text-decoration:underline;font-weight:400}.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;margin-bottom:12px}.rt{text-align:right;font-size:6.5pt;line-height:1.5;padding-top:14px}' +
       '.g{margin:12px 0 0;font-size:7pt}table{width:96%;margin:1px 0 0 2%;border-collapse:collapse;table-layout:fixed}' +
-      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:400}th{background:#d9d9d9;border-bottom:.6pt solid #000}' +
+      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:400}th{background:#d9d9d9;border-bottom:.6pt solid #000}tr.hn td{border-bottom:0}tr.nt td{text-align:left;height:9pt;font-size:6.5pt;padding-left:8px}' +
       '.y{margin-top:24px}.y div{margin:1px 0;font-size:7pt}.none{color:#666;font-size:7pt;margin-top:8px}</style></head><body>' +
       '<div class="hd"><span></span><h1>入出庫予定表</h1><div class="rt"><div class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</div><div class="fc">草加工場</div></div></div>';
     if (!groups.size) h += '<div class="none">確定した出荷はありません</div>';
     groups.forEach((rs, k) => {
       h += '<div class="g">・' + e((String(k).match(/\d{1,2}\/\d{1,2}/) || [k])[0]) + '</div><table><colgroup><col style="width:9%"><col style="width:9%"><col style="width:26%"><col style="width:36%"><col style="width:10%"><col style="width:10%"></colgroup>' +
         '<tr><th>搬入日</th><th>搬入時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th></tr>' +
-        rs.map(r => '<tr><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td><td>' + e(r.site) + '</td><td>' + e(r.item) + '</td><td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td></tr>').join("") + '</table>';
+        rs.map(r => '<tr' + (r.note ? ' class="hn"' : "") + '><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td><td>' + e(r.site) + '</td><td>' + e(r.item) + '</td><td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td></tr>' +
+          (r.note ? '<tr class="nt"><td></td><td colspan="5">※' + e(r.note) + '</td></tr>' : "")).join("") + '</table>';   // 備考は、その行のすぐ下に1行
     });
     if (yotei.length) h += '<div class="y">' + yotei.map(r => '<div>・' + [String(r.date || r.loadDate || "").replace(/\s*希望\s*$/, ""), r.site, r.item, r.note].filter(Boolean).map(e).join("　") + '</div>').join("") + '</div>';
     return h + '</body></html>';
