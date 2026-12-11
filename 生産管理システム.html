@@ -4887,8 +4887,8 @@
   // ===== フジ梱包 送り状 =====
   // ひな形(「例」シート)の左上の「送り状」の欄にだけ書く。請求票・原票A・Bは、ひな形の式で同じ内容になる。No.は触らない
   const FJ_RE = /フジ梱|ﾌｼﾞ梱|ﾌｼﾞ|フジ梱包/, FJ_TPL_KEY = "fjTplXlsx";
-  const FJ_ROWS = [["作成日", "issue", "F2・I2・L2(令和)"], ["発送日", "ship", "F6・I6・K6"], ["〒", "zip", "O7"], ["住所", "addr", "N8"], ["現場(届け先)", "site", "N9"], ["TEL", "tel", "P10"],
-    ["会社", "client", "N11"], ["担当", "tanto", "N12"], ["品名・荷姿", "item", "C13"], ["記事1", "k1", "C14"], ["記事2", "k2", "C15"], ["記事3", "k3", "C17"], ["着日指定", "chaku", "C21"], ["個数", "kosu", "B24"]];
+  const FJ_ROWS = [["作成日", "issue", "F2・I2・L2(令和)"], ["発送日", "ship", "F6・I6・K6"], ["荷受人 〒", "zip", "O7"], ["荷受人 1行目(住所)", "addr", "N8"], ["荷受人 2行目(会社名・建物)", "l2", "N9"], ["荷受人 TEL", "tel", "P10"],
+    ["荷受人 3行目(部署など)", "l3", "N11"], ["荷受人 4行目(担当・様の前)", "tanto", "N12"], ["品名・荷姿", "item", "C13"], ["記事1", "k1", "C14"], ["記事2", "k2", "C15"], ["記事3", "k3", "C17"], ["着日指定", "chaku", "C21"], ["個数", "kosu", "B24"]];
   let fjRow = null;
   function fjTplState() {
     const has = !!ksLsGet(FJ_TPL_KEY), el = document.getElementById("fjTplState");
@@ -4904,7 +4904,7 @@
     const d = tsCalDate(row.date ? ich2NormalizeDateInput(row.date) : "");
     const chaku = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" + (row.time ? row.time + " " : "") + "着日指定" : "";
     const ship = String(row.loadFull || row.loadDate || "").replace(/[^0-9\/].*$/, "");
-    const v = { issue: today, ship: ship ? ich2NormalizeDateInput(ship) : "", zip: zm ? zm[1] : "", addr: zm ? ad.slice(zm[0].length) : ad, site: row.site, tel: row.tel, client: row.client,
+    const v = { issue: today, ship: ship ? ich2NormalizeDateInput(ship) : "", zip: zm ? zm[1] : "", addr: zm ? ad.slice(zm[0].length) : ad, l2: row.client, tel: row.tel, l3: "",
       tanto: String(row.tanto || "").replace(/\s*様\s*$/, ""), item: row.item, k1: "", k2: "", k3: "", chaku, kosu: row.units || 1 };
     document.getElementById("fjBody").innerHTML = FJ_ROWS.map(([lb, k]) => '<tr><th>' + lb + '</th><td><input data-fj="' + k + '" value="' + ich2Esc(v[k] == null ? "" : v[k]) + '"></td></tr>').join("");
     document.getElementById("fjWarn").textContent = row.irai ? "この出荷は " + row.irai + " に依頼(送り状)を出しています。" : "";
@@ -4975,7 +4975,7 @@
       const num = s => { const n = Number(String(s).replace(/[^0-9.]/g, "")); return s !== "" && !isNaN(n) ? n : s; };
       x = ksSetCell(x, "F2", issue.y - 2018); x = ksSetCell(x, "I2", issue.m); x = ksSetCell(x, "L2", issue.d);
       x = ksSetCell(x, "F6", ship ? ship.y - 2018 : null); x = ksSetCell(x, "I6", ship ? ship.m : null); x = ksSetCell(x, "K6", ship ? ship.d : null);
-      [["O7", "zip"], ["N8", "addr"], ["N9", "site"], ["P10", "tel"], ["N11", "client"], ["N12", "tanto"], ["C13", "item"], ["C14", "k1"], ["C15", "k2"], ["C17", "k3"], ["C21", "chaku"]]
+      [["O7", "zip"], ["N8", "addr"], ["N9", "l2"], ["P10", "tel"], ["N11", "l3"], ["N12", "tanto"], ["C13", "item"], ["C14", "k1"], ["C15", "k2"], ["C17", "k3"], ["C21", "chaku"]]
         .forEach(([ref, k]) => { x = ksSetCell(x, ref, g(k) || null); });
       x = ksSetCell(x, "B24", g("kosu") ? num(g("kosu")) : null);
       x = fjFillRefs(x);
@@ -4992,7 +4992,7 @@
       const dd = tsCalDate(fjRow.date ? ich2NormalizeDateInput(fjRow.date) : "");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob); // ファイル名は「yymmdd送状_顧客名」(着日=搬入日。顧客がなければ現場名。㈱・株式会社などは外す)
-      const nm = (String(g("client") || "").trim() || String(g("site") || "").trim()).replace(/株式会社|有限会社|合同会社|㈱|㈲|[(（]株[)）]|[(（]有[)）]/g, "").replace(/[\\/:*?"<>|\s　]+/g, "").slice(0, 20);
+      const nm = (String(g("l2") || "").trim() || String(fjRow.client || "").trim() || String(fjRow.site || "").trim()).replace(/株式会社|有限会社|合同会社|㈱|㈲|[(（]株[)）]|[(（]有[)）]/g, "").replace(/[\\/:*?"<>|\s　]+/g, "").slice(0, 20);
       const ymd = dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "";
       a.download = ymd + "送状" + (nm ? "_" + nm : "") + ".xlsx";
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
