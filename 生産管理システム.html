@@ -1471,7 +1471,7 @@
           <textarea id="irMsg" rows="3" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--color-neutral-400);"></textarea>
         </div>
         <div class="ich2-edit-foot">
-          <span class="ich2-edit-status"></span>
+          <span class="ich2-edit-status" id="irFaxBox" style="display:flex;align-items:center;gap:8px;"></span>
           <button type="button" class="ich2-edit-cancel" id="irCloseBtn">閉じる</button>
           <button type="button" class="ich2-edit-save" id="irPrintBtn">印刷・PDF(依頼日を記録)</button>
         </div>
@@ -4824,8 +4824,31 @@
     document.getElementById("irMsg").value = "";
     document.getElementById("irStamp").value = snap && Object.keys(v).some(k => String(prev[k] || "") !== String(v[k] || "")) ? "再送" : "";
     document.getElementById("irStampFree").hidden = true; document.getElementById("irStampFree").value = "";
+    irFaxRender(false);
     document.getElementById("irWarn").textContent = row.irai ? "この出荷は " + row.irai + " に依頼書を出しています。" + (snap ? "前回から変わった欄に「前回：」を出しています。" : "") : "";
     document.getElementById("irOverlay").hidden = false;
+  }
+  // FAX(送付)済の印:印刷を押したあと「○ 送った / × まだ」を選ぶ。送った内容(依頼内容)と一緒に記録する
+  function irSnapOf(row) { try { return row && row.iraiSnap ? JSON.parse(row.iraiSnap) : null; } catch (e) { return null; } }
+  function irFaxRender(justPrinted) {
+    const box = document.getElementById("irFaxBox"), sn = irSnapOf(irRow);
+    if (!sn) { box.innerHTML = ""; return; }
+    const st = sn.fax ? '<b style="color:#1e7d3a;">FAX済 ○</b> <span style="font-size:11px;">' + ich2Esc(sn.fax) + '</span>' : '<b style="color:#c0392b;">FAX ×(まだ)</b>';
+    box.innerHTML = (justPrinted ? '<span style="font-size:12px;">印刷しました。</span>' : '<span style="font-size:12px;">' + ich2Esc(sn.date || "") + ' 作成</span>') + st +
+      (sn.fax ? '<button type="button" class="ich2-edit-cancel" data-irfax="0" style="padding:4px 10px;">×に戻す</button>' : '<button type="button" class="ich2-edit-save" data-irfax="1" style="padding:4px 12px;">○ 送った</button>');
+  }
+  function irFaxSet(on) {
+    const row = irRow, sn = irSnapOf(row); if (!sn) return;
+    const nd = new Date(), old = row.iraiSnap;
+    sn.fax = on ? nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + " " + nd.getHours() + ":" + String(nd.getMinutes()).padStart(2, "0") : "";
+    row.iraiSnap = JSON.stringify(sn); irFaxRender(false); skkRenderAll();
+    const payload = { type: "updateShukka", rowIndex: row.rowIndex, iraiSnap: row.iraiSnap };
+    SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
+    payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
+    bgSave("FAX済", async () => {
+      const res = await gasPostRetry(payload);
+      const data = await res.json(); if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
+    }, () => { row.iraiSnap = old; irFaxRender(false); skkRenderAll(); });
   }
   function irSetCarrier() {
     const i = document.getElementById("irCarrier").value, c = IR_CARRIERS[Number(i)];
@@ -4871,7 +4894,7 @@
     // 依頼日を記録(裏で保存)
     const row = irRow, ds = g("irDate"), old = row.irai;
     const oldSnap = row.iraiSnap; row.iraiSnap = JSON.stringify({ date: ds, to: g("irTo"), stamp, val });   // 送った内容を覚えておく(次に開いたとき、変わった欄がわかる)
-    row.irai = ds; document.getElementById("irOverlay").hidden = true; skkRenderAll();
+    row.irai = ds; skkRenderAll(); irFaxRender(true);   // 画面は閉じずに、FAXを送ったかどうかを聞く
     const payload = { type: "updateShukka", rowIndex: row.rowIndex, irai: ds, iraiSnap: row.iraiSnap };
     SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
     payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
@@ -4881,6 +4904,7 @@
     }, () => { row.irai = old; row.iraiSnap = oldSnap; skkRenderAll(); });
   }
   (function () {
+    document.getElementById("irFaxBox").addEventListener("click", e => { const b = e.target.closest("[data-irfax]"); if (b) irFaxSet(b.dataset.irfax === "1"); });
     document.getElementById("irStamp").addEventListener("change", e => { const f = document.getElementById("irStampFree"); f.hidden = e.target.value !== "__free"; if (!f.hidden) f.focus(); });
     document.getElementById("irCarrier").addEventListener("change", irSetCarrier);
     document.getElementById("irCloseBtn").addEventListener("click", () => { document.getElementById("irOverlay").hidden = true; });
@@ -6022,7 +6046,7 @@
         '<td title="' + e(r.site + (r.seiban ? "\n製番:" + r.seiban : "")) + '"><b>' + e(r.site) + '</b></td><td title="' + e(r.item) + '">' + e(r.item) + '</td>' +
         '<td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td><td title="' + e(r.hired) + '">' + e(r.hired) + '</td>' +
         '<td class="r">' + (r.amount ? e(skkYen(r.amount)) : "") + '</td><td>' + e(r.driver) + '</td><td>' + e(r.plate) + '</td><td>' + e(r.phone) + '</td>' +
-        '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e([r.irai ? r.irai + " に依頼書" : "", r.reported ? r.reported + " に報告" : ""].filter(Boolean).join(" / ")) + '">' + (r.irai ? "✓" : "") + (r.reported ? "報" : "") + '</td></tr>';
+        '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e([r.irai ? r.irai + " に依頼書" : "", r.reported ? r.reported + " に報告" : ""].filter(Boolean).join(" / ")) + '">' + (r.irai ? (((irSnapOf(r) || {}).fax) ? '<b style="color:#1e7d3a" title="FAX済">✓</b>' : "✓") : "") + (r.reported ? "報" : "") + '</td></tr>';
     }).join("");
     const n = skkSel.size;
     document.getElementById("skkSelCount").textContent = n ? n + "件を選択中" : "未選択";
