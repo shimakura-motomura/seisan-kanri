@@ -4905,7 +4905,7 @@
     const chaku = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" + (row.time ? row.time + " " : "") + "着日指定" : "";
     const ship = String(row.loadFull || row.loadDate || "").replace(/[^0-9\/].*$/, "");
     const v = { issue: today, ship: ship ? ich2NormalizeDateInput(ship) : "", zip: zm ? zm[1] : "", addr: zm ? ad.slice(zm[0].length) : ad, l2: row.client, tel: row.tel, l3: "",
-      tanto: String(row.tanto || "").replace(/\s*様\s*$/, ""), item: row.item, k1: "", k2: "", k3: "", chaku, kosu: row.units || 1 };
+      tanto: String(row.tanto || "").replace(/\s*様\s*$/, ""), item: row.item, k1: skkSeibanList(row.seiban).join("、"), k2: "", k3: "", chaku, kosu: row.units || 1 };   // 記事1(品名のすぐ下)に製番
     document.getElementById("fjBody").innerHTML = FJ_ROWS.map(([lb, k]) => '<tr><th>' + lb + '</th><td><input data-fj="' + k + '" value="' + ich2Esc(v[k] == null ? "" : v[k]) + '"></td></tr>').join("");
     document.getElementById("fjWarn").textContent = row.irai ? "この出荷は " + row.irai + " に依頼(送り状)を出しています。" : "";
     document.getElementById("fjStatus").textContent = "";
