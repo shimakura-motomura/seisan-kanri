@@ -4841,7 +4841,15 @@
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    // Chromeの「PDFに保存」は、画面全体の題名をファイル名に使うので、印刷の間だけ題名をファイル名にしておく
+    const pageTitle = document.title, pdfName = fname.replace(/[\\/:*?"<>|\s　]+/g, "");
+    setTimeout(() => {
+      document.title = pdfName;
+      const back = () => { document.title = pageTitle; };
+      fr.contentWindow.addEventListener("afterprint", back);
+      fr.contentWindow.focus(); fr.contentWindow.print();
+      setTimeout(back, 60000); setTimeout(() => fr.remove(), 60000);
+    }, 300);
     // 依頼日を記録(裏で保存)
     const row = irRow, ds = g("irDate"), old = row.irai;
     const oldSnap = row.iraiSnap; row.iraiSnap = JSON.stringify({ date: ds, to: g("irTo"), stamp, val });   // 送った内容を覚えておく(次に開いたとき、変わった欄がわかる)
