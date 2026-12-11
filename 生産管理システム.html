@@ -3100,6 +3100,16 @@
     if (fails.length || missing.length) alert("次の番号は保存できませんでした(元の表示に戻しました)。もう一度お試しください:" + fails.concat(missing).join("、") + (netErr ? "\n" + netErr.message : ""));
   }
 
+  // 出荷の現場名は略称1つにまとめる:「KDDI多摩ｾﾝﾀｰ①、②、③」→「KDDI多摩ｾﾝﾀｰ」。
+  // 番号(①②・(1)・-1 など)を外して同じならそれ、違えば共通の頭(3文字以上)、それも無ければ最初の名前＋「ほか」
+  function ich2SiteShort(list) {
+    const base = x => String(x || "").trim().replace(/[\s　]*([①-⑳㉑-㉟]|[（(]\s*\d+\s*[)）]|[-－]\s*\d+|その\d+|\d+号機?)$/, "").trim();
+    const b = [...new Set(list.map(base).filter(Boolean))];
+    if (b.length <= 1) return b[0] || "";
+    let pre = b[0]; b.forEach(x => { while (pre && !x.startsWith(pre)) pre = pre.slice(0, -1); });
+    pre = pre.replace(/[\s　・、,\-－(（]+$/, "");
+    return pre.length >= 3 ? pre : b[0] + "ほか";
+  }
   function ich2GoShukka() {
     const H = ich2Header, g = (r, n) => { const k = H.indexOf(n); return k === -1 || r[k] == null ? "" : String(r[k]).trim(); };
     const selectedRows = ich2All.filter(r => ich2Selected.has("make:" + r[H.indexOf("製造番号")]));
@@ -3107,7 +3117,7 @@
     const buyKeys = [...ich2Selected].filter(k => k.startsWith("buy:")).map(k => Number(k.split(":")[1]));
     const selectedBuyRows = ich2BuyAll.filter((r, i) => buyKeys.includes(ich2BuyRowNo[i]));
     const uniq = a => [...new Set(a.filter(Boolean))];
-    const genbaList = uniq([...selectedRows.map(r => g(r, "現場名")), ...selectedBuyRows.map(r => r[iBuySite])]).join("、");
+    const genbaList = ich2SiteShort(uniq([...selectedRows.map(r => g(r, "現場名")), ...selectedBuyRows.map(r => r[iBuySite])]));
     // 品名は「熱交2基」のように、同じ品名を数でまとめる
     const cnt = new Map(); selectedRows.forEach(r => { const h = g(r, "品名"); cnt.set(h, (cnt.get(h) || 0) + 1); });
     const hinmei = [...[...cnt].map(([h, n]) => h + n + "基"), ...selectedBuyRows.map(r => r[iBuyModel])].filter(Boolean).join("　");
