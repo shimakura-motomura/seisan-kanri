@@ -4671,7 +4671,7 @@
       '.memo{flex:1;margin:0 20px;border:1px solid #d00;padding:6px 10px;font-size:10pt;text-align:center;white-space:pre-wrap;line-height:1.5;min-height:60px}.sp{flex:1}' +
       '.me{flex:0 0 auto;text-align:right;font-size:10pt}.me table{margin:4px 0 0 auto;border-collapse:collapse}.me td{border:1px solid #000;width:52px;text-align:center;font-size:10pt;padding:3px 0}.me td.n{height:50px}' +
       '.lead{margin:6px 0 4px}table.l{width:100%;border-collapse:collapse;table-layout:fixed;border:2px solid #000}' +
-      'table.l th,table.l td{border:1px solid #555;height:21px;padding:0 5px;font-size:10pt;white-space:nowrap;overflow:hidden;text-align:center}table.l th{font-weight:700;border-bottom:1.5px solid #000}' +
+      'table.l th,table.l td{border:1px solid #555;height:21px;padding:0 5px;font-size:10pt;white-space:nowrap;overflow:hidden;text-align:center}table.l th{font-weight:700;border-bottom:1.5px solid #000;background:#d9d9d9}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       '.dt{text-align:right;margin-top:6px}</style></head><body><h1><span>注文書</span></h1>' +
       '<div class="hd"><div class="to">' + e(v("odTo")) + '　様</div>' + (memo ? '<div class="memo">' + e(memo) + '</div>' : '<div class="sp"></div>') +
       '<div class="me">㈱島倉鉄工所<table><tr><td>承認</td><td>作成</td></tr><tr><td class="n">' + e(v("odAppr")) + '</td><td class="n">' + e(v("odMaker")) + '</td></tr></table></div></div>' +
@@ -4754,7 +4754,7 @@
       '@page{size:A4 portrait;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:10.5pt;color:#000;margin:0;padding:14mm 14mm}' +
       '.to{font-size:11pt;margin-bottom:10px}.r{text-align:right;line-height:1.7}.lead{margin:14px 0 2px}' +
       'table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #000;height:18.5px;padding:0 4px;font-size:10pt;white-space:nowrap;overflow:hidden}' +
-      'th{font-weight:500;text-align:left}td.c{text-align:right}td small{font-size:6.5pt}.lg{margin-top:4px;font-size:9.5pt;line-height:1.6;white-space:pre-wrap}</style></head><body>' +
+      'th{font-weight:500;text-align:left;background:#d9d9d9}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}td.c{text-align:right}td small{font-size:6.5pt}.lg{margin-top:4px;font-size:9.5pt;line-height:1.6;white-space:pre-wrap}</style></head><body>' +
       '<div class="to">' + e(v("gsTo")) + '</div><div class="r">' + date.y + "/" + date.m + "/" + date.d + '<br>' + e(v("gsFrom")) + '</div>' +
       '<div class="lead">いつもお世話になっております。下記の通り注文いたします。</div>' +
       '<table><colgroup><col style="width:9%"><col style="width:6%"><col style="width:12%"><col style="width:20%"><col style="width:14%"><col style="width:10%"><col style="width:29%"></colgroup>' +
