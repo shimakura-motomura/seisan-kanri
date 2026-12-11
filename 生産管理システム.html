@@ -3236,6 +3236,21 @@
     if (!el) { el = document.createElement("div"); el.id = "bgBadge"; document.body.appendChild(el); }
     el.textContent = "保存中… " + bgN + "件"; el.hidden = bgN <= 0;
   }
+  // 上書きしても困らない保存(出荷の行の更新など)用。GASから「成功・失敗」の返事が来なかったとき(Googleの転送で
+  // 送った内容が届かず、別の返事が返ってくることがある)は、少し待って2回まで送り直す
+  async function gasPostRetry(payload) {
+    let last = null;
+    for (let t = 0; t < 3; t++) {
+      if (t) await new Promise(ok => setTimeout(ok, 1500 * t));
+      try {
+        const r = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+        const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { }
+        last = j;
+        if (j && (j.result === "success" || j.result === "error")) return { json: async () => j };
+      } catch (e) { last = { result: "error", message: "通信できませんでした(" + e.message + ")" }; }
+    }
+    return { json: async () => (last && last.message ? last : { result: "error", message: "GASから保存の返事が来ませんでした。もう一度押してください" }) };
+  }
   function bgSave(label, fn, onFail) {
     bgN++; bgBadge();
     return Promise.resolve().then(fn)
@@ -4806,7 +4821,7 @@
     SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
     payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
     bgSave("依頼日", async () => {
-      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+      const res = await gasPostRetry(payload);
       const data = await res.json(); if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
     }, () => { row.irai = old; skkRenderAll(); });
   }
@@ -5004,7 +5019,7 @@
       SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
       payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
       bgSave("依頼日", async () => {
-        const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+        const res = await gasPostRetry(payload);
         const data = await res.json(); if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
       }, () => { row.irai = old; skkRenderAll(); });
     } catch (e) { st.textContent = ""; alert("Excelを作れませんでした: " + e.message); }
@@ -5834,7 +5849,7 @@
     SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
     payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
     bgSave("報告済", async () => {
-      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+      const res = await gasPostRetry(payload);
       const data = await res.json(); if (data.result !== "success") throw new Error(data.message || "保存に失敗しました");
     }, () => { row.reported = old; skkRenderAll(); });
   }
