@@ -3258,10 +3258,17 @@
     return { json: async () => (last && last.message ? last : { result: "error", message: "GASから保存の返事が来ませんでした。もう一度押してください" }) };
   }
   // 書類の印刷:Noto Sans JPの読み込みを待ってから印刷する(最長3秒。読めなければそのまま印刷)
+  // ChromeのPDFに保存は画面全体の題名をファイル名にするので、印刷の間だけ書類の題名に切り替える
   function pfWait(fr, go) {
     const d = fr.contentDocument;
     Promise.race([d.fonts && d.fonts.ready ? d.fonts.ready.then(() => d.fonts.load('500 12pt "Noto Sans JP"', "あ")) : Promise.resolve(), new Promise(ok => setTimeout(ok, 3000))])
-      .catch(() => { }).then(() => setTimeout(go, 150));
+      .catch(() => { }).then(() => setTimeout(() => {
+        const pageTitle = document.title, back = () => { if (document.title !== pageTitle) document.title = pageTitle; };
+        if (d.title) document.title = d.title;
+        try { fr.contentWindow.addEventListener("afterprint", back); } catch (e) { }
+        setTimeout(back, 60000);
+        go();
+      }, 150));
   }
   function bgSave(label, fn, onFail) {
     bgN++; bgBadge();
@@ -4657,6 +4664,11 @@
     document.getElementById("odStatus").textContent = "";
     document.getElementById("odOverlay").hidden = false;
   }
+  // PDFのファイル名に使う業者の短い名前(例 ㈱新生鍍金工業→新生、東京防蝕工業㈱→防蝕)
+  function odShort(to) {
+    const vs = Object.values(OD_CFG).flatMap(c => c.vendors), hit = vs.find(([k, f]) => to.includes(f) || to.includes(k));
+    return hit ? hit[0] : to.replace(/株式会社|有限会社|㈱|㈲|御中|様|[\s　]/g, "").slice(0, 6);
+  }
   function odPrint() {
     const v = id => document.getElementById(id).value.trim(), e = s => ich2Esc(s == null ? "" : s);
     const date = tsCalDate(ich2NormalizeDateInput(v("odDate")));
@@ -4664,7 +4676,7 @@
     if (!date) { alert("日付を 2026/12/4 のように入れてください"); return; }
     const rows = [...document.querySelectorAll("#odRows tr")].map(tr => [...tr.querySelectorAll("input")].map(i => i.value.trim()));
     const memo = v("odMemo");
-    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>注文書' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '</title><style>' +
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '注文書' + e(odShort(v("odTo"))) + '</title><style>' +
       '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:11pt;color:#000;margin:0;padding:14mm 16mm}' +
       'h1{text-align:center;font-size:17pt;font-weight:500;margin:0 0 14px}h1 span{border-bottom:1.5px solid #000;padding:0 4px}' +
       '.hd{display:flex;align-items:flex-start;gap:16px}.to{font-size:14pt;flex:0 0 auto;margin-top:4px}' +
@@ -4750,7 +4762,7 @@
     });
     while (lines.length < 30) lines.push(["", "", "", "", "", "", ""]);
     const td = (c, cls) => '<td' + (cls ? ' class="' + cls + '"' : "") + '>' + (String(c).startsWith("<small>") ? c : e(c)) + '</td>';
-    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>注文書' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '</title><style>' +
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '注文書東洋</title><style>' +
       '@page{size:A4 portrait;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:10.5pt;color:#000;margin:0;padding:14mm 14mm}' +
       '.to{font-size:11pt;margin-bottom:10px}.r{text-align:right;line-height:1.7}.lead{margin:14px 0 2px}' +
       'table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #000;height:18.5px;padding:0 4px;font-size:10pt;white-space:nowrap;overflow:hidden}' +
