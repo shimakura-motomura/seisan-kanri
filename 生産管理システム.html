@@ -3257,6 +3257,12 @@
     }
     return { json: async () => (last && last.message ? last : { result: "error", message: "GASから保存の返事が来ませんでした。もう一度押してください" }) };
   }
+  // 書類の印刷:Noto Sans JPの読み込みを待ってから印刷する(最長3秒。読めなければそのまま印刷)
+  function pfWait(fr, go) {
+    const d = fr.contentDocument;
+    Promise.race([d.fonts && d.fonts.ready ? d.fonts.ready.then(() => d.fonts.load('500 12pt "Noto Sans JP"', "あ")) : Promise.resolve(), new Promise(ok => setTimeout(ok, 3000))])
+      .catch(() => { }).then(() => setTimeout(go, 150));
+  }
   function bgSave(label, fn, onFail) {
     bgN++; bgBadge();
     return Promise.resolve().then(fn)
@@ -4658,8 +4664,8 @@
     if (!date) { alert("日付を 2026/12/4 のように入れてください"); return; }
     const rows = [...document.querySelectorAll("#odRows tr")].map(tr => [...tr.querySelectorAll("input")].map(i => i.value.trim()));
     const memo = v("odMemo");
-    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>注文書' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '</title><style>' +
-      '@page{size:A4 landscape;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:11pt;color:#000;margin:0;padding:14mm 16mm}' +
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>注文書' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '</title><style>' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:11pt;color:#000;margin:0;padding:14mm 16mm}' +
       'h1{text-align:center;font-size:17pt;font-weight:500;margin:0 0 14px}h1 span{border-bottom:1.5px solid #000;padding:0 4px}' +
       '.hd{display:flex;align-items:flex-start;gap:16px}.to{font-size:14pt;flex:0 0 auto;margin-top:4px}' +
       '.memo{flex:1;margin:0 20px;border:1px solid #d00;padding:6px 10px;font-size:10pt;text-align:center;white-space:pre-wrap;line-height:1.5;min-height:60px}.sp{flex:1}' +
@@ -4677,7 +4683,7 @@
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
     // 注文日を記録(裏で保存)
     const ds = date.y + "/" + date.m + "/" + date.d, src = od.src.slice();
     const olds = src.map(o => o.get("注文日"));
@@ -4744,11 +4750,11 @@
     });
     while (lines.length < 30) lines.push(["", "", "", "", "", "", ""]);
     const td = (c, cls) => '<td' + (cls ? ' class="' + cls + '"' : "") + '>' + (String(c).startsWith("<small>") ? c : e(c)) + '</td>';
-    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>注文書' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '</title><style>' +
-      '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:10.5pt;color:#000;margin:0;padding:14mm 14mm}' +
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>注文書' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '</title><style>' +
+      '@page{size:A4 portrait;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:10.5pt;color:#000;margin:0;padding:14mm 14mm}' +
       '.to{font-size:11pt;margin-bottom:10px}.r{text-align:right;line-height:1.7}.lead{margin:14px 0 2px}' +
       'table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #000;height:18.5px;padding:0 4px;font-size:10pt;white-space:nowrap;overflow:hidden}' +
-      'th{font-weight:400;text-align:left}td.c{text-align:right}td small{font-size:6.5pt}.lg{margin-top:4px;font-size:9.5pt;line-height:1.6;white-space:pre-wrap}</style></head><body>' +
+      'th{font-weight:500;text-align:left}td.c{text-align:right}td small{font-size:6.5pt}.lg{margin-top:4px;font-size:9.5pt;line-height:1.6;white-space:pre-wrap}</style></head><body>' +
       '<div class="to">' + e(v("gsTo")) + '</div><div class="r">' + date.y + "/" + date.m + "/" + date.d + '<br>' + e(v("gsFrom")) + '</div>' +
       '<div class="lead">いつもお世話になっております。下記の通り注文いたします。</div>' +
       '<table><colgroup><col style="width:9%"><col style="width:6%"><col style="width:12%"><col style="width:20%"><col style="width:14%"><col style="width:10%"><col style="width:29%"></colgroup>' +
@@ -4759,7 +4765,7 @@
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
     // 注文日を記録(まだ注文日が無い行だけ。注文済みの行は最初の注文日を残す)
     const ds = date.y + "/" + date.m + "/" + date.d, src = gs.src.filter(o => !String(o.get("注文日") || "").trim());
     document.getElementById("gsOverlay").hidden = true;
@@ -4825,10 +4831,10 @@
     // PDFに保存するときのファイル名:搬入日(yymmdd)＋現場名＋車両(今までの付け方)＋印
     const r0 = irRow, dd = tsCalDate(r0.dateFull || (r0.date ? ich2NormalizeDateInput(r0.date) : ""));
     const fname = (dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + String(r0.site || "") + String(val.vclass || r0.vclass || "") + (stamp ? "_" + stamp : "");
-    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + e(fname.replace(/[\\/:*?"<>|\s　]+/g, "")) + '</title><style>' +
-      '@page{size:A4 landscape;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:14mm 22mm 10mm}' +
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>' + e(fname.replace(/[\\/:*?"<>|\s　]+/g, "")) + '</title><style>' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;color:#000;margin:0;padding:14mm 22mm 10mm}' +
       '.to{font-size:15pt}.fx{display:flex;justify-content:space-between;font-size:10pt;margin-top:4px}h1{text-align:center;font-size:18pt;margin:6px 0 4px}h1 span{border-bottom:2px solid #000}' +
-      '.lead{font-size:10pt;margin-bottom:2px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;font-size:12pt;height:24px;padding:1px 6px;font-weight:400}' +
+      '.lead{font-size:10pt;margin-bottom:2px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;font-size:12pt;height:24px;padding:1px 6px;font-weight:500}' +
       'th{width:18%;text-align:center}td{white-space:pre-wrap}tr.b td,tr.b th{height:64px}.ft{display:flex;justify-content:space-between;margin-top:4px;font-size:9.5pt}.ft .me{text-align:right;line-height:1.7}' +
       '.hl{display:inline-block;border:2.5pt solid #000;padding:0 6px;font-weight:700;color:#c00}.old{font-size:9pt;margin-left:8px}h1{position:relative}' +
       '.st{position:absolute;right:0;top:-4px;border:4pt double #c00;color:#c00;font-size:22pt;font-weight:800;padding:0 14px;letter-spacing:4px;transform:rotate(-4deg)}' +
@@ -4843,13 +4849,13 @@
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
     // Chromeの「PDFに保存」は、画面全体の題名をファイル名に使うので、印刷の間だけ題名をファイル名にしておく
     const pageTitle = document.title, pdfName = fname.replace(/[\\/:*?"<>|\s　]+/g, "");
-    setTimeout(() => {
+    pfWait(fr, () => {
       document.title = pdfName;
       const back = () => { document.title = pageTitle; };
       fr.contentWindow.addEventListener("afterprint", back);
       fr.contentWindow.focus(); fr.contentWindow.print();
       setTimeout(back, 60000); setTimeout(() => fr.remove(), 60000);
-    }, 300);
+    });
     // 依頼日を記録(裏で保存)
     const row = irRow, ds = g("irDate"), old = row.irai;
     const oldSnap = row.iraiSnap; row.iraiSnap = JSON.stringify({ date: ds, to: g("irTo"), stamp, val });   // 送った内容を覚えておく(次に開いたとき、変わった欄がわかる)
@@ -4919,19 +4925,19 @@
     };
     const kinds = [1, 2, 3].filter(k => document.getElementById("nhP" + k).checked);
     if (!kinds.length) { alert("印刷するものを選んでください"); return; }
-    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>納品書</title><style>' +
-      '@page{size:A4 landscape;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0}section{padding:14mm 16mm 0;height:210mm;box-sizing:border-box;page-break-after:always}section:last-child{page-break-after:auto}' +
-      'h1{text-align:center;font-size:17pt;font-weight:400;margin:0 0 14px}.hd{display:flex;justify-content:space-between;align-items:flex-start}.lf{width:270px;font-size:10.5pt}' +
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>納品書</title><style>' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;color:#000;margin:0}section{padding:14mm 16mm 0;height:210mm;box-sizing:border-box;page-break-after:always}section:last-child{page-break-after:auto}' +
+      'h1{text-align:center;font-size:17pt;font-weight:500;margin:0 0 14px}.hd{display:flex;justify-content:space-between;align-items:flex-start}.lf{width:270px;font-size:10.5pt}' +
       '.to{display:flex;justify-content:space-around;border-bottom:1px solid #000;padding:0 4px 1px}.ln{display:flex;border-bottom:1px solid #000;padding:1px 0}.lb{width:56px}.v{flex:1;text-align:center}.v.sm{font-size:6.5pt;align-self:center}' +
       '.lead{margin-top:18px}.me{font-size:7.5pt;line-height:1.55;width:170px;padding-top:2px}.me .co{font-size:9.5pt}.me2{font-size:8.5pt;padding-top:68px;width:auto}' +
-      'table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:16px}th,td{border-left:1px solid #000;border-right:1px solid #000;font-size:10.5pt;font-weight:400;text-align:center;height:23px;padding:0 4px;white-space:nowrap;overflow:hidden}' +
+      'table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:16px}th,td{border-left:1px solid #000;border-right:1px solid #000;font-size:10.5pt;font-weight:500;text-align:center;height:23px;padding:0 4px;white-space:nowrap;overflow:hidden}' +
       'th{border:1px solid #000;background:#d9d9d9}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.it td{border-bottom:0}tr:last-child td{border-bottom:1.5px solid #000}tr.tt td{border-bottom:0}tr.t0 td{border-top:1px solid #000}table{border:1.5px solid #000}' +
       '</style></head><body>' + kinds.map(page).join("") + '</body></html>';
     const fr = document.createElement("iframe");
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
   }
   (function () {
     document.getElementById("nhCloseBtn").addEventListener("click", () => { document.getElementById("nhOverlay").hidden = true; });
@@ -5178,8 +5184,8 @@
     const nameLines = name.split(/[\s　]+/).filter(Boolean);
     const rows = g.lines.slice();
     while (rows.length < 12) rows.push(null);
-    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>納品書' + String(g.d.y).slice(2) + String(g.d.m).padStart(2, "0") + String(g.d.d).padStart(2, "0") + '</title><style>' +
-      '@page{size:A4 landscape;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:11pt;color:#000;margin:0;padding:14mm 16mm}' +   // 余白0にすると、日付やURL(ヘッダー・フッター)が印刷されない
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>納品書' + String(g.d.y).slice(2) + String(g.d.m).padStart(2, "0") + String(g.d.d).padStart(2, "0") + '</title><style>' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:11pt;color:#000;margin:0;padding:14mm 16mm}' +   // 余白0にすると、日付やURL(ヘッダー・フッター)が印刷されない
       'h1{text-align:center;font-size:17pt;font-weight:500;margin:0 0 18px}h1 span{border-bottom:1.5px solid #000;padding:0 4px}' +
       '.to{font-size:14pt;margin:0 0 6px}.from{text-align:right;line-height:2}.lead{margin:6px 0 4px}' +
       'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;height:24px;padding:0 6px;font-size:10.5pt;white-space:nowrap;overflow:hidden}' +
@@ -5193,7 +5199,7 @@
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
   }
   // ---- 請求書Excel(ひな形に書き込む) ----
   function ksLoadJsZip() {
@@ -5904,8 +5910,8 @@
     const e = s => ich2Esc(s == null ? "" : s);
     const list = [...document.querySelectorAll("#envBody tr")].map(tr => [tr.querySelector(".env-to").value.trim(), tr.querySelector(".env-site").value.trim()]).filter(x => x[0] || x[1]);
     if (!list.length) return;
-    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>封筒</title><style>' +
-      '@page{size:120mm 235mm;margin:0}body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-size:16pt;color:#000}' +
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>封筒</title><style>' +
+      '@page{size:120mm 235mm;margin:0}body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:16pt;color:#000}' +
       '.pg{width:120mm;height:235mm;box-sizing:border-box;padding:46mm 18mm 0 18mm;page-break-after:always;position:relative}.pg:last-child{page-break-after:auto}' +
       '.l{height:18mm;display:flex;align-items:center;white-space:nowrap}.c{justify-content:center}.r{justify-content:flex-end}</style></head><body>' +
       list.map(([to, site]) => '<div class="pg"><div class="l">' + e(to) + '御中</div><div class="l c">' + e(site) + '</div><div class="l r">納品書在中</div></div>').join("") + '</body></html>';
@@ -5913,7 +5919,7 @@
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
     document.getElementById("envOverlay").hidden = true;
   }
 
@@ -5941,7 +5947,7 @@
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(skkScheduleHtml()); fr.contentDocument.close();
-    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+    pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
   }
 
   async function skkLoadList() {
@@ -6028,11 +6034,11 @@
     const groups = new Map();
     fixed.forEach(r => { const k = (String(r.loadDate || "").match(/\d{1,2}\/\d{1,2}/) || [r.loadDate || "積込日未定"])[0]; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const nd = new Date();
-    let h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>入出庫予定表</title><style>' +
-      '@page{size:A4 portrait;margin:0}body{font-family:"Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:16mm 14mm;font-size:7.5pt}' +
-      'h1{font-size:12pt;margin:0;text-align:center;text-decoration:underline;font-weight:400}.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;margin-bottom:12px}.rt{text-align:right;font-size:6.5pt;line-height:1.5;padding-top:14px}' +
+    let h = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>入出庫予定表</title><style>' +
+      '@page{size:A4 portrait;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;color:#000;margin:0;padding:16mm 14mm;font-size:7.5pt}' +
+      'h1{font-size:12pt;margin:0;text-align:center;text-decoration:underline;font-weight:500}.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;margin-bottom:12px}.rt{text-align:right;font-size:6.5pt;line-height:1.5;padding-top:14px}' +
       '.g{margin:12px 0 0;font-size:7pt}table{width:96%;margin:1px 0 0 2%;border-collapse:collapse;table-layout:fixed}' +
-      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:400}th{background:#d9d9d9;border-bottom:.6pt solid #000}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.hn td{border-bottom:0}tr.nt td{height:9pt;font-size:6.5pt}' +
+      'th,td{border:0;border-bottom:.6pt solid #000;padding:0 4px;font-size:7pt;height:11pt;white-space:nowrap;overflow:hidden;text-align:center;font-weight:500}th{background:#d9d9d9;border-bottom:.6pt solid #000}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.hn td{border-bottom:0}tr.nt td{height:9pt;font-size:6.5pt}' +
       '.y{margin-top:24px}.y div{margin:1px 0;font-size:7pt}.none{color:#666;font-size:7pt;margin-top:8px}</style></head><body>' +
       '<div class="hd"><span></span><h1>入出庫予定表</h1><div class="rt"><div class="dt">' + nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + '</div><div class="fc">草加工場</div></div></div>';
     if (!groups.size) h += '<div class="none">確定した出荷はありません</div>';
