@@ -6094,7 +6094,7 @@
         rs.map(r => '<tr' + (r.note ? ' class="hn"' : "") + '><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td><td>' + e(r.site) + '</td><td>' + e(r.item) + '</td><td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td></tr>' +
           (r.note ? '<tr class="nt"><td></td><td></td><td></td><td>※' + e(r.note) + '</td><td></td><td></td></tr>' : "")).join("") + '</table>';   // 備考は、その行のすぐ下に1行
     });
-    if (yotei.length) h += '<div class="y">' + yotei.map(r => '<div>・' + [String(r.date || r.loadDate || "").replace(/\s*希望\s*$/, ""), r.site, r.item, r.note].filter(Boolean).map(e).join("　") + '</div>').join("") + '</div>';
+    if (yotei.length) h += '<div class="y">' + yotei.map(r => '<div>・' + [String(r.date || r.loadDate || "").replace(/\s*希望\s*$/, ""), r.time, r.site, r.item, r.note].filter(Boolean).map(e).join("　") + '</div>').join("") + '</div>';
     return h + '</body></html>';
   }
   function skkRenderSchedule() {
