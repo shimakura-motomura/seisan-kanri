@@ -4949,12 +4949,13 @@
     };
     for (let k = 0; k < 3; k++) {   // 式が式を写していることもあるので、数回くり返す
       read();
-      x = x.replace(/<c r="([A-Z]+\d+)"([^>]*?)>\s*<f(?:\s[^>]*)?>\$?([A-Z]+)\$?(\d+)<\/f>(?:<v>.*?<\/v>|<v\/>)?\s*<\/c>/g, (all, r, at, col, row) => {
+      x = x.replace(/<c r="([A-Z]+\d+)"([^>]*?)>\s*(<f(?:\s[^>]*)?>)(\$?[A-Z]+\$?\d+)<\/f>(?:<v>.*?<\/v>|<v\/>)?\s*<\/c>/g, (all, r, at, ftag, ref) => {
+        const mm = ref.match(/^\$?([A-Z]+)\$?(\d+)$/), col = mm[1], row = mm[2];   // <f t="shared" si="0" ref=…>のような式の印は、そのまま残す(消すとExcelが壊れたと言う)
         const src = val.get(col + row);
         if (src === "shared" || src === undefined) return all;
         const a = at.replace(/\s+t="[^"]*"/, "");
-        if (src === null) return '<c r="' + r + '"' + a + '><f>' + col + row + '</f><v>0</v></c>';
-        return '<c r="' + r + '"' + a + (src.s ? ' t="str"' : "") + '><f>' + col + row + '</f><v>' + src.v + '</v></c>';
+        if (src === null) return '<c r="' + r + '"' + a + '>' + ftag + ref + '</f><v>0</v></c>';
+        return '<c r="' + r + '"' + a + (src.s ? ' t="str"' : "") + '>' + ftag + ref + '</f><v>' + src.v + '</v></c>';
       });
     }
     return x;
