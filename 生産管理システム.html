@@ -4991,7 +4991,10 @@
       const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const dd = tsCalDate(fjRow.date ? ich2NormalizeDateInput(fjRow.date) : "");
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = "送り状" + (dd ? String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + ".xlsx";
+      a.href = URL.createObjectURL(blob); // ファイル名は「yymmdd送状_顧客名」(着日=搬入日。顧客がなければ現場名。㈱・株式会社などは外す)
+      const nm = (String(g("client") || "").trim() || String(g("site") || "").trim()).replace(/株式会社|有限会社|合同会社|㈱|㈲|[(（]株[)）]|[(（]有[)）]/g, "").replace(/[\\/:*?"<>|\s　]+/g, "").slice(0, 20);
+      const ymd = dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "";
+      a.download = ymd + "送状" + (nm ? "_" + nm : "") + ".xlsx";
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       st.textContent = "Excelを作りました(ダウンロードフォルダ)";
       // 依頼日を記録(裏で保存)
