@@ -184,8 +184,8 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 .list td.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cfm-bg{position:fixed;inset:0;background:#fff;z-index:300;display:none;flex-direction:column}.cfm-bg.on{display:flex}
 .cfm-top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #d8dde3}.cfm-foot{display:flex;align-items:center;gap:12px;justify-content:flex-end;padding:8px 12px;border-top:1px solid #d8dde3;font-size:13px}
-.cfm-main{flex:1;display:grid;grid-template-columns:380px 1fr 1fr;min-height:0}
-.cfm-q{overflow:auto;border-right:1px solid #d8dde3;padding:4px}.cfm-q li{cursor:pointer}.cfm-q li.sel{outline:2px solid #e8a000;background:#fff8e1}.cfm-q .cfm li{flex-wrap:wrap}
+.cfm-main{flex:1;display:grid;grid-template-columns:420px 1fr 280px;min-height:0}.cfm-main.dxfbig{grid-template-columns:420px 1fr 1fr}
+.cfm-q{overflow:auto;border-right:1px solid #d8dde3;padding:4px}.cfm-q .cfm li{flex-wrap:wrap}
 .cfm-pane{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid #d8dde3}.cfm-ph{display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:13px;font-weight:700;background:#f3f5f7}.cfm-ph .pnav{margin-left:auto;font-weight:400}
 .cfm-view{flex:1;overflow:hidden;position:relative;background:#fafafa;cursor:grab}.cfm-view .dxfsvg{width:100%;height:100%;display:block;background:#fff}
 .dxfsvg .ink{fill:none;stroke:#333;stroke-width:1}.dxfsvg .ink line,.dxfsvg .ink polyline,.dxfsvg .ink circle,.dxfsvg .ink polygon{vector-effect:non-scaling-stroke}.dxfsvg .ink text{fill:#222;stroke:none;font-family:sans-serif}.dxfsvg .ink polygon.fill{fill:#333}
@@ -196,14 +196,14 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 .fld input.chkng,.fld select.chkng{border:2px solid #b42318;background:#fdf2f1}
 .cfm{list-style:none;margin:6px 0;padding:0}.cfm li{display:flex;gap:8px;align-items:flex-start;padding:5px 6px;border-bottom:1px solid #e3e6ea;font-size:13px}
 .cfm li b{flex:0 0 74px;font-size:11px;padding:1px 4px;text-align:center;border-radius:2px}.cfm li b.k1{background:#b42318;color:#fff}.cfm li b.k2{background:#fff2d6;color:#9a5b00}.cfm li b.k3{background:#e8eef5;color:#1f3a5f}
-.cfm li.done{color:#888}.cfm li input{margin-top:3px}.cfm li b.k4{background:#1f3a5f;color:#fff}.cfm button.mini.on{background:#1a7f37;color:#fff;border-color:#1a7f37}
+.cfm li.done{color:#888}.cfm li input{margin-top:3px}.cfm li b.k4{background:#1f3a5f;color:#fff}.cfm li b.k5{background:#e6f0fa;color:#1f3a5f}.cfm ul.kime{margin:4px 0 0 18px;padding:0}.cfm ul.kime li{display:list-item;padding:1px 0;border:none;cursor:default}.cfm button.mini.on{background:#1a7f37;color:#fff;border-color:#1a7f37}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 13:25</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 14:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -237,13 +237,15 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 <div class="modal-bg" id="memoModal">
   <div class="modal">
     <h3>修正メモ</h3>
-    <p class="note" style="margin-top:0">「これはこうする」「これが正しい」を書きためて、「まとめてコピー」でClaudeに貼り付けてください。</p>
+    <p class="note" style="margin-top:0">補正の指示が来たとき・アプリの間違いに気づいたときに書いてください。月に1回「まとめてコピー」でClaudeに貼り付けます（下の「直した記録」も一緒にコピーされます）。</p>
     <label class="fld" style="margin-top:8px"><span>どこについて</span><input id="memoTarget"></label>
     <label class="fld" style="margin-top:8px"><span>内容</span><textarea id="memoText" rows="4"></textarea></label>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
       <button class="btn" id="memoAdd">追加</button>
     </div>
     <div id="memoList" style="margin-top:12px"></div>
+    <h3 style="margin-top:14px">直した記録（DXFから読んだ値を人が直した所・自動）</h3>
+    <div id="fixList" style="max-height:220px;overflow:auto"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button class="btn" id="memoClose">閉じる</button>
       <button class="btn primary" id="memoCopy">まとめてコピー</button>
@@ -334,7 +336,7 @@ let S = {cases:{}, memos:[], made:{}};
 try{ const s = localStorage.getItem(KEY); if(s) S = Object.assign(S, JSON.parse(s)); }catch(e){}
 // ボイラー溶接士の表：資格・免許台帳（CA-08-20）を「台帳を読み込む」で読んだものを使う。読んでいなければ組み込みの表（2026-12-02 修正版）
 let WELDERS = (S.ledger && S.ledger.rows && S.ledger.rows.length) ? S.ledger.rows : WELDERS_BUILTIN;
-const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} if(typeof skQueueSave === 'function') skQueueSave(); };
+const save = () => { try{ if(typeof CUR !== 'undefined' && CUR && CUR.cx_dxf && typeof cxFixList === 'function') CUR.cx_fix = cxFixList(CUR); }catch(e){} try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} if(typeof skQueueSave === 'function') skQueueSave(); };
 const FILES = {};          // 添付ファイル（ブラウザを閉じると消える）
 
 /* ===================== 生産管理システムとのつなぎ（ミラー） =====================
@@ -1546,10 +1548,10 @@ async function pdfReadAuto(force){
 function cfmRefresh(){
   const el = document.getElementById('cfmBg'); refreshCfmHead();
   if(!el || !el.classList.contains('on')) return;
-  cfmQRender(); if(CFM.sel) cfmHighlight();
+  cfmQRender();
 }
 function refreshCfmHead(){ const el = document.getElementById('cfmState'); if(el) el.textContent = cfmStateText(); }
-function cfmStateText(){ const c = CUR || {}; return [(c._pdfBusy ? '図面PDFをAIで読んでいます…（' + Math.round((Date.now() - (c._pdfT0 || Date.now())) / 1000) + '秒）' : '') || (PDF_AI ? c.cx_pdf_state || (c.cx_pdf ? 'PDF：' + c.cx_pdf.name : '') : '') || (c.fileId ? 'PDF：製作図面（光った場所を、左のPDFでも目で見比べてください）' : 'PDF：製作手配一覧の「図」がないので、製作図面PDFは出せません'),
+function cfmStateText(){ const c = CUR || {}; return [(c._pdfBusy ? '図面PDFをAIで読んでいます…（' + Math.round((Date.now() - (c._pdfT0 || Date.now())) / 1000) + '秒）' : '') || (PDF_AI ? c.cx_pdf_state || (c.cx_pdf ? 'PDF：' + c.cx_pdf.name : '') : '') || (c.fileId ? 'PDF：製作図面（左の文を読んで、PDFで確かめてください）' : 'PDF：製作手配一覧の「図」がないので、製作図面PDFは出せません'),
   DXF_TXT[c.seiban] ? '' : (c.cx_dxf ? 'DXF：絵を出すには、DXFを読み込み直してください（ブラウザを閉じると絵は消えます）' : 'DXF：まだ読み込んでいません')].filter(Boolean).join('　'); }
 const pdfItem = k => { const x = PDF_AI && CUR && CUR.cx_pdf ? (CUR.cx_pdf.items || {})[k] : null; return x && typeof x === 'object' ? x : x == null ? null : {v:x}; };
 // 質問・知らせの行 → 図面のどこを光らせるか
@@ -1597,12 +1599,13 @@ function openCfm(){
       <span style="margin-left:auto"></span>${PDF_AI && CUR.fileId ? '<button class="btn small" id="cfmReread">PDFをAIで読み直す</button>' : ''}<button class="btn small" id="cfmClose">閉じる</button></div>
     <div class="cfm-main"><div class="cfm-q" id="cfmQ"></div>
       <div class="cfm-pane"><div class="cfm-ph">製作図面（PDF）<span class="pnav"><button class="mini" data-pg="-1">前のページ</button> <span id="pdfPg"></span> <button class="mini" data-pg="1">次のページ</button></span></div><div class="cfm-view" id="pdfView"><div class="note" style="padding:20px">読み込み中…</div></div></div>
-      <div class="cfm-pane"><div class="cfm-ph">図面（DXF）<span class="pnav"><button class="mini${CFM.sp === 'model' ? ' on' : ''}" data-sp="model">図</button> <button class="mini${CFM.sp === 'paper' ? ' on' : ''}" data-sp="paper">表・枠</button> <button class="mini" id="dxfFit">全体</button></span></div><div class="cfm-view" id="dxfView"></div></div></div>
+      <div class="cfm-pane"><div class="cfm-ph">DXF（読んだ根拠）<span class="pnav"><button class="mini" id="dxfBig">大きく</button> <button class="mini${CFM.sp === 'model' ? ' on' : ''}" data-sp="model">図</button> <button class="mini${CFM.sp === 'paper' ? ' on' : ''}" data-sp="paper">表・枠</button> <button class="mini" id="dxfFit">全体</button></span></div><div class="cfm-view" id="dxfView"></div></div></div>
     <div class="cfm-foot"><span id="cfmLeft"></span><button class="btn primary" id="cfmGo">決定して申請書を作る</button></div>`;
   el.querySelector('#cfmClose').onclick = () => { el.classList.remove('on'); renderStep(); };
   const rr = el.querySelector('#cfmReread'); if(rr) rr.onclick = () => pdfReadAuto(true);
-  el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { CFM.sp = b.dataset.sp; el.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); dxfShow(); cfmHighlight(); });
-  el.querySelector('#dxfFit').onclick = () => { dxfShow(); cfmHighlight(true); };
+  el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { CFM.sp = b.dataset.sp; el.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); dxfShow(); });
+  el.querySelector('#dxfFit').onclick = () => { dxfShow(); };
+  el.querySelector('#dxfBig').onclick = e => { const m = el.querySelector('.cfm-main'), big = m.classList.toggle('dxfbig'); e.target.textContent = big ? '小さく' : '大きく'; dxfShow(); };
   el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { if(!PDFV.doc) return; PDFV.page = Math.min(PDFV.doc.numPages, Math.max(1, PDFV.page + +b.dataset.pg)); pdfShow(); });
   el.querySelector('#cfmGo').onclick = () => { if(cfmLeftCount()) return alert('まだ確認していない行があります（左の一覧）'); CUR.cx_checked = true; save(); el.classList.remove('on'); STEP = STEPS.length - 1; renderStep(); toast('確認しました。申請書を作ります'); };
   cfmQRender(); dxfShow(); pdfOpen();
@@ -1612,10 +1615,10 @@ function cfmLeftCount(){ const R = runCalc(CUR), L = cxConfirmList(R), ack = CUR
 function cfmQRender(){
   const box = document.getElementById('cfmQ'); if(!box) return;
   const R = runCalc(CUR), L = cxConfirmList(R), ack = CUR.cx_ack || {};
-  box.innerHTML = `${cxQuestionsHtml()}<ul class="cfm">${L.map(x => `<li class="${ack[x.id] ? 'done' : ''}" data-row="${x.id}" data-k="${esc(x.k || '')}"><input type="checkbox" data-ack="${x.id}"${ack[x.id] ? ' checked' : ''}><b class="k${x.lv}">${x.tag}</b><span>${esc(x.msg)}</span></li>`).join('')}</ul>`;
-  box.querySelectorAll('ul.cfm li').forEach((li, i) => { const id = li.dataset.row || (cxQuestionsHtml.Q[i] || {}).id; li.dataset.row = id; li.onclick = e => { if(e.target.closest('button,input')) return; CFM.sel = {id, k:li.dataset.k || ''}; box.querySelectorAll('li').forEach(x => x.classList.toggle('sel', x === li)); cfmHighlight(true); }; if(CFM.sel && CFM.sel.id === id) li.classList.add('sel'); });
+  box.innerHTML = `${cxQuestionsHtml()}<ul class="cfm">${L.map(x => `<li class="${ack[x.id] ? 'done' : ''}" data-row="${x.id}" data-k="${esc(x.k || '')}"><input type="checkbox" data-ack="${x.id}"${ack[x.id] ? ' checked' : ''}><b class="k${x.lv}">${x.tag}</b>${cfmMsgHtml(x)}</li>`).join('')}</ul>`;
+  // 光らせる機能はやめた（2026-12-14）：文章を読んで、PDFを目で確かめる
   const n = cfmLeftCount(), lf = document.getElementById('cfmLeft'), go = document.getElementById('cfmGo');
-  if(lf) lf.textContent = n ? `残り ${n} 行。左の行を選ぶと、両方の図面のその場所が光ります。` : 'すべて確認しました。';
+  if(lf) lf.textContent = n ? `残り ${n} 行。左の文を読んで、真ん中の製作図面（PDF）で確かめてください。` : 'すべて確認しました。';
   if(go) go.disabled = !!n;
 }
 function dxfShow(){
@@ -1700,13 +1703,19 @@ function panZoom(view, kind){
 }
 
 /* 確認すること：つじつま確認（赤）・図面を読んだときの注意（黄）・計算の注意（青）。1つずつチェックしないと「確認した」にできない */
+const KIME_RE = /ボルト材料が図面に書いてない|^ふた板は SUS.*(の埋込み|板貼り)|ネック厚さは、ノズル表の「Sch|^熱源が高温水なので|継目無（-S）か溶接（-A）かが図面にない|^ふた板の材料が仕様欄にないので/;
+const cfmMsgHtml = x => x.items ? `<span>図面に書いていないので、決まりどおりにしたこと（読んで、図面に別の指定がなければチェック）<ul class="kime">${x.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></span>` : `<span>${esc(x.msg)}</span>`;
 function cxConfirmList(R){
   const L = [];
   (R.chk || []).forEach(c => L.push({lv:1, tag:'つじつま', msg:c.msg, k:c.k}));
   const qk = new Set(['cx_cv_t','cx_ts_t','len_hi','len_src','cx_co_mat','cx_sf_face']);
   pdfCompare(CUR).filter(c => !qk.has(c.k) && !/の個数：/.test(c.msg)).forEach(c => L.push({lv:1, tag:'PDF', msg:c.msg, k:c.k}));
   // 質問で聞く所（本体フランジの座、圧力計口などの側）の注意は、質問と重なるので出さない
-  ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので/.test(w)).forEach(w => L.push({lv:2, tag:'図面', msg:w}));
+  // 決め事（図面に書いていないので決まりどおりにしたこと）は1行にまとめて、チェックは1回（2026-12-14）。図面から読んで判断したことは1行ずつ
+  const kime = [];
+  ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので/.test(w)).forEach(w => {
+    if(KIME_RE.test(w)) kime.push(w.replace(/\s*図面で確かめてください。?/g, '').trim()); else L.push({lv:2, tag:'図面', msg:w}); });
+  if(kime.length) L.push({lv:5, tag:'決め事', msg:'図面に書いていないので、決まりどおりにしたこと：' + kime.join(' ／ '), items:kime});
   (R.err || []).forEach(w => L.push({lv:3, tag:'計算', msg:w}));
   L.forEach(x => { let h = 0; for(const ch of x.tag + x.msg) h = (h * 31 + ch.charCodeAt(0)) | 0; x.id = 'a' + (h >>> 0).toString(36); });
   return L;
@@ -1718,7 +1727,7 @@ function cxConfirmHtml(){
   return `<h3 style="margin:14px 0 4px;font-size:15px">確認すること ${L.length ? `<span class="tag ${left ? 'need' : 'okk'}">${left ? `残り ${left}` : 'すべて確認済み'}</span>` : ''}</h3>
     ${cxQuestionsHtml()}
     ${nR ? `<p class="st warn" style="margin:4px 0">赤の「つじつま」は、読んだ値どうし・規格の表とのつじつまが合わない所です。読み違いのおそれが高いので、必ず図面で確かめてください（入力欄も赤枠になっています）。</p>` : ''}
-    ${L.length ? `<ul class="cfm">${L.map(x => `<li class="${ack[x.id] ? 'done' : ''}"><input type="checkbox" data-ack="${x.id}"${ack[x.id] ? ' checked' : ''}><b class="k${x.lv}">${x.tag}</b><span>${esc(x.msg)}</span></li>`).join('')}</ul>` : '<p class="note">知らせはありません。</p>'}
+    ${L.length ? `<ul class="cfm">${L.map(x => `<li class="${ack[x.id] ? 'done' : ''}"><input type="checkbox" data-ack="${x.id}"${ack[x.id] ? ' checked' : ''}><b class="k${x.lv}">${x.tag}</b>${cfmMsgHtml(x)}</li>`).join('')}</ul>` : '<p class="note">知らせはありません。</p>'}
     <p class="note">「質問」は、図面のその1か所を見て、合っていれば「はい」、違えば正しい値を入れてください（入力欄に入ります）。そのほかの行は、図面で確かめたら左のチェックを入れてください。入力欄のラベルの「図」は図面から読んだ値（マウスを当てると根拠）、「手」は読んだあと手で変えた値です。</p>
     <p style="margin-top:10px"><label${left ? ' style="color:#888"' : ''}><input type="checkbox" data-k="cx_checked"${CUR.cx_checked ? ' checked' : ''}${left ? ' disabled' : ''}> 図面と見比べて確認した${left ? `（上の ${left} 行を確かめるとチェックできます）` : ''}</label></p>`;
 }
@@ -2762,9 +2771,17 @@ function dxfImport(file){
   };
   rd.readAsArrayBuffer(file);
 }
+// 直した記録：DXFから読んだ値を人が直した所（アプリの読み違いの記録）。申請作業シートに案件と一緒に残る。月に1回まとめてClaudeに渡す（2026-12-14）
+function cxFixList(c){ const v = (c.cx_dxf || {}).val || {};
+  return Object.keys(v).filter(k => k[0] !== '_' && String(c[k] ?? '').trim() !== String(v[k] ?? '').trim()).map(k => ({k, label:DXF_LAB[k] || k, dxf:String(v[k] ?? ''), now:String(c[k] ?? '')})); }
+function fixAll(){ const out = [];
+  Object.entries(S.cases || {}).forEach(([sb, c]) => { (c.cx_fix || []).forEach(f => out.push({sb, ...f, file:(c.cx_dxf || {}).name || ''}));
+    (c.cx_memo || []).forEach(m => out.push({sb, memo:m.text, at:m.at})); });
+  return out; }
+const DXF_LAB = {cx_cv_sus:'ふた板 ステンレス（埋込み・SUS板貼り）',len_hi:'明細書 胴の長さ 被加熱',len_src:'明細書 胴の長さ 熱源',cx_P_hi:'最高使用圧力 被加熱',cx_P_src:'最高使用圧力 熱源',cx_hyd_hi:'水圧試験圧力 被加熱',cx_hyd_src:'水圧試験圧力 熱源',cx_sh_hi_mat:'胴 被加熱 材料',cx_sh_hi_Do:'胴 被加熱 外径',cx_sh_hi_t:'胴 被加熱 板厚',cx_sh_hi_basis:'胴 被加熱 計算基準',cx_sh_src_mat:'胴 熱源 材料',cx_sh_src_Do:'胴 熱源 外径',cx_sh_src_t:'胴 熱源 板厚',cx_sh_src_basis:'胴 熱源 計算基準',cx_hd_mat:'鏡 材料',cx_hd_t:'鏡 板厚',cx_hd2_mat:'鏡（被加熱）材料',cx_hd2_t:'鏡（被加熱）板厚',cx_hd2_Do:'鏡（被加熱）外径',cx_ts_mat:'管板 材料',cx_ts_t:'管板 厚さ',cx_cv_t:'ふた板 厚さ',cx_sf_face:'本体フランジ 座（FF/RF）',cx_ts_layout:'管の並び',cx_ts_nC:'外周の数',cx_ts_space:'すき間',cx_cv_mat:'ふた板 材料',cx_cv_in:'ふた板 SUS板の厚さ',cx_cv_face:'ふた板の座（SUS板貼り）',cx_sf_std:'本体フランジ 規格',cx_sf_A:'本体フランジ 呼び径',cx_sf_n:'ボルト本数',cx_sf_M:'ボルト径',cx_ts_Pt:'管のピッチ',cx_ts_dout:'管の外径',cx_co_mat:'コイル 材料',cx_co_Do:'コイル 外径',cx_co_t:'コイル 厚さ',cx_co_R:'コイル 曲げ半径',cx_sv_kW:'交換熱量',cx_sv_Tw:'温水出口温度',cx_sv_kind:'安全装置の種類',cx_sv_size:'安全弁の呼び径'};
 function dxfReportHtml(){
   const d = CUR.cx_dxf; if(!d) return '';
-  const lab = {cx_cv_sus:'ふた板 ステンレス（埋込み・SUS板貼り）',len_hi:'明細書 胴の長さ 被加熱',len_src:'明細書 胴の長さ 熱源',cx_P_hi:'最高使用圧力 被加熱',cx_P_src:'最高使用圧力 熱源',cx_hyd_hi:'水圧試験圧力 被加熱',cx_hyd_src:'水圧試験圧力 熱源',cx_sh_hi_mat:'胴 被加熱 材料',cx_sh_hi_Do:'胴 被加熱 外径',cx_sh_hi_t:'胴 被加熱 板厚',cx_sh_hi_basis:'胴 被加熱 計算基準',cx_sh_src_mat:'胴 熱源 材料',cx_sh_src_Do:'胴 熱源 外径',cx_sh_src_t:'胴 熱源 板厚',cx_sh_src_basis:'胴 熱源 計算基準',cx_hd_mat:'鏡 材料',cx_hd_t:'鏡 板厚',cx_hd2_mat:'鏡（被加熱）材料',cx_hd2_t:'鏡（被加熱）板厚',cx_hd2_Do:'鏡（被加熱）外径',cx_ts_mat:'管板 材料',cx_ts_t:'管板 厚さ',cx_cv_t:'ふた板 厚さ',cx_sf_face:'本体フランジ 座（FF/RF）',cx_ts_layout:'管の並び',cx_ts_nC:'外周の数',cx_ts_space:'すき間',cx_cv_mat:'ふた板 材料',cx_cv_in:'ふた板 SUS板の厚さ',cx_cv_face:'ふた板の座（SUS板貼り）',cx_sf_std:'本体フランジ 規格',cx_sf_A:'本体フランジ 呼び径',cx_sf_n:'ボルト本数',cx_sf_M:'ボルト径',cx_ts_Pt:'管のピッチ',cx_ts_dout:'管の外径',cx_co_mat:'コイル 材料',cx_co_Do:'コイル 外径',cx_co_t:'コイル 厚さ',cx_co_R:'コイル 曲げ半径',cx_sv_kW:'交換熱量',cx_sv_Tw:'温水出口温度',cx_sv_kind:'安全装置の種類',cx_sv_size:'安全弁の呼び径'};
+  const lab = DXF_LAB;
   return `<div class="card dxfrep"><h2>図面（DXF）から入った値 <span class="tag need">確認してください</span></h2>
     <p class="lead">${esc(d.name)}（${esc(d.at)}）から ${Object.keys(d.got).length} 項目とノズル ${d.n} 本を入れました。下の欄で値を図面と見比べてください。</p>
     <div class="dxfgrid">${Object.entries(d.got).map(([k, why]) => `<div><b>${esc(lab[k] || k)}</b>：${esc(CUR[k] ?? '')}<span>${esc(why)}</span></div>`).join('')}</div>
@@ -3426,16 +3443,21 @@ $('#wizClose').onclick = closeWiz;
 /* ===================== 修正メモ ===================== */
 function renderMemo(){
   $('#memoCount').textContent = S.memos.length;
+  { const F = fixAll().filter(f => !f.memo); const fl = $('#fixList');
+    if(fl) fl.innerHTML = F.length ? `<table class="list"><colgroup><col style="width:90px"><col style="width:200px"><col style="width:120px"><col style="width:120px"></colgroup><thead><tr><th>製造番号</th><th>項目</th><th>DXFの値</th><th>直した値</th></tr></thead><tbody>${F.map(f => `<tr><td>${esc(f.sb)}</td><td class="ell">${esc(f.label)}</td><td>${esc(f.dxf)}</td><td>${esc(f.now)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">まだありません。</p>'; }
   $('#memoList').innerHTML = S.memos.length ? `<table class="list"><colgroup><col style="width:160px"><col><col style="width:56px"></colgroup><tbody>${S.memos.map((m, i) => `<tr><td>${esc(m.target)}</td><td class="pre">${esc(m.text)}</td><td><button class="mini" data-mdel="${i}">削除</button></td></tr>`).join('')}</tbody></table>` : '<p class="src">まだメモはありません</p>';
 }
 function openMemo(target){ $('#memoTarget').value = target || ''; $('#memoText').value = ''; renderMemo(); $('#memoModal').classList.add('on'); }
 $('#memoFab').onclick = () => openMemo('');
 $('#wizMemo').onclick = () => openMemo(`${CUR ? CUR.seiban + '／' : ''}${STEPS[STEP]}`);
 $('#memoClose').onclick = () => $('#memoModal').classList.remove('on');
-$('#memoAdd').onclick = () => { const t = $('#memoText').value.trim(); if(!t) return toast('内容を書いてください'); S.memos.push({target:$('#memoTarget').value.trim() || 'その他', text:t}); save(); $('#memoText').value = ''; renderMemo(); toast('追加しました'); };
+$('#memoAdd').onclick = () => { const t = $('#memoText').value.trim(); if(!t) return toast('内容を書いてください'); S.memos.push({target:$('#memoTarget').value.trim() || 'その他', text:t}); if(CUR) (CUR.cx_memo = CUR.cx_memo || []).push({text:t, at:new Date().toLocaleString('ja-JP')}); save(); $('#memoText').value = ''; renderMemo(); toast('追加しました'); };
 $('#memoList').onclick = e => { const b = e.target.closest('button'); if(b && b.dataset.mdel !== undefined){ S.memos.splice(+b.dataset.mdel, 1); save(); renderMemo(); } };
 $('#memoCopy').onclick = async () => {
-  const t = '【一圧申請 試作3への修正メモ】\n' + S.memos.map((m, i) => `${i+1}. [${m.target}] ${m.text}`).join('\n');
+  const F = fixAll(), fx = F.filter(f => !f.memo), mm = F.filter(f => f.memo);
+  const t = '【一圧申請への修正メモ】\n' + S.memos.map((m, i) => `${i+1}. [${m.target}] ${m.text}`).join('\n')
+    + (fx.length ? '\n\n【直した記録（DXFから読んだ値を人が直した所）】\n' + fx.map(f => `${f.sb}　${f.label}（${f.k}）：DXF「${f.dxf}」→「${f.now}」　${f.file}`).join('\n') : '')
+    + (mm.length ? '\n\n【案件ごとのメモ（ほかのパソコンの分も含む）】\n' + mm.map(f => `${f.sb}（${f.at || ''}）：${f.memo}`).join('\n') : '');
   try{ await navigator.clipboard.writeText(t); toast('コピーしました'); }
   catch(e){ const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast('コピーしました'); }catch(e2){ toast('コピーできませんでした'); } ta.remove(); }
 };
