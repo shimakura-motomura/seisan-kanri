@@ -6308,8 +6308,8 @@
       return '<tr data-skkrow="' + r.rowIndex + '"' + (sel ? ' class="selected"' : "") + '>' +
         '<td class="ts3-chk"><input type="checkbox" data-skkrow="' + r.rowIndex + '"' + (sel ? " checked" : "") + '></td>' +
         '<td><span class="skk-st ' + (r.status === "確定" ? "ok" : "yo") + '">' + e(r.status) + '</span></td>' +
-        '<td>' + e(r.loadDate) + '</td><td><b>' + e(r.date) + '</b></td><td>' + e(r.time) + '</td>' +
-        '<td title="' + e(r.site + (r.seiban ? "\n製番:" + r.seiban : "")) + '"><b>' + e(r.site) + '</b></td><td title="' + e(r.item) + '">' + e(r.item) + '</td>' +
+        '<td>' + e(r.loadDate) + '</td><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td>' +
+        '<td title="' + e(r.site + (r.seiban ? "\n製番:" + r.seiban : "")) + '">' + e(r.site) + '</td><td title="' + e(r.item) + '">' + e(r.item) + '</td>' +
         '<td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td><td title="' + e(r.hired) + '">' + e(r.hired) + '</td>' +
         '<td class="r">' + (r.amount ? e(skkYen(r.amount)) : "") + '</td><td>' + e(r.driver) + '</td><td>' + e(r.plate) + '</td><td>' + e(r.phone) + '</td>' +
         '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e([r.irai ? r.irai + " に依頼書" : "", r.reported ? r.reported + " に報告" : ""].filter(Boolean).join(" / ")) + '">' + (r.irai ? (((irSnapOf(r) || {}).fax) ? '<b style="color:#1e7d3a" title="FAX済">✓</b>' : "✓") : "") + (r.reported ? "報" : "") + '</td></tr>';
