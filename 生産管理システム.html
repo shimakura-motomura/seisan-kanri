@@ -7028,7 +7028,8 @@
     document.getElementById("ktHeadTl").innerHTML = ktMonthHead();
     const rows = ktRows(), grid = ktGridHtml();
     const nMk = rows.filter(g => g.kind === "mk" && !g.plant).length, nPl = rows.filter(g => g.plant).length;
-    document.getElementById("ktCount").textContent = rows.length + "行" + (nMk || nPl ? "(うち" + [nMk ? "見込み" + nMk : "", nPl ? "プラント" + nPl : ""].filter(Boolean).join("・") + ")" : "");
+    const nHide = Object.keys(ktStore.mk).length - nMk - nPl;
+    document.getElementById("ktCount").textContent = rows.length + "行" + (nMk || nPl ? "(うち" + [nMk ? "見込み" + nMk : "", nPl ? "プラント" + nPl : ""].filter(Boolean).join("・") + ")" : "") + (nHide > 0 ? "　※表示の外に見込み・プラントが" + nHide + "件" : "");
     document.getElementById("ktTbody").innerHTML = rows.map((g, i) =>
       '<tr data-i="' + i + '"' + ktTrCls(g) + '>' +
       '<td title="' + e(g.noText) + '">' + ktNoCell(g) + '</td>' +
@@ -7080,6 +7081,10 @@
       const o = Object.assign({ plant: g.plant ? 1 : "", no: g.plant ? val("kt_no") : "", dept: val("kt_dept"), site: val("kt_site"), qty: val("kt_qty"), item: val("kt_item"), size: val("kt_size"), end: ktYmd(end), nouki: nk, note: val("kt_note") }, days);
       const id = g.id || ("M" + Date.now().toString(36));
       ktStore.mk[id] = o; ktSaveKey("mk:" + id, o);
+      document.getElementById("ktOverlay").hidden = true;
+      ktRender();
+      if (!ktShown.some(x => x.id === id)) alert("保存しました。ただ、今の表示の外なので見えません。\n部署:" + o.dept + "　検完(予定):" + o.end + "\n\n上の部署を「全部」にするか、▶ や「12か月」で期間を広げると出てきます。");
+      return;
     } else {
       const has = days.days || days.mat || days.nai || days.gai;
       if (has) ktStore.adj[g.key] = days; else delete ktStore.adj[g.key];
