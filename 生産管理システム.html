@@ -1728,7 +1728,7 @@
             <div class="ich2-edit-field"><label>TEL</label><input type="text" id="skkf-tel"></div>
             <div class="ich2-edit-field"><label>区分</label><select id="skkf-kubunH" data-skksel="kubunH"></select></div>
             <div class="ich2-edit-field"><label>傭車</label><input type="text" id="skkf-hired"></div>
-            <div class="ich2-edit-field s4"><label>住所</label><input type="text" id="skkf-addr"></div>
+            <div class="ich2-edit-field s4"><label>住所</label><div style="display:flex;gap:6px;"><input type="text" id="skkf-addr" style="flex:1;min-width:0;"><button type="button" id="skkf-soka" class="ich2-edit-cancel" style="flex:none;padding:0 12px;white-space:nowrap;" title="草加工場の住所・TEL・担当(本村)を入れます">草加工場</button></div></div>
             <div class="ich2-edit-field s2"><label>目的地(市区)</label><input type="text" id="skkf-dest"></div>
             <div class="ich2-edit-field s2"><label>製番(、で区切る)</label><input type="text" id="skkf-seiban"></div>
             <div class="ich2-edit-field"><label>営業(報告メールの宛先)</label><select id="skkf-eigyo"></select></div>
@@ -6306,6 +6306,14 @@
       if (!dst.value.trim() || dst.dataset.auto === "1") { dst.value = skkAddrToDest(e.target.value); dst.dataset.auto = "1"; }
     });
     document.getElementById("skkf-dest").addEventListener("input", e => { e.target.dataset.auto = ""; });
+    // 構内作業など: 草加工場の住所・TEL・担当を入れる
+    document.getElementById("skkf-soka").addEventListener("click", () => {
+      const ad = document.getElementById("skkf-addr");
+      ad.value = "〒340-0813 埼玉県八潮市木曽根906";
+      document.getElementById("skkf-tel").value = "048-996-7311";
+      document.getElementById("skkf-tanto").value = "本村";
+      ad.dispatchEvent(new Event("input"));
+    });
     // 製番を入れたら、営業が空なら一覧の担当者を入れる
     document.getElementById("skkf-seiban").addEventListener("change", e => {
       const sel = document.getElementById("skkf-eigyo"); if (sel.value) return;
