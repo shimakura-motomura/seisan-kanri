@@ -1764,6 +1764,7 @@
         <div class="ts3-seg" id="ktDept">
           <button type="button" class="active" data-dept="全部">全部</button>
           <button type="button" data-dept="第一">第一</button>
+          <button type="button" data-dept="ｺｲﾙ">ｺｲﾙ</button>
           <button type="button" data-dept="SUS">SUS</button>
           <button type="button" data-dept="杉原">杉原</button>
           <button type="button" data-dept="工藤">工藤</button>
@@ -6632,13 +6633,14 @@
   function ktYmd(d) { return d ? d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() : ""; }
   function ktAdd(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
   function ktNum(v) { const n = parseFloat(String(v == null ? "" : v).normalize("NFKC")); return isFinite(n) && n > 0 ? Math.round(n) : 0; }
-  // 部署: 第一(ｺｲﾙを含む)・SUS・杉原・工藤・他
+  // 部署: 第一・ｺｲﾙ・SUS・杉原・工藤・他
   function ktDept(v) {
     const s = String(v || "").normalize("NFKC");
     if (s.includes("杉")) return "杉原";
     if (s.includes("工藤")) return "工藤";
     if (s === "S" || s.toUpperCase().includes("SUS")) return "SUS";
-    if (s === "1" || s.includes("第一") || s.includes("第1") || s.includes("コイル")) return "第一";
+    if (s.includes("コイル")) return "ｺｲﾙ";
+    if (s === "1" || s.includes("第一") || s.includes("第1")) return "第一";
     return "他";
   }
   // 製作日数の自動: 小判・反応器・φ2000以上のオイルタンクは1か月(30日)、それ以外は2.5週(18日)
@@ -6849,7 +6851,7 @@
   // ---- 印刷(A4横1枚) ----
   function ktPrintHtml() {
     const e = ich2Esc, rows = ktRows(), n = ktState.months;
-    const title = ktState.dept === "全部" ? "生産工程予定" : (ktState.dept === "第一" ? "第一工場" : ktState.dept === "SUS" ? "SUS工場" : ktState.dept) + "生産工程予定";
+    const title = ktState.dept === "全部" ? "生産工程予定" : (ktState.dept === "第一" ? "第一工場" : ktState.dept === "SUS" ? "SUS工場" : ktState.dept === "ｺｲﾙ" ? "コイル" : ktState.dept) + "生産工程予定";
     const t = new Date();
     const rowH = Math.max(3.6, Math.min(6.2, 172 / Math.max(rows.length, 1)));
     const fs = rowH < 4.6 ? 6.5 : 8;
