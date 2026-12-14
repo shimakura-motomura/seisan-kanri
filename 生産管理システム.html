@@ -1670,13 +1670,18 @@
     <!-- 車両の報告文(顧客・営業へ) -->
     <div class="ich2-edit-overlay" id="repOverlay" hidden>
       <div class="ich2-edit-panel rep-panel" style="width:min(940px,96vw);max-height:92vh;display:flex;flex-direction:column;">
-        <div class="ich2-edit-head"><span class="ttl">車両の報告文</span><span class="sub">直してから「コピー」して、メールに貼り付けてください</span></div>
+        <div class="ich2-edit-head"><span class="ttl" id="repTtl">車両の報告文</span><span class="sub">直してから「コピー」して、メールに貼り付けてください</span></div>
         <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
           <div class="od-warn" id="repWarn" hidden></div>
           <div style="display:flex;gap:10px"><label class="od-memo-l" style="flex:1">宛先 <select id="repPick" style="font:inherit;font-size:12px;margin-left:6px;max-width:220px"><option value="">一覧から選ぶ...</option></select><input id="repTo" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
           <label class="od-memo-l" style="flex:1">CC<input id="repCc" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label></div>
           <label class="od-memo-l">件名<input id="repSubj" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
           <label class="od-memo-l">本文<textarea id="repText" rows="16" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.6;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></textarea></label>
+          <div id="repAttBox" style="margin-top:6px;border:1.5px dashed var(--color-neutral-400);padding:8px 10px;font-size:12px;display:flex;align-items:center;gap:10px;background:#fff;">
+            <b>添付</b><span id="repAttName" style="flex:1;color:#666;">送り状のPDFなどを、ここにドラッグ(またはボタンで選ぶ)。添付があると「メールを作成」で、添付つきのメールの下書きファイルができます</span>
+            <button type="button" class="ts3-btn" id="repAttPick">ファイルを選ぶ</button><button type="button" class="ts3-btn" id="repAttClear" hidden>外す</button>
+            <input type="file" id="repAttFile" hidden>
+          </div>
           <details id="repSigBox" style="margin-top:6px;font-size:12px;"><summary style="cursor:pointer;">署名(本文の最後に付けます。このパソコンにだけ保存)</summary>
             <textarea id="repSig" rows="6" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.5;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:4px;"></textarea>
             <button type="button" class="ts3-btn" id="repSigSave" style="margin-top:4px;">署名を保存して本文に付ける</button>
@@ -6082,10 +6087,23 @@
       document.getElementById("repStatus").textContent = "署名を保存しました";
     });
     document.getElementById("repText").addEventListener("input", () => { repBodyDirty = true; });
+    const attBox = document.getElementById("repAttBox");
+    ["dragenter", "dragover"].forEach(t => attBox.addEventListener(t, ev => { ev.preventDefault(); attBox.style.background = "#fff3ee"; }));
+    attBox.addEventListener("dragleave", () => { attBox.style.background = "#fff"; });
+    attBox.addEventListener("drop", ev => { ev.preventDefault(); attBox.style.background = "#fff"; const f = ev.dataTransfer.files && ev.dataTransfer.files[0]; if (f) repAttSet(f); });
+    document.getElementById("repAttPick").addEventListener("click", () => document.getElementById("repAttFile").click());
+    document.getElementById("repAttFile").addEventListener("change", ev => { const f = ev.target.files[0]; if (f) repAttSet(f); ev.target.value = ""; });
+    document.getElementById("repAttClear").addEventListener("click", () => { repAtt = null; repAttShow(); });
     document.getElementById("repMailBtn").addEventListener("click", () => {
       const v = id => document.getElementById(id).value.trim(), enc = encodeURIComponent;
       const to = v("repTo").split(/[,;、\s]+/).filter(Boolean).join(","), cc = v("repCc").split(/[,;、\s]+/).filter(Boolean).join(",");
       if (!to) { alert("宛先がありません。依頼書メールから作った出荷でない場合は、宛先を入れてください。"); return; }
+      if (repAtt) {   // 添付があるとき: 添付つきメールの下書きファイル(.eml)を作る。開くとOutlookで新しいメールになる
+        repMakeEml(to, cc, v("repSubj"), document.getElementById("repText").value, repAtt);
+        repCopy("repText", true);
+        document.getElementById("repStatus").textContent = "下書きファイルを保存しました。画面右上(または左下)のダウンロードから開くと、Outlookでメールが開きます";
+        return;
+      }
       location.href = "mailto:" + to + "?" + (cc ? "cc=" + enc(cc) + "&" : "") + "subject=" + enc(v("repSubj")) + "&body=" + enc(document.getElementById("repText").value);
       repCopy("repText", true);
     });
@@ -6133,8 +6151,42 @@
     // 依頼書メールから来ていない行は、営業欄の名前で宛先を入れておく
     const to = document.getElementById("repTo");
     const eg = r.eigyo || skkEigyoFromSeiban(r.seiban);
+    if (!to.value.trim() && (repIsOkurijo(r) || /日南/.test(String(r.site || "") + String(r.client || "")))) { const p = ps.find(p => p.g === "社外" && /日南/.test(p.n)); if (p) to.value = p.m; }
     if (!to.value.trim() && eg) { const k = String(eg).replace(/\s|様/g, ""); const p = ps.find(p => k && (p.n.replace(/\s/g, "").indexOf(k) === 0 || k.indexOf(p.n.split(/\s/)[0]) === 0)); if (p) to.value = p.m; }
     repRehead();
+  }
+  // ---- 添付つきメール(.eml の下書き) ----
+  let repAtt = null;   // {name, type, b64}
+  function repAttSet(f) {
+    if (f.size > 15 * 1024 * 1024) { alert("ファイルが大きすぎます(15MBまで)"); return; }
+    const rd = new FileReader();
+    rd.onload = () => { const u = String(rd.result); repAtt = { name: f.name, type: f.type || "application/octet-stream", b64: u.slice(u.indexOf(",") + 1) }; repAttShow(); };
+    rd.readAsDataURL(f);
+  }
+  function repAttShow() {
+    const n = document.getElementById("repAttName");
+    n.textContent = repAtt ? "📎 " + repAtt.name : "送り状のPDFなどを、ここにドラッグ(またはボタンで選ぶ)。添付があると「メールを作成」で、添付つきのメールの下書きファイルができます";
+    n.style.color = repAtt ? "#111" : "#666"; n.style.fontWeight = repAtt ? "700" : "400";
+    document.getElementById("repAttClear").hidden = !repAtt;
+  }
+  function repMakeEml(to, cc, subj, body, att) {
+    const b64u = t => btoa(unescape(encodeURIComponent(t)));
+    const wrap = t => t.replace(/.{1,76}/g, "$&\r\n");
+    const hdr = t => "=?UTF-8?B?" + b64u(t) + "?=";
+    const bd = "----=_skk" + Date.now().toString(36);
+    const eml = [
+      "To: " + to, cc ? "Cc: " + cc : null, "Subject: " + hdr(subj), "X-Unsent: 1", "MIME-Version: 1.0",
+      'Content-Type: multipart/mixed; boundary="' + bd + '"', "", "--" + bd,
+      "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body.replace(/\r?\n/g, "\r\n"))),
+      "--" + bd,
+      'Content-Type: ' + att.type + '; name="' + hdr(att.name) + '"', "Content-Transfer-Encoding: base64",
+      'Content-Disposition: attachment; filename="' + hdr(att.name) + '"', "", wrap(att.b64),
+      "--" + bd + "--", ""
+    ].filter(x => x !== null).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([eml], { type: "message/rfc822" }));
+    a.download = (subj.replace(/[\\/:*?"<>|【】\s　]+/g, "").slice(0, 30) || "メール") + ".eml";
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
   }
   function repOpen(r) {
     repRow = r;
@@ -6142,7 +6194,11 @@
     const lack = [["運転手", r.driver], ["車番", r.plate], ["携帯", r.phone]].filter(x => !String(x[1] || "").trim()).map(x => x[0]);
     const w = document.getElementById("repWarn"); w.textContent = lack.length ? "まだ入っていない項目があります:" + lack.join("・") + "(「編集」で入れてから作ると、文にも入ります)" : ""; w.hidden = !lack.length;
     const client = String(r.client || "").trim();
-    document.getElementById("repSubj").value = r.replySubj ? "RE: " + r.replySubj : "【車両情報】" + r.site + "　" + wd + "搬入分";
+    const okj = repIsOkurijo(r);
+    document.getElementById("repTtl").textContent = okj ? "送り状のメール" : "車両の報告文";
+    document.getElementById("repSubj").value = okj ? "【送り状】" + r.site + "　" + (r.loadDate || r.date || "") + "出荷分" : r.replySubj ? "RE: " + r.replySubj : "【車両情報】" + r.site + "　" + wd + "搬入分";
+    repAtt = null; repAttShow();
+    if (okj) w.hidden = true;
     document.getElementById("repTo").value = r.replyTo || ""; document.getElementById("repCc").value = r.replyCc || "";
     repFillPick(r);
     repBodyDirty = false;
@@ -6161,6 +6217,11 @@
       const nm = p ? (/共用/.test(p.n) ? "" : p.n.split(/[\s　]/)[0] + "様\n\n") : "";
       return nm + "お疲れ様です。\n\n";
     }
+    const ext = (repPeople || []).find(p => p.g === "社外" && p.m.toLowerCase() === first.toLowerCase());
+    if (ext) {   // 営業シートで「社外」の人: 会社名 + 名前様 + 自己紹介
+      const parts = ext.n.split(/[\s　]+/);
+      return (parts.length > 1 ? parts.slice(0, -1).join(" ") + "\n" + parts[parts.length - 1] : parts[0]) + "様\n\n" + "いつもお世話になっております。\n島倉鉄工所の本村です。\n\n";
+    }
     const client = String(r.client || "").trim();
     return (client ? client + (/(㈱|株式会社)/.test(client) ? "" : "株式会社") + "\n" : "") + (r.tanto ? skkSama(r.tanto) + "\n" : "") + "\n" +
       "いつもお世話になっております。\n島倉鉄工所の本村です。\n\n";
@@ -6173,7 +6234,9 @@
   }
   const REP_SIG_KEY = "repSignature";
   function repSig() { const t = (ksLsGet(REP_SIG_KEY) || "").replace(/\s+$/, ""); return t ? "\n" + t + "\n" : ""; }
+  function repIsOkurijo(r) { return /ﾌｼﾞ|フジ/.test(String(r.company || "").normalize("NFKC").replace(/フジ梱包|フジ梱/g, "フジ")); }
   function repBodyMain(r, wd) {
+    if (repIsOkurijo(r)) return r.site + "向け「" + (r.item || "") + "」の送り状をお送りします。\n" + repSig();
     return r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
       "搬入日時：" + wd + (r.time ? "　" + r.time : "") + "\n" +
       "運送会社：" + repCarrier(r) + "\n" +
@@ -6391,7 +6454,7 @@
     return m ? m[1] + m[2] : "";
   }
   // 営業のプルダウン:「営業」シートの人(共用は除く)と、一覧の担当者の名前(苗字)
-  const SKK_EIGYO_BASE = ["田尻", "山内", "川元", "大庭", "高橋", "大内", "谷本", "鈴木", "山中", "鳥本", "滝澤", "大倉", "菊地", "宮本"];
+  const SKK_EIGYO_BASE = ["田尻", "山内", "川元", "大庭", "高橋", "大内", "谷本", "鈴木", "山中", "鳥本", "滝澤", "大倉", "菊地", "宮本", "金井"];
   function skkFillEigyo(cur) {
     const sel = document.getElementById("skkf-eigyo");
     const names = SKK_EIGYO_BASE.slice();
