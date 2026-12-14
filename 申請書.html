@@ -203,7 +203,7 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 14:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 16:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -885,7 +885,7 @@ function cxBlank(){
     cx_P_hi:'0.981', cx_P_src:'0.981', cx_hyd_hi:'', cx_hyd_src:'', cx_a_hi:'', cx_a_src:'',
     cx_sh_hi_mat:'SUS304L', cx_sh_hi_Do:'', cx_sh_hi_t:'', cx_sh_hi_eta:'', cx_sh_hi_basis:'内径',
     cx_sh_src_mat:'STPG370-S', cx_sh_src_Do:'', cx_sh_src_t:'', cx_sh_src_eta:'', cx_sh_src_basis:'外径',
-    cx_hd_mat:'SS400', cx_hd_t:'', cx_hd2_mat:'SS400', cx_hd2_Do:'', cx_hd2_t:'', cx_sv_kind:'ばね式安全弁', cx_sv_note:'64条',
+    cx_hd_mat:'SS400', cx_hd_t:'', cx_hd2_mat:'SS400', cx_hd2_Do:'', cx_hd2_t:'', cx_sv_kind:'ばね式安全弁', cx_sv_form:'揚程式', cx_sv_note:'64条',
     cx_T:'', cx_cv_mat:'SUS304', cx_cv_t:'', cx_cv_in:'', cx_cv_sus:'', cx_cv_face:'', cx_cv_a1:'', cx_cv_a2:'',
     cx_sf_face:'FF', cx_sf_A:'', cx_sf_std:'JIS10K', cx_sf_C:'', cx_sf_n:'', cx_sf_M:'', cx_sf_Dg:'', cx_sf_B:'', cx_sf_m:'2', cx_sf_y:'11', cx_sf_bmat:'SS400ボルト',
     cx_ts_mat:'SUS304', cx_ts_t:'', cx_ts_F:'1.25', cx_ts_Pt:'', cx_ts_dout:'', cx_ts_a1:'', cx_ts_layout:'', cx_ts_space:'', cx_ts_nC:'', cx_ts_A:'', cx_ts_C:'',
@@ -1235,7 +1235,8 @@ function syncFromCalc(R){
   d.tube_od = f1(nf(d.cx_co_Do)); d.tube_t = f1(nf(d.cx_co_t));
   // 管の材料：銅管は「C1220T-1/2H (銅管)」、ステンレス管は材料名だけ（E37102 の原本「SUS316TP-S」）
   if(d.cx_co_mat) d.tube_mat = /^C1220/.test(d.cx_co_mat) ? d.cx_co_mat + ' (銅管)' : d.cx_co_mat;
-  if(d.cx_sv_size) d.safety = [{kind:d.cx_sv_kind || 'ばね式安全弁', form:'揚程式', dia:String(d.cx_sv_size), n:'1 (被加熱側)'}];
+  // 形式（揚程式・全量式）はノズル表の名前から（E37376・E37588：「全量式安全弁口」→ 原本は全量式。以前はいつも揚程式にしていた 2026-12-14）
+  if(d.cx_sv_size) d.safety = [{kind:d.cx_sv_kind || 'ばね式安全弁', form:d.cx_sv_form || (/全量/.test(d.cx_sv_model || '') ? '全量式' : '揚程式'), dia:String(d.cx_sv_size), n:'1 (被加熱側)'}];
   d.safety_note = {'64条':'圧力容器構造規格第64条ただし書きを適用し安全装置は省略する。(熱源側)', '一次側':'一次側蒸気供給配管に安全弁を設ける(熱源側)', '減圧弁':'減圧弁の二次側に安全弁を設ける(熱源側)'}[d.cx_sv_note || '64条'];
   // 両側に鏡がある形は「被加熱側」と書かずに1行（E37524・E37525 の原本）
   if(R.flange && R.flange.n && R.flange.M){ const b = {mat:normMat(d.cx_sf_bmat || 'SS400').replace('ボルト',''), size:'M' + R.flange.M, n:String(R.flange.n)};
@@ -1311,7 +1312,7 @@ function step2(){
       <p class="note">ガスケット：ジョイントシート（1120）は m＝2、y＝11、厚さ3。行の追加・削除は上の表で行ってください。</p>` : ''}
     </details>
     <details><summary>安全弁（逃し弁）</summary>
-      <div class="fields" style="margin-top:8px">${cxIn('cx_sv_kind','種類','150px',{opts:['ばね式安全弁','逃がし弁']})}${cxIn('cx_sv_note','熱源側の書き方','160px',{opts:['64条','一次側','減圧弁']})}${cxIn('cx_sv_model','型式・メーカー','180px')}${cxIn('cx_sv_size','呼び径 A','90px')}${cxIn('cx_sv_kW','交換熱量 kW','120px')}${cxIn('cx_sv_Tw','温水出口温度 ℃','120px')}${cxIn('cx_sv_S','弁の吹出し面積 mm²','150px')}${cxIn('cx_sv_alpha','吹出し係数α','110px')}${cxIn('cx_sv_kappa','修正係数κ（空欄＝Δt100℃以上で0.75）','260px')}${cxIn('cx_sv_gamma','比重量γ','90px')}${cxIn('cx_sv_h1','蒸気のエンタルピ h1','150px')}</div>
+      <div class="fields" style="margin-top:8px">${cxIn('cx_sv_kind','種類','150px',{opts:['ばね式安全弁','逃がし弁']})}${cxIn('cx_sv_form','形式','110px',{opts:['揚程式','全量式']})}${cxIn('cx_sv_note','熱源側の書き方','160px',{opts:['64条','一次側','減圧弁']})}${cxIn('cx_sv_model','型式・メーカー','180px')}${cxIn('cx_sv_size','呼び径 A','90px')}${cxIn('cx_sv_kW','交換熱量 kW','120px')}${cxIn('cx_sv_Tw','温水出口温度 ℃','120px')}${cxIn('cx_sv_S','弁の吹出し面積 mm²','150px')}${cxIn('cx_sv_alpha','吹出し係数α','110px')}${cxIn('cx_sv_kappa','修正係数κ（空欄＝Δt100℃以上で0.75）','260px')}${cxIn('cx_sv_gamma','比重量γ','90px')}${cxIn('cx_sv_h1','蒸気のエンタルピ h1','150px')}</div>
     </details>
     <details><summary>水圧試験の部材（材料から許容応力を自動で引く）</summary>
       ${cxArr('cx_hp',[['side','側','90px',['被加熱','熱源']],['name','部材',''],['mat','材料','150px',null,'dl-cxmat']])}
@@ -2473,7 +2474,7 @@ function dxfToCx(items){
     if(m){ set('cx_T', m[1], '仕様欄「熱源側温度 入口' + m[1] + '℃」（熱源が高温水）'); warn.push(`熱源が高温水なので、熱源側の設計温度は仕様欄の入口温度 ${m[1]}℃、被加熱側は被加熱側の圧力の飽和温度にしました。`); } }
   noz.forEach(n => { if(!n.A) warn.push(`${n.no}（${n.name}）の口径が表にありません。図面で確かめてください。`); if(/掃除口|検査口/.test(n.name)) warn.push(`${n.no}（${n.name}）の取付け位置（胴か鏡か）を図面で確かめてください。`); });
   const svN = noz.find(n => /逃し弁|逃がし弁|安全弁/.test(n.name));
-  if(svN){ set('cx_sv_kind', /逃/.test(svN.name) ? '逃がし弁' : 'ばね式安全弁', `ノズル表 ${svN.no}「${svN.name}」`); set('cx_sv_size', svN.A, `ノズル表 ${svN.no} の口径`); }
+  if(svN){ set('cx_sv_kind', /逃/.test(svN.name) ? '逃がし弁' : 'ばね式安全弁', `ノズル表 ${svN.no}「${svN.name}」`); set('cx_sv_form', /全量/.test(svN.name) ? '全量式' : '揚程式', /全量|揚程/.test(svN.name) ? `ノズル表 ${svN.no}「${svN.name}」` : `ノズル表 ${svN.no}「${svN.name}」に形式がないので揚程式（これまでどおり）`); set('cx_sv_size', svN.A, `ノズル表 ${svN.no} の口径`); }
   if(genP && P && +genP > +P.src) warn.push(`元ボイラーの最高使用圧力 ${genP}MPa が熱源側の最高使用圧力 ${P.src}MPa より高いので、熱源側の安全装置は「第64条ただし書きで省略」にできません（減圧弁の二次側か一次側に安全弁）。`);
   // 図の中（モデル空間）の文字
   const ms = items.filter(e => !e.ps && e.t).map(e => z2h(e.t));
@@ -2778,7 +2779,7 @@ function fixAll(){ const out = [];
   Object.entries(S.cases || {}).forEach(([sb, c]) => { (c.cx_fix || []).forEach(f => out.push({sb, ...f, file:(c.cx_dxf || {}).name || ''}));
     (c.cx_memo || []).forEach(m => out.push({sb, memo:m.text, at:m.at})); });
   return out; }
-const DXF_LAB = {cx_cv_sus:'ふた板 ステンレス（埋込み・SUS板貼り）',len_hi:'明細書 胴の長さ 被加熱',len_src:'明細書 胴の長さ 熱源',cx_P_hi:'最高使用圧力 被加熱',cx_P_src:'最高使用圧力 熱源',cx_hyd_hi:'水圧試験圧力 被加熱',cx_hyd_src:'水圧試験圧力 熱源',cx_sh_hi_mat:'胴 被加熱 材料',cx_sh_hi_Do:'胴 被加熱 外径',cx_sh_hi_t:'胴 被加熱 板厚',cx_sh_hi_basis:'胴 被加熱 計算基準',cx_sh_src_mat:'胴 熱源 材料',cx_sh_src_Do:'胴 熱源 外径',cx_sh_src_t:'胴 熱源 板厚',cx_sh_src_basis:'胴 熱源 計算基準',cx_hd_mat:'鏡 材料',cx_hd_t:'鏡 板厚',cx_hd2_mat:'鏡（被加熱）材料',cx_hd2_t:'鏡（被加熱）板厚',cx_hd2_Do:'鏡（被加熱）外径',cx_ts_mat:'管板 材料',cx_ts_t:'管板 厚さ',cx_cv_t:'ふた板 厚さ',cx_sf_face:'本体フランジ 座（FF/RF）',cx_ts_layout:'管の並び',cx_ts_nC:'外周の数',cx_ts_space:'すき間',cx_cv_mat:'ふた板 材料',cx_cv_in:'ふた板 SUS板の厚さ',cx_cv_face:'ふた板の座（SUS板貼り）',cx_sf_std:'本体フランジ 規格',cx_sf_A:'本体フランジ 呼び径',cx_sf_n:'ボルト本数',cx_sf_M:'ボルト径',cx_ts_Pt:'管のピッチ',cx_ts_dout:'管の外径',cx_co_mat:'コイル 材料',cx_co_Do:'コイル 外径',cx_co_t:'コイル 厚さ',cx_co_R:'コイル 曲げ半径',cx_sv_kW:'交換熱量',cx_sv_Tw:'温水出口温度',cx_sv_kind:'安全装置の種類',cx_sv_size:'安全弁の呼び径'};
+const DXF_LAB = {cx_sv_form:'安全弁の形式',cx_cv_sus:'ふた板 ステンレス（埋込み・SUS板貼り）',len_hi:'明細書 胴の長さ 被加熱',len_src:'明細書 胴の長さ 熱源',cx_P_hi:'最高使用圧力 被加熱',cx_P_src:'最高使用圧力 熱源',cx_hyd_hi:'水圧試験圧力 被加熱',cx_hyd_src:'水圧試験圧力 熱源',cx_sh_hi_mat:'胴 被加熱 材料',cx_sh_hi_Do:'胴 被加熱 外径',cx_sh_hi_t:'胴 被加熱 板厚',cx_sh_hi_basis:'胴 被加熱 計算基準',cx_sh_src_mat:'胴 熱源 材料',cx_sh_src_Do:'胴 熱源 外径',cx_sh_src_t:'胴 熱源 板厚',cx_sh_src_basis:'胴 熱源 計算基準',cx_hd_mat:'鏡 材料',cx_hd_t:'鏡 板厚',cx_hd2_mat:'鏡（被加熱）材料',cx_hd2_t:'鏡（被加熱）板厚',cx_hd2_Do:'鏡（被加熱）外径',cx_ts_mat:'管板 材料',cx_ts_t:'管板 厚さ',cx_cv_t:'ふた板 厚さ',cx_sf_face:'本体フランジ 座（FF/RF）',cx_ts_layout:'管の並び',cx_ts_nC:'外周の数',cx_ts_space:'すき間',cx_cv_mat:'ふた板 材料',cx_cv_in:'ふた板 SUS板の厚さ',cx_cv_face:'ふた板の座（SUS板貼り）',cx_sf_std:'本体フランジ 規格',cx_sf_A:'本体フランジ 呼び径',cx_sf_n:'ボルト本数',cx_sf_M:'ボルト径',cx_ts_Pt:'管のピッチ',cx_ts_dout:'管の外径',cx_co_mat:'コイル 材料',cx_co_Do:'コイル 外径',cx_co_t:'コイル 厚さ',cx_co_R:'コイル 曲げ半径',cx_sv_kW:'交換熱量',cx_sv_Tw:'温水出口温度',cx_sv_kind:'安全装置の種類',cx_sv_size:'安全弁の呼び径'};
 function dxfReportHtml(){
   const d = CUR.cx_dxf; if(!d) return '';
   const lab = DXF_LAB;
@@ -3165,7 +3166,7 @@ function sheetMeisai(){
    <tr><th>ふた板</th><td>${sideRows(d.futa,[['side','','18%'],['mat','材料'],['form','形式','14%'],['t','板の厚さ','18%','mm'],['ft','フランジ部の厚さ','22%','mm']])}</td></tr>
    <tr><th>ステー</th><td>種類 -　材料 -　径 - mm　取付方法 -</td></tr>
    <tr><th>ふた板締付けボルト</th><td>${(d.bolts || []).every(b => blank(b.side)) ? sideRows(d.bolts || [],[['mat','材料'],['size','呼び径','20%'],['n','数','14%']]) : sideRows(d.bolts,[['side','','18%'],['mat','材料'],['size','呼び径','20%'],['n','数','14%']])}</td></tr>
-   <tr><th>胴の長手継手の<br>種類及び効率</th><td>被加熱側　${show(d.joint_hi)}　η＝${show(d.eff_hi)}<br>熱源側　${show(d.joint_src)}　η＝${show(d.eff_src)}</td></tr>
+   <tr><th>胴の長手継手の<br>種類及び効率</th><td>被加熱側　${show(d.joint_hi)}　η＝${show(Number(d.eff_hi) === 1 ? '1.0' : d.eff_hi)}<br>熱源側　${show(d.joint_src)}　η＝${show(Number(d.eff_src) === 1 ? '1.0' : d.eff_src)}</td></tr>
    <tr><th>マンホール、掃除穴、<br>検査穴等</th><td>${sideRows(d.holes,[['kind','種類'],['size','大きさ','24%','mm'],['n','数','14%']])}</td></tr>
    <tr><th>管</th><td>${show(d.tube_mat)}　外径 ${show(d.tube_od)} mm　厚さ ${show(d.tube_t)} mm</td></tr>
    <tr><th>②安全弁その他<br>安全装置</th><td>${sideRows(d.safety,[['kind','種類'],['form','形式','18%'],['dia','呼び径','16%','A'],['n','個数','24%']])}<div style="margin-top:4px">${show(d.safety_note)}</div></td></tr>
@@ -3185,7 +3186,7 @@ function sheetYM(){
    <tr><th>最高使用圧力</th><td>被加熱側　${show(d.p_hi)} MPa　　　熱源側　${show(d.p_src)} MPa</td></tr>
    <tr><th>伝熱面積又は内容積</th><td>被加熱側　${show(d.v_hi)} m3　　　熱源側　${show(d.v_src)} m3</td></tr>
    <tr><th>材料及び板の厚さ</th><td>${sideRows([{p:'胴　被加熱側',m:d.mat_hi,t:d.t_hi},{p:'胴　熱源側',m:d.mat_src,t:d.t_src},...d.kagami.map(k=>({p:k.side==='管板' && blank(k.kind) ? '管板　熱源側' : `${k.kind==='-'?'鏡板又は管板':k.kind}　${k.side}`,m:k.mat,t:k.t})),{p:'炉筒又は火室',m:'-',t:'-'},...d.futa.map(k=>({p:`ふた板　${k.side}`,m:k.mat,t:k.t}))],[['p','部分','38%'],['m','材料'],['t','板の厚さ','20%','mm']])}</td></tr>
-   <tr><th>胴の長手継手の効率</th><td>被加熱側　η＝${show(d.eff_hi)}　　　熱源側　η＝${show(d.eff_src)}</td></tr>
+   <tr><th>胴の長手継手の効率</th><td>被加熱側　η＝${show(Number(d.eff_hi) === 1 ? '1.0' : d.eff_hi)}　　　熱源側　η＝${show(Number(d.eff_src) === 1 ? '1.0' : d.eff_src)}</td></tr>
    <tr><th>胴の長手継手の種類<br>及び開先の形状</th><td>被加熱側　${show(d.joint_hi)}　${show(d.groove_hi)}<br>熱源側　${show(d.joint_src)}　${show(d.groove_src)}</td></tr>
    <tr><th>胴の周継手（鏡板との取付継手を含む）の種類及び開先の形状</th><td>被加熱側　${show(d.circ_hi)}　${show(d.circ_hi_g)}<br>熱源側　${show(d.circ_src)}　${show(d.circ_src_g)}</td></tr>
    <tr><th>鏡板、管板、ふた板等の溶接継手の種類及び開先の形状</th><td>${show(d.plate_joint)}</td></tr>
