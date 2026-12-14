@@ -1656,6 +1656,7 @@
         <button type="button" class="ich2-selbar-primary" id="skkBtnEnv" disabled title="ドライバーに渡す封筒(長3)。選んだ出荷の数だけ印刷">封筒</button>
         <button type="button" class="ich2-selbar-primary" id="skkNewBtn">新規登録</button>
         <button type="button" class="ich2-selbar-primary" id="skkBillBtn" title="運送会社ごと・搬入月ごとに、請求済をつける">請求</button>
+        <button type="button" class="ich2-selbar-primary" id="skkHistBtn" title="これまでに送った依頼書などを、送ったときのまま見る・出し直す">送付履歴</button>
         <button type="button" class="ich2-selbar-primary" id="skkMailBtn" title="Gmailに転送した依頼書メールを今すぐ読む(10分おきにも自動で読みます)">依頼書メールを確認</button>
         <button type="button" class="ich2-selbar-clear" id="skkBtnClear" style="margin-left:auto">選択を解除</button>
       </div>
@@ -1704,6 +1705,37 @@
     </div>
 
     <!-- 出荷の編集(塗装の編集と同じ形) -->
+    <div class="ich2-edit-overlay" id="hsOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(1280px,100%);">
+        <div class="ich2-edit-head"><span class="ttl">送付履歴</span><span class="sub">送った書類を、送ったときのまま見られます。印刷・PDFにもできます</span></div>
+        <div class="ich2-edit-body" style="flex-direction:row;gap:14px;align-items:flex-start;">
+          <div style="width:560px;flex:none;">
+            <div style="display:flex;gap:8px;margin-bottom:8px;">
+              <input type="text" id="hsSearch" placeholder="現場名・宛先・日付で探す" style="flex:1;height:32px;padding:0 8px;font-size:13px;border:1px solid var(--color-divider);">
+              <span class="ts3-count-label" id="hsCount" style="align-self:center;"></span>
+            </div>
+            <div style="height:56vh;overflow:auto;border:1px solid var(--color-divider);background:#fff;">
+              <table class="kt-tbl" style="min-width:0;">
+                <colgroup><col style="width:92px"><col style="width:52px"><col style="width:160px"><col style="width:56px"><col style="width:120px"><col style="width:60px"></colgroup>
+                <thead><tr><th>作成</th><th>種類</th><th>現場名</th><th>搬入</th><th>宛先</th><th>FAX</th></tr></thead>
+                <tbody id="hsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div id="hsPrevWrap" style="position:relative;width:100%;height:calc(56vh + 40px);overflow:auto;background:#d9d6d2;border:1px solid var(--color-divider);">
+              <div id="hsPrevMsg" style="padding:20px;color:#555;font-size:13px;">左の一覧から選んでください</div>
+              <iframe id="hsPrev" style="position:absolute;left:0;top:0;width:1123px;height:794px;border:0;background:#fff;transform-origin:0 0;display:none;"></iframe>
+            </div>
+          </div>
+        </div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status" id="hsStatus" style="margin-right:auto;"></span>
+          <button type="button" class="ich2-edit-cancel" id="hsCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-save" id="hsPrintBtn" disabled>印刷・PDF</button>
+        </div>
+      </div>
+    </div>
     <div class="ich2-edit-overlay" id="skkModalBackdrop" hidden>
       <div class="ich2-edit-panel" style="width:min(1100px,96vw);">
         <div class="ich2-edit-head"><span class="ttl" id="skkModalTitle">出荷を新規登録</span><span class="sub">積込日・搬入日は 12/9 のように入れます</span></div>
@@ -4934,6 +4966,90 @@
   const IR_CARRIERS = [["富士", "㈱富士運輸倉庫　井樽様", "FAX048-984-5005"], ["仲", "有限会社仲運送　社長様", "FAX03-3879-7070"], ["八洲", "八洲運輸株式会社　長谷川様", "FAX　0474-04-2425"]];
   const IR_ROWS = [["名称", "site"], ["搬入日時", "when"], ["車種", "vclass"], ["会社", "client"], ["住所", "addr"], ["TEL", "tel"], ["担当", "tanto"], ["区分", "kubunH"], ["品物（寸法）", "item"], ["備考", "biko"]];
   let irRow = null;
+  // ================= 送付履歴(送った書類を、送ったときの中身のまま残す。PCにPDFを残さなくても出し直せる) =================
+  // スプレッドシートの「送付履歴」シート: ID | 日時 | 種類 | 現場名 | 搬入日 | 宛先 | ファイル名 | FAX | 内容(印刷した書類そのもの)
+  let hsRows = [], hsLocal = [], hsCur = null;
+  function hsNow() { const d = new Date(); return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  // 書類を印刷したときに呼ぶ。IDを返す(FAX済を付けるときに使う)
+  function hsAdd(kind, meta, html, fname) {
+    const id = "H" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const rec = { id, at: hsNow(), kind, site: meta.site || "", date: meta.date || "", to: meta.to || "", fname: fname || "", fax: "", html };
+    hsLocal.push(rec);
+    bgSave("送付履歴", async () => {
+      const res = await (await gasPostRetry({ type: "addHistory", id, kind, site: rec.site, date: rec.date, to: rec.to, fname: rec.fname, html })).json();
+      if (!res || res.result !== "success") throw new Error((res && res.message) || "保存できませんでした");
+    });
+    return id;
+  }
+  function hsSetFax(id, fax) {
+    if (!id) return;
+    const l = hsLocal.find(x => x.id === id); if (l) l.fax = fax;
+    const r = hsRows.find(x => x.id === id); if (r) r.fax = fax;
+    bgSave("送付履歴のFAX", async () => {
+      const res = await (await gasPostRetry({ type: "historyFax", id, fax: fax || "" })).json();
+      if (!res || res.result !== "success") throw new Error((res && res.message) || "保存できませんでした");
+    });
+  }
+  // 印刷用の書類(HTML)を、見えない枠に入れて印刷する(PDFのファイル名は書類の題名になる)
+  function pfPrintDoc(html) {
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+    document.body.appendChild(fr);
+    fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+    pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
+  }
+  async function hsOpen(q) {
+    const ov = document.getElementById("hsOverlay");
+    if (ov.parentNode !== document.body) document.body.appendChild(ov);
+    document.getElementById("hsSearch").value = q || "";
+    hsCur = null; hsShowPrev(null);
+    ov.hidden = false;
+    document.getElementById("hsCount").textContent = "読み込み中...";
+    try {
+      const [rows] = await ich2FetchSheetsRanges(["送付履歴!A2:H"]);
+      hsRows = (rows || []).map((r, i) => ({ id: String(r[0] || ""), at: String(r[1] || ""), kind: String(r[2] || ""), site: String(r[3] || ""), date: String(r[4] || ""), to: String(r[5] || ""), fname: String(r[6] || ""), fax: String(r[7] || ""), row: i + 2 })).filter(r => r.id);
+    } catch (e) { hsRows = []; }
+    hsRender();
+  }
+  function hsAll() {
+    const ids = new Set(hsRows.map(r => r.id));
+    return hsRows.concat(hsLocal.filter(l => !ids.has(l.id))).slice().reverse();   // 新しい順
+  }
+  function hsRender() {
+    const q = document.getElementById("hsSearch").value.trim().normalize("NFKC").toLowerCase();
+    const list = hsAll().filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind).normalize("NFKC").toLowerCase().includes(q));
+    const e = ich2Esc;
+    document.getElementById("hsCount").textContent = list.length + "件";
+    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td>' + e(r.kind) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td>' + e(r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
+      '<tr><td colspan="6" style="text-align:center;color:#888;height:50px;">' + (hsRows.length || hsLocal.length ? "見つかりません" : "まだ履歴はありません(これから印刷した書類が残ります)") + '</td></tr>';
+  }
+  function hsShowPrev(html) {
+    const fr = document.getElementById("hsPrev"), wrap = document.getElementById("hsPrevWrap");
+    document.getElementById("hsPrintBtn").disabled = !html;
+    if (!html) { fr.style.display = "none"; document.getElementById("hsPrevMsg").style.display = ""; return; }
+    document.getElementById("hsPrevMsg").style.display = "none";
+    fr.style.display = ""; fr.srcdoc = html;
+    const sc = Math.min(1, (wrap.clientWidth - 2) / 1123);
+    fr.style.transform = "scale(" + sc + ")";
+  }
+  async function hsPick(id) {
+    const r = hsAll().find(x => x.id === id); if (!r) return;
+    hsCur = r; hsRender();
+    const st = document.getElementById("hsStatus");
+    if (!r.html) {
+      st.textContent = "読み込み中...";
+      try { const [v] = await ich2FetchSheetsRanges(["送付履歴!I" + r.row]); r.html = String((v && v[0] && v[0][0]) || ""); } catch (e) { r.html = ""; }
+      st.textContent = r.html ? "" : "中身を読めませんでした";
+    }
+    if (hsCur === r) hsShowPrev(r.html || null);
+  }
+  (function () {
+    document.getElementById("hsSearch").addEventListener("input", hsRender);
+    document.getElementById("hsTbody").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-id]"); if (tr) hsPick(tr.dataset.id); });
+    document.getElementById("hsCloseBtn").addEventListener("click", () => { document.getElementById("hsOverlay").hidden = true; });
+    document.getElementById("hsPrintBtn").addEventListener("click", () => { if (hsCur && hsCur.html) pfPrintDoc(hsCur.html); });
+  })();
+
   function irOpen(row) {
     irRow = row;
     const ov = document.getElementById("irOverlay");
@@ -4978,6 +5094,7 @@
     const nd = new Date(), old = row.iraiSnap;
     sn.fax = on ? nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + " " + nd.getHours() + ":" + String(nd.getMinutes()).padStart(2, "0") : "";
     row.iraiSnap = JSON.stringify(sn); irFaxRender(false); skkRenderAll();
+    hsSetFax(sn.hid, sn.fax);
     const payload = { type: "updateShukka", rowIndex: row.rowIndex, iraiSnap: row.iraiSnap };
     SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
     payload.loadDate = row.loadFull || row.loadDate; payload.date = row.dateFull || row.date;
@@ -5029,7 +5146,8 @@
     });
     // 依頼日を記録(裏で保存)
     const row = irRow, ds = g("irDate"), old = row.irai;
-    const oldSnap = row.iraiSnap; row.iraiSnap = JSON.stringify({ date: ds, to: g("irTo"), stamp, val });   // 送った内容を覚えておく(次に開いたとき、変わった欄がわかる)
+    const hid = hsAdd("依頼書", { site: r0.site, date: r0.date, to: g("irTo") }, html, pdfName);   // 送った書類そのものを送付履歴に残す
+    const oldSnap = row.iraiSnap; row.iraiSnap = JSON.stringify({ date: ds, to: g("irTo"), stamp, val, hid });   // 送った内容を覚えておく(次に開いたとき、変わった欄がわかる)
     row.irai = ds; skkRenderAll(); irFaxRender(true);   // 画面は閉じずに、FAXを送ったかどうかを聞く
     const payload = { type: "updateShukka", rowIndex: row.rowIndex, irai: ds, iraiSnap: row.iraiSnap };
     SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
@@ -5916,6 +6034,7 @@
       skkSortCo = b.dataset.sort === "company"; document.querySelectorAll("#skkSort button").forEach(x => x.classList.toggle("active", x === b)); skkRenderDetail();
     }));
     document.getElementById("skkBillBtn").addEventListener("click", skkBillOpen);
+    document.getElementById("skkHistBtn").addEventListener("click", () => { const r = skkAll.find(x => skkSel.has(x.rowIndex)); hsOpen(r ? String(r.site || "") : ""); });
     document.getElementById("skkNewBtn").addEventListener("click", () => skkOpenModal(null));
     let skkDownOnBg = false;
     document.getElementById("skkModalBackdrop").addEventListener("mousedown", (e) => { skkDownOnBg = (e.target.id === "skkModalBackdrop"); });
