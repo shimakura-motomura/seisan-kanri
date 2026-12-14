@@ -798,6 +798,18 @@
   .kt-grid { position: absolute; inset: 0; }
   .kt-grid i { position: absolute; top: 0; bottom: 0; border-left: 1px solid #d6d3cf; }
   .kt-grid i.wk { border-left: 1px dotted #ebe8e4; }
+  .kt-main { display: flex; gap: 14px; align-items: flex-start; }
+  .kt-left { flex: 3 1 0; min-width: 0; }
+  .kt-cal { flex: 1 1 0; min-width: 300px; max-height: calc(100vh - 190px); overflow: auto; border: 1px solid var(--color-divider); background: #fff; padding: 8px 10px; box-sizing: border-box; }
+  .kt-cal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
+  .kt-cal h4 { margin: 0 0 3px; font-size: 12px; font-weight: 700; }
+  .kt-cal table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 11px; }
+  .kt-cal th, .kt-cal td { text-align: center; padding: 0; height: 18px; }
+  .kt-cal th { font-weight: 700; color: #555; border-bottom: 1px solid #ddd; }
+  .kt-cal .sat { color: #1f5fbf; } .kt-cal .sun, .kt-cal .hd { color: #d4351c; }
+  .kt-cal td.lv { background: rgba(120,120,120,.16); }
+  .kt-cal td.td { outline: 2px solid #d4351c; outline-offset: -2px; font-weight: 700; }
+  .kt-cal-lg { font-size: 11px; color: #555; margin-top: 8px; line-height: 1.6; }
   .kt-hol { position: absolute; top: 0; bottom: 0; background: rgba(120,120,120,.16); }
   .kt-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid #d4351c; z-index: 1; }
   .kt-seg { position: absolute; top: 7px; height: 12px; z-index: 1; }
@@ -1812,11 +1824,12 @@
         <span class="kt-legend"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 4px,#8fb0d8 4px 8px)"></i>見込み</span><span><i style="background:#d4351c;width:2px"></i>今日</span><span><i style="background:rgba(120,120,120,.25)"></i>長い休み(+1週)</span></span>
         <span class="ts3-count-label" id="ktCount">読み込み中...</span>
       </div>
-      <div class="ts3-list-scroll"><table class="kt-tbl">
+      <div class="kt-main"><div class="ts3-list-scroll kt-left"><table class="kt-tbl">
         <colgroup><col style="width:104px"><col style="width:46px"><col style="width:132px"><col style="width:96px"><col style="width:132px"><col style="width:36px"><col style="width:50px"><col></colgroup>
         <thead><tr><th>製造番号</th><th>納期</th><th>現場名</th><th>品名</th><th>寸法</th><th>数</th><th>検完</th><th class="kt-tl" id="ktHeadTl"></th></tr></thead>
         <tbody id="ktTbody"></tbody>
       </table></div>
+      <div class="kt-cal" id="ktCal"></div></div>
     </div>
     <div class="ich2-selbar">
       <div class="ts3-bargrp">
@@ -6804,6 +6817,45 @@
     if (/オイル/.test(it) && m && parseFloat(m[1]) >= 2000) return 30;
     return 18;
   }
+  // ---- 祝日(振替休日・国民の休日も計算) ----
+  const ktHdCache = {};
+  function ktJpHolidays(y) {
+    if (ktHdCache[y]) return ktHdCache[y];
+    const m = {}, key = (mo, d) => mo + "/" + d, put = (mo, d, n) => { m[key(mo, d)] = n; };
+    const nthMon = (mo, n) => { const f = new Date(y, mo - 1, 1).getDay(); return 1 + ((8 - f) % 7) + (n - 1) * 7; };
+    [[1, 1, "元日"], [2, 11, "建国記念の日"], [2, 23, "天皇誕生日"], [4, 29, "昭和の日"], [5, 3, "憲法記念日"], [5, 4, "みどりの日"], [5, 5, "こどもの日"], [8, 11, "山の日"], [11, 3, "文化の日"], [11, 23, "勤労感謝の日"]].forEach(x => put(...x));
+    put(1, nthMon(1, 2), "成人の日"); put(7, nthMon(7, 3), "海の日"); put(9, nthMon(9, 3), "敬老の日"); put(10, nthMon(10, 2), "スポーツの日");
+    const k = Math.floor((y - 1980) / 4);
+    put(3, Math.floor(20.8431 + 0.242194 * (y - 1980) - k), "春分の日");
+    put(9, Math.floor(23.2488 + 0.242194 * (y - 1980) - k), "秋分の日");
+    // 国民の休日(祝日にはさまれた平日)
+    Object.keys(m).forEach(s => { const [mo, d] = s.split("/").map(Number), x = new Date(y, mo - 1, d + 1), z = new Date(y, mo - 1, d + 2);
+      if (m[key(z.getMonth() + 1, z.getDate())] && !m[key(x.getMonth() + 1, x.getDate())] && x.getDay() !== 0 && z.getFullYear() === y) put(x.getMonth() + 1, x.getDate(), "国民の休日"); });
+    // 振替休日(日曜の祝日 → 次の祝日でない日)
+    Object.keys(m).slice().forEach(s => { const [mo, d] = s.split("/").map(Number); if (new Date(y, mo - 1, d).getDay() !== 0) return;
+      let x = new Date(y, mo - 1, d + 1); while (m[key(x.getMonth() + 1, x.getDate())]) x = ktAdd(x, 1); if (x.getFullYear() === y) put(x.getMonth() + 1, x.getDate(), "振替休日"); });
+    return (ktHdCache[y] = m);
+  }
+  function ktCalRender() {
+    const box = document.getElementById("ktCal"); if (!box || !ktState.from) return;
+    const f = ktState.from, td = new Date(); td.setHours(0, 0, 0, 0);
+    const lv = ktHolidays(f.getFullYear() - 1, f.getFullYear() + 2);
+    let h = '<div class="kt-cal-grid">';
+    for (let i = 0; i < 12; i++) {
+      const y = new Date(f.getFullYear(), f.getMonth() + i, 1).getFullYear(), mo = new Date(f.getFullYear(), f.getMonth() + i, 1).getMonth();
+      const hd = ktJpHolidays(y), first = new Date(y, mo, 1).getDay(), dim = new Date(y, mo + 1, 0).getDate();
+      h += '<div><h4>' + (i === 0 || mo === 0 ? y + "年" : "") + (mo + 1) + '月</h4><table><tr><th class="sun">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th></tr><tr>';
+      for (let b = 0; b < first; b++) h += "<td></td>";
+      for (let d = 1; d <= dim; d++) {
+        const dt = new Date(y, mo, d), w = dt.getDay(), hn = hd[(mo + 1) + "/" + d];
+        const cls = [hn ? "hd" : w === 0 ? "sun" : w === 6 ? "sat" : "", lv.some(x => dt >= x.a && dt <= x.b) ? "lv" : "", +dt === +td ? "td" : ""].filter(Boolean).join(" ");
+        h += '<td' + (cls ? ' class="' + cls + '"' : "") + (hn ? ' title="' + hn + '"' : "") + '>' + d + "</td>";
+        if (w === 6 && d < dim) h += "</tr><tr>";
+      }
+      h += "</tr></table></div>";
+    }
+    box.innerHTML = h + '</div><div class="kt-cal-lg"><span class="sat">土曜</span>は青、<span class="sun">日曜・祝日</span>は赤。灰色は長い休み(工程表で1週間余分にみる期間)。祝日は数字にマウスをのせると名前が出ます。</div>';
+  }
   // 長い休み(工程表で1週間余分にみる): 年末年始 12/29～1/4、GW 4/29～5/5、夏休み 8/11～8/16
   function ktHolidays(y1, y2) {
     const out = [];
@@ -6978,6 +7030,7 @@
       '<td class="kt-tl">' + grid + ktBarHtml(g) + '</td></tr>').join("") ||
       '<tr><td colspan="8" style="text-align:center;color:#888;height:60px;">この期間に表示する製作はありません</td></tr>';
     ktShown = rows;
+    ktCalRender();
   }
   let ktShown = [], ktEditing = null;
 
