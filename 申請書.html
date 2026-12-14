@@ -203,7 +203,7 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 10:20</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 11:25</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -353,8 +353,8 @@ async function skSheet(name){
   if(!r.ok) throw new Error('スプレッドシートを読めません（HTTP ' + r.status + '）');
   return (await r.json()).values || [];
 }
-async function skPost(obj){
-  const r = await fetch(SK.GAS, {method:'POST', body:JSON.stringify(obj)});
+async function skPost(obj, signal){
+  const r = await fetch(SK.GAS, {method:'POST', body:JSON.stringify(obj), signal});
   if(!r.ok) throw new Error('通信エラー（HTTP ' + r.status + '）');
   const d = await r.json(); if(d.result !== 'success') throw new Error(d.message || d.error || 'GASのエラー'); return d;
 }
@@ -1516,20 +1516,37 @@ let pdfjsP = null;
 function loadPdfJs(){ if(pdfjsP) return pdfjsP; pdfjsP = new Promise((ok, ng) => { const s = document.createElement('script'); s.src = PDFJS + 'pdf.min.js';
   s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(pdfjsLib); }; s.onerror = () => { pdfjsP = null; ng(new Error('PDFを表示する部品を読み込めません')); }; document.head.appendChild(s); }); return pdfjsP; }
 // 図面PDFをAIで読む（ミラー：GAS → Gemini）。開いたときに1回だけ自動で
+let PDF_READ_LIMIT = 180;   // 秒。これより長く返事がなければ打ち切る（ふだん10秒ほど、混むと2分ほど。GASは6分で止まる）
 async function pdfReadAuto(force){
   const c = CUR; if(!c || !c.fileId || (c.cx_pdf && !force) || c._pdfBusy) return;
-  c._pdfBusy = true; c.cx_pdf_state = '図面PDFをAIで読んでいます…'; refreshCfmHead();
+  const ac = new AbortController(), t0 = Date.now();
+  c._pdfBusy = true; c._pdfT0 = t0; c.cx_pdf_state = '';
+  const tick = setInterval(refreshCfmHead, 1000), lim = setTimeout(() => ac.abort(), PDF_READ_LIMIT * 1000);
+  refreshCfmHead();
   try {
-    const d = await skPost({type:'shinseiRead', fileId:c.fileId, prompt:PDF_PROMPT});
+    const d = await skPost({type:'shinseiRead', fileId:c.fileId, prompt:PDF_PROMPT}, ac.signal);
     const t = String(d.text || ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
     if(a < 0 || b < a) throw new Error('AIの返事にJSONがありません');
     const obj = JSON.parse(t.slice(a, b + 1));
-    c.cx_pdf_state = ''; delete c._pdfBusy;
-    if(CUR === c) pdfLoad(obj, '製作図面PDF（AI読み取り ' + (d.model || '') + '）'); else { c.cx_pdf = {name:'製作図面PDF', at:new Date().toLocaleString('ja-JP'), items:obj.items || {}, noz:obj.noz || []}; save(); }
-  } catch(e){ c.cx_pdf_state = '図面PDFを読めませんでした：' + e.message; delete c._pdfBusy; refreshCfmHead(); }
+    c.cx_pdf_state = '';
+    if(CUR === c) pdfLoad(obj, '製作図面PDF（AI読み取り ' + (d.model || '') + '・' + Math.round((Date.now() - t0) / 1000) + '秒）');
+    else { c.cx_pdf = {name:'製作図面PDF', at:new Date().toLocaleString('ja-JP'), items:obj.items || {}, noz:obj.noz || []}; save(); }
+  } catch(e){
+    c.cx_pdf_state = e.name === 'AbortError' ? '図面PDFの読み取りに時間がかかりすぎたので止めました（' + Math.round(PDF_READ_LIMIT / 60) + '分）。「PDFをAIで読み直す」をもう一度押してください'
+      : '図面PDFを読めませんでした：' + e.message;
+  } finally {
+    clearInterval(tick); clearTimeout(lim); delete c._pdfBusy; delete c._pdfT0;
+    if(CUR === c) cfmRefresh();
+  }
+}
+// 確認画面が開いていれば、一覧と上の表示を新しくする（読み終わったとき）
+function cfmRefresh(){
+  const el = document.getElementById('cfmBg'); refreshCfmHead();
+  if(!el || !el.classList.contains('on')) return;
+  cfmQRender(); if(CFM.sel) cfmHighlight();
 }
 function refreshCfmHead(){ const el = document.getElementById('cfmState'); if(el) el.textContent = cfmStateText(); }
-function cfmStateText(){ const c = CUR || {}; return [c.cx_pdf_state || (c.cx_pdf ? 'PDF：' + c.cx_pdf.name : c.fileId ? '' : 'PDF：製作手配一覧の「図」がないので、PDFの2回読みはしません'),
+function cfmStateText(){ const c = CUR || {}; return [(c._pdfBusy ? '図面PDFをAIで読んでいます…（' + Math.round((Date.now() - (c._pdfT0 || Date.now())) / 1000) + '秒）' : '') || c.cx_pdf_state || (c.cx_pdf ? 'PDF：' + c.cx_pdf.name : c.fileId ? '' : 'PDF：製作手配一覧の「図」がないので、PDFの2回読みはしません'),
   DXF_TXT[c.seiban] ? '' : (c.cx_dxf ? 'DXF：絵を出すには、DXFを読み込み直してください（ブラウザを閉じると絵は消えます）' : 'DXF：まだ読み込んでいません')].filter(Boolean).join('　'); }
 const pdfItem = k => { const x = CUR && CUR.cx_pdf ? (CUR.cx_pdf.items || {})[k] : null; return x && typeof x === 'object' ? x : x == null ? null : {v:x}; };
 // 質問・知らせの行 → 図面のどこを光らせるか
