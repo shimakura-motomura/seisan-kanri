@@ -203,7 +203,7 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 11:25</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 11:50</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -1557,7 +1557,9 @@ function cfmTarget(id, k){
   if(key){ const p = pdfItem(key); if(p && p.box) T.pdf = {page:p.page || 1, box:p.box}; }
   if(zno && d.cx_pdf){ const z = (d.cx_pdf.noz || []).find(y => String(y.no).replace(/\s/g, '') === zno); if(z && z.box) T.pdf = {page:z.page || 1, box:z.box}; }
   const v = key ? String(d[key] ?? '') : '';
-  if(zno) T.dxf = [{text:new RegExp('^' + zno.replace('-', '\\s*-\\s*') + '$')}];
+  const at = key && d.cx_dxf && d.cx_dxf.pos ? d.cx_dxf.pos[key] : null;
+  if(at) T.dxf = [{num:at.m != null ? Math.round(at.m * 10) / 10 : parseFloat(v.replace(/[^\d.]/g, '')), near:at}];   // 値を取った寸法そのもの
+  else if(zno) T.dxf = [{text:new RegExp('^' + zno.replace('-', '\\s*-\\s*') + '$')}];
   else if(key === 'cx_sf_face') T.dxf = [{text:/\bRF\b|SOH|\bFF\b/}];
   else if(/^cx_\w+_mat$/.test(key || '') && v) T.dxf = [{text:new RegExp(v.replace(/[-/()]/g, m => '\\' + m).replace(/-?O$/, '-?[O0]'))}];
   else if(v && /\d/.test(v)){ const n = parseFloat(v.replace(/[^\d.]/g, '')); if(!isNaN(n)) T.dxf = [{num:n}]; }
@@ -1566,9 +1568,17 @@ function cfmTarget(id, k){
 // DXFの絵の中から、光らせる文字・寸法を探す
 function dxfFind(sp, specs){
   const P = (CFM.draw || {})[sp] || [], hit = [];
-  P.forEach(p => { if(p.k !== 't') return; const s = p.t.replace(/\s/g, '');
-    specs.forEach(q => { if(q.text && q.text.test(p.t.trim())) hit.push(p);
-      else if(q.num != null){ const m = s.match(/^[φΦ]?(\d+(?:\.\d+)?)$/); if(m && Math.abs(+m[1] - q.num) < 0.051) hit.push(p); } }); });
+  specs.forEach(q => {
+    if(q.near && q.near.ps !== (sp === 'paper')) return;   // 値を取った寸法は、その面（図・表）にだけある
+    const got = [];
+    P.forEach(p => { if(p.k !== 't') return; const s = p.t.replace(/\s/g, '');
+      if(q.text && q.text.test(p.t.trim())) got.push(p);
+      else if(q.num != null){ const m = s.match(/^[φΦ]?(\d+(?:\.\d+)?)$/); if(m && Math.abs(+m[1] - q.num) < 0.051) got.push(p); } });
+    if(q.near){ // 同じ数字がほかにもあるので、値を取った寸法のいちばん近くの1つだけ
+      const dd = p => Math.hypot(p.x - q.near.x, p.y - q.near.y), hs = P.filter(p => p.k === 't').map(p => p.h).sort((a, b) => a - b), h0 = hs[hs.length >> 1] || 3.5;
+      const best = got.sort((a, b) => dd(a) - dd(b))[0];
+      hit.push(best && dd(best) < h0 * 15 ? best : {k:'t', t:String(q.num), x:q.near.x - h0, y:q.near.y - h0 / 2, h:h0}); }
+    else hit.push(...got); });
   return hit;
 }
 const CFM = {sel:null, draw:null, sp:'model', vb:null};
@@ -2345,7 +2355,7 @@ function neckNoteHtml(){
 function dxfToCx(items){
   const rows = dxfRows(items), got = {}, warn = [], noz = [];
   const find = re => rows.find(r => re.test((r.s[0] || '').replace(/\s/g, ''))) || rows.find(r => r.s.some(s => re.test(s.replace(/\s/g, ''))));
-  const set = (k, v, why) => { if(v != null && v !== ''){ got[k] = {v:String(v), why}; } };
+  const set = (k, v, why, at) => { if(v != null && v !== ''){ got[k] = {v:String(v), why}; if(at) got[k].at = {ps:!!at.ps, x:at.tx ?? at.x, y:at.ty ?? at.y, m:at.m}; } }; // at：値を取った寸法（確認画面でその場所だけを光らせる）
   // 圧力（最高使用圧力・水圧試験圧力。左が熱源側、右が被加熱側）
   const hdr = rows.find(r => r.s.length === 2 && /熱源側/.test(r.s[0]) && /被加熱側/.test(r.s[1]));
   const pair = re => { const r = find(re); if(!r) return null; const v = r.c.filter(c => /\d/.test(c.t) && !re.test(z2h(c.t).replace(/\s/g,''))).map(c => ({x:c.x, v:numIn(c.t)}));
@@ -2477,16 +2487,16 @@ function dxfToCx(items){
       // ふた板の寸法だけ少し下の段に書いてあることがある（E36881：上の段 76・47・76・76、その右下に 48）。上の段の右隣で、少し下（80以内）の寸法があればそれがふた板
       const last = row[row.length - 1], low = dims.filter(d => d.Y < top - 5 && d.Y > top - 80 && d.X > last.X + 50 && d.X - last.X < 600).sort((a, b) => b.X - a.X)[0];
       const ts = row[1], cv = low || last, f1 = v => (+v).toFixed(1);
-      set('cx_ts_t', f1(ts.m), `詳細図「フランジ・管板」左から2枚目の板の寸法 ${f1(ts.m)}（板 ${row.length} 枚：${row.map(r => f1(r.m)).join('・')}）`);
-      set('cx_cv_t', f1(cv.m), `詳細図「フランジ・管板」右端の板の寸法 ${f1(cv.m)}`);
+      set('cx_ts_t', f1(ts.m), `詳細図「フランジ・管板」左から2枚目の板の寸法 ${f1(ts.m)}（板 ${row.length} 枚：${row.map(r => f1(r.m)).join('・')}）`, ts);
+      set('cx_cv_t', f1(cv.m), `詳細図「フランジ・管板」右端の板の寸法 ${f1(cv.m)}`, cv);
       // 本体フランジの厚さ（ハブまで）：左端＝熱源側フランジ、左から3枚目＝被加熱側フランジ（E37588：91・51・91…、E37524：75・43・75）。フランジ強度計算の t＝この寸法−ハブの長さ h
-      set('cx_sf_T_src', f1(row[0].m), `詳細図「フランジ・管板」左端の板（熱源側フランジ）の寸法 ${f1(row[0].m)}`);
-      set('cx_sf_T_hi', f1(row[2].m), `詳細図「フランジ・管板」左から3枚目の板（被加熱側フランジ）の寸法 ${f1(row[2].m)}`);
+      set('cx_sf_T_src', f1(row[0].m), `詳細図「フランジ・管板」左端の板（熱源側フランジ）の寸法 ${f1(row[0].m)}`, row[0]);
+      set('cx_sf_T_hi', f1(row[2].m), `詳細図「フランジ・管板」左から3枚目の板（被加熱側フランジ）の寸法 ${f1(row[2].m)}`, row[2]);
       // 埋込みの厚さ：ふた板の寸法と同じ縦の位置にある小さい寸法（E37319：51 の下に 4）
       // 埋込みの寸法の両端が、ふた板の寸法の両端の間にあるもの（E37296：54 の内側の 4）
       const ext = e => e.d13 != null && e.d14 != null ? [Math.min(e.d13, e.d14), Math.max(e.d13, e.d14)] : null, inside = e => { const a = ext(e), c = ext(cv); return a && c && a[0] >= c[0] - 1 && a[1] <= c[1] + 1; };
       if(got._inlay){ const ins = items.filter(e => e.type === 'DIMENSION' && !e.ps && e.m >= 2 && e.m < 10 && (inside(e) || Math.abs(e.x - cv.x) < 5) && (e.ty ?? e.y) > ttl.y && (e.ty ?? e.y) < ttl.y + 2000 && !/φ|%%?c/i.test(e.t || ''));
-        if(ins.length) set('cx_cv_in', f1(ins[0].m), `詳細図 ふた板の埋込み部の寸法 ${f1(ins[0].m)}`);
+        if(ins.length) set('cx_cv_in', f1(ins[0].m), `詳細図 ふた板の埋込み部の寸法 ${f1(ins[0].m)}`, ins[0]);
         // SUS板貼り（2025年10月から。社内 熱交SUS板張り仕様）：本体フランジが全面座でも、ガスケットは SUS板（外径＝JISのRFのガスケット座 g）に当たるので、ふた板は平面座の式。管板は全面座のまま（E37514 の原本：ふた板 d＝506.6、管板 D＝565。管理検査課 2026-12-08）
         { const sfFace = (got.cx_sf_face || {}).v, gbP = got.cx_sf_std && got.cx_sf_A ? (FL_GB[got.cx_sf_std.v] || {})[+got.cx_sf_A.v] : null;
           const phiP = items.filter(e => e.type === 'DIMENSION' && !e.ps && /φ|%%?c/i.test(e.t || '') && [e.y, e.ty ?? e.y].some(y => y > ttl.y && y < ttl.y + 1200)).map(e => Math.round(e.m * 10) / 10);
@@ -2681,7 +2691,7 @@ function dxfToCx(items){
       vol.push(V('熱源','胴','円筒',sDo,sT,Lsrc), V('熱源','鏡板','半だ円鏡',sDo,hT,'-'));
       noz.filter(n => n.side !== '被加熱' && n.conn !== 'ソケット').forEach(n => vol.push(nzRow('熱源', n)));
       if(cDo) vol.push(V('熱源','加熱コイル（外側を引く）','差し引き',cDo,'-',cL));
-      set('len_hi', got._len.hi, got._len.hiHd ? `正面図の被加熱側の胴 ${r1(found.hi.m)}＋鏡の立ち上がり部 ${SF}（被加熱側も鏡で閉じる形）` : `正面図の被加熱側の胴の寸法 ${r1(found.hi.m)}`); set('len_src', got._len.src, `正面図の熱源側の胴 ${r1(found.sh.m)}＋鏡の立ち上がり部 ${SF}。E37311の明細書と同じ書き方`);
+      set('len_hi', got._len.hi, got._len.hiHd ? `正面図の被加熱側の胴 ${r1(found.hi.m)}＋鏡の立ち上がり部 ${SF}（被加熱側も鏡で閉じる形）` : `正面図の被加熱側の胴の寸法 ${r1(found.hi.m)}`, found.hi); set('len_src', got._len.src, `正面図の熱源側の胴 ${r1(found.sh.m)}＋鏡の立ち上がり部 ${SF}。E37311の明細書と同じ書き方`, found.sh);
       got._volWhy = {v:'', why:`被加熱側の胴＝正面図の寸法 ${r1(found.hi.m)}${hiHd ? `＋鏡の立ち上がり部${SF}＝${Lhi}` : ''}、熱源側の胴＝${r1(found.sh.m)}＋鏡の立ち上がり部${SF}＝${Lsrc}（図面からは${sfM}）、コイル＝仕様欄 ${got._coilL || '?'}m`};
       const manual = vol.filter(v => v.src === '手入力').map(v => v.name), est = vol.filter(v => /推定/.test(v.src || '')).map(v => `${v.name}＝${v.L}`);
       if(est.length) warn.push(`容量計算：ノズルの長さを図面の寸法から推定しました（${est.join('、')}）。図面で確かめてください。`);
@@ -2734,7 +2744,7 @@ function dxfImport(file){
     ['cx_a_hi','cx_a_src','cx_cv_a1','cx_cv_a2','cx_ts_a1','cx_sh_hi_eta','cx_sh_src_eta'].forEach(k => { CUR[k] = ''; });
     CUR.cx_from = `図面（DXF）${file.name} から自動で読み込み`;
     CUR.cx_ack = {}; CUR.cx_ans = {};
-    CUR.cx_dxf = {name:file.name, at:new Date().toLocaleString('ja-JP'), val:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.v])), got:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.why])), warn:res.warn, n:res.noz.length, volWhy:res.got._volWhy ? res.got._volWhy.why : ''};
+    CUR.cx_dxf = {name:file.name, at:new Date().toLocaleString('ja-JP'), val:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.v])), got:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.why])), pos:Object.fromEntries(Object.entries(res.got).filter(([k, o]) => k[0] !== '_' && o.at).map(([k, o]) => [k, o.at])), warn:res.warn, n:res.noz.length, volWhy:res.got._volWhy ? res.got._volWhy.why : ''};
     CUR.cx_checked = false; save(); renderStep();
     DXF_TXT[CUR.seiban] = txt; openCfm();
   };
