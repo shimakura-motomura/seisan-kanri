@@ -2653,6 +2653,18 @@
     return year + "/" + month + "/" + day;
   }
 
+  // 手で入れた日付(年なし)の年の決め方: 今日から60日より前の月日は来年とみなす(見込みなど先の予定が多いため)。読み取り用はich2NormalizeDateInputのまま
+  function ich2TypedDate(raw) {
+    const s = (raw || "").trim();
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})$/);
+    if (!m) return ich2NormalizeDateInput(raw);
+    const month = parseInt(m[1], 10), day = parseInt(m[2], 10), today = new Date();
+    let year = today.getFullYear();
+    const diffDays = (new Date(year, month - 1, day).getTime() - today.setHours(0, 0, 0, 0)) / 86400000;
+    if (diffDays < -60) year += 1;
+    return year + "/" + month + "/" + day;
+  }
+
   // 進捗バッジをクリックした時、その場でテキスト入力に切り替える
   function ich2StartEditProgress(td) {
     if (td.querySelector("input")) return; // 編集中は二重に開かない
@@ -2677,7 +2689,7 @@
       done = true;
       if (save) {
         const rawVal = valueOverride !== undefined ? valueOverride : input.value.trim();
-        const newVal = (rawVal === "***" || /^[-－ー―]$/.test(rawVal)) ? "***" : ich2NormalizeDateInput(rawVal);   // 「-」1文字は対象外
+        const newVal = (rawVal === "***" || /^[-－ー―]$/.test(rawVal)) ? "***" : ich2TypedDate(rawVal);   // 「-」1文字は対象外
         if (newVal === current) { td.innerHTML = original; resetTdStyle(); return; }
         ich2SaveProgress(seizouBangou, columnName, newVal, td, original); // 成功時は再描画で自動的にリセットされる
       } else {
@@ -2722,7 +2734,7 @@
     const finish = (save) => {
       if (done) return; done = true;
       if (!save) { td.innerHTML = original; reset(); return; }
-      const newVal = ich2NormalizeDateInput(input.value.trim());
+      const newVal = ich2TypedDate(input.value.trim());
       if (newVal === current) { td.innerHTML = original; reset(); return; }
       ich2SaveBuyCell(rowIndex, columnName, newVal, td, original);
     };
@@ -2899,7 +2911,7 @@
     const iNo = ich2Header.indexOf("製造番号");
     for (const tr of document.querySelectorAll("#hkBody tbody tr")) {
       const no = tr.querySelector(".hk-no").value.trim();
-      const nv = ich2NormalizeDateInput(tr.querySelector(".hk-newv").value);
+      const nv = ich2TypedDate(tr.querySelector(".hk-newv").value);
       if (!no && !nv) continue;
       const kind = tr.querySelector(".hk-kind").value;
       const r = hkLookup(no);
@@ -3077,7 +3089,7 @@
         newVal = "***";
       } else {
         const raw = input.value.trim();
-        newVal = raw === "" ? "" : ich2NormalizeDateInput(raw);
+        newVal = raw === "" ? "" : ich2TypedDate(raw);
       }
       if (newVal !== oldVal) changes.push({ col, value: newVal });
     });
@@ -3240,7 +3252,7 @@
     ICH2_BULK_DATES.forEach(([col, label]) => {
       const id = "ich2bk_" + col, na = document.getElementById(id + "_na").checked, raw = document.getElementById(id).value.trim();
       if (na) sets.push({ col, label, value: "***" });
-      else if (raw) sets.push({ col, label, value: ich2NormalizeDateInput(raw) });
+      else if (raw) sets.push({ col, label, value: ich2TypedDate(raw) });
     });
     const kouji = document.getElementById("ich2bk_kouji").value.trim();
     if (kouji) sets.push({ col: "工事名（正式）", label: "工事名（正式）", value: kouji });
@@ -3926,7 +3938,7 @@
         const el = document.getElementById(id);
         if (el.value.trim() === (el.dataset.orig || "").trim()) continue;
         const col = ed.map[id]; if (col === -1) continue;
-        ch.push({ col, val: dateIds.includes(id) ? ich2NormalizeDateInput(el.value.trim()) : el.value.trim(), old: ed.row[col] });
+        ch.push({ col, val: dateIds.includes(id) ? ich2TypedDate(el.value.trim()) : el.value.trim(), old: ed.row[col] });
       }
       if (!ch.length) { st.textContent = "変更がありません"; return; }
       ch.forEach(c => { ed.row[c.col] = c.val; });
@@ -3944,8 +3956,8 @@
     }
     const payload = {
       type: "addBuy", kubun: v("bk_kubun"), model: v("bk_model"), qty: v("bk_qty"),
-      in: ich2NormalizeDateInput(v("bk_in")), site: v("bk_site"), out: ich2NormalizeDateInput(v("bk_out")),
-      done: ich2NormalizeDateInput(v("bk_done")), note: v("bk_note"), pic: v("bk_pic")
+      in: ich2TypedDate(v("bk_in")), site: v("bk_site"), out: ich2TypedDate(v("bk_out")),
+      done: ich2TypedDate(v("bk_done")), note: v("bk_note"), pic: v("bk_pic")
     };
     const modelName = v("bk_model");
     BK_IDS.forEach(id => { document.getElementById(id).value = ""; });   // すぐ次を入力できるようにする(登録は裏で)
@@ -4456,7 +4468,7 @@
     let done = false;
     const finish = async (save) => {
       if (done) return; done = true;
-      const newVal = isDate ? ich2NormalizeDateInput(input.value.trim()) : input.value.trim();
+      const newVal = isDate ? ich2TypedDate(input.value.trim()) : input.value.trim();
       input.remove();
       if (!save || newVal === current) return;
       // 先に画面を変えて、保存は裏で行う(失敗したときだけ元に戻す)
@@ -4600,7 +4612,7 @@
     document.querySelectorAll("#tsBulkBody input[data-bcol]").forEach(i => {
       const raw = i.value.trim(); if (!raw) return;
       const col = i.dataset.bcol, label = i.previousElementSibling ? i.previousElementSibling.textContent : col;
-      sets.push({ col, label, value: TS_DATE_COLS.includes(col) ? ich2NormalizeDateInput(raw) : raw });
+      sets.push({ col, label, value: TS_DATE_COLS.includes(col) ? ich2TypedDate(raw) : raw });
     });
     const add = document.getElementById("tsBulkBiko").value.trim();
     if (!sets.length && !add) { alert("入れる項目がありません。"); return; }
@@ -4642,7 +4654,7 @@
     const reload = () => [TSP.main, TSP.sub].forEach(q => { if (q.tabKey && q.tabKey !== TS_SCHEDULE_KEY && q.tabKey !== TS_PAINT_KEY) tsLoadList(q); });
     if (tsEditing) {
       const fields = {};
-      inputs.forEach(i => { if (!i.disabled && i.value.trim() !== (i.dataset.orig || "").trim()) fields[i.dataset.col] = TS_DATE_COLS.includes(i.dataset.col) ? ich2NormalizeDateInput(i.value.trim()) : i.value.trim(); });
+      inputs.forEach(i => { if (!i.disabled && i.value.trim() !== (i.dataset.orig || "").trim()) fields[i.dataset.col] = TS_DATE_COLS.includes(i.dataset.col) ? ich2TypedDate(i.value.trim()) : i.value.trim(); });
       if (!Object.keys(fields).length) { status.textContent = "変更がありません"; return; }
       const o = tsEditing, arch = tsEditArch;
       const olds = {}; Object.keys(fields).forEach(k => { olds[k] = o.get(k); o.set(k, fields[k]); });   // 先に画面を変える
@@ -4657,10 +4669,10 @@
       if (!val["内容"]) { status.textContent = "内容は必須です"; return; }
       const payload = {
         type: "addTosou", tab: tab.key,
-        seizouBangou: val["製造番号"], nouki: ich2NormalizeDateInput(val["納期"]), genbaMei: val["現場名"], hinmei: val["品名"], sunpou: val["寸法"],
+        seizouBangou: val["製造番号"], nouki: ich2TypedDate(val["納期"]), genbaMei: val["現場名"], hinmei: val["品名"], sunpou: val["寸法"],
         bui: val["部位"], naiyou: val["内容"].replace(/ブラスト/g, "ﾌﾞﾗｽﾄ"), vol: val["vol"], zairyou: val["材質"], kakaku: val["価格"] || "",
-        gyousha: val["業者"], hankomiYotei: ich2NormalizeDateInput(val["搬入予定"]), kanseiNouhin: ich2NormalizeDateInput(val["完成納品"]), biko: val["備考"],
-        kanseiBi: ich2NormalizeDateInput(val["完成日"] || ""), kousuu: val["工数㎡"] || "",
+        gyousha: val["業者"], hankomiYotei: ich2TypedDate(val["搬入予定"]), kanseiNouhin: ich2TypedDate(val["完成納品"]), biko: val["備考"],
+        kanseiBi: ich2TypedDate(val["完成日"] || ""), kousuu: val["工数㎡"] || "",
       };
       tsCloseModal();
       bgSave("塗装の追加(" + (val["製造番号"] || val["現場名"] || "") + ")", async () => { await tsPost(payload); reload(); });
@@ -5475,7 +5487,7 @@
   }
   function ksAddExtra() {
     const v = id => document.getElementById(id).value.trim();
-    const ds = ich2NormalizeDateInput(v("ksAddD")), d = tsCalDate(ds), price = parseFloat(v("ksAddP").replace(/[^0-9.]/g, "")) || 0;
+    const ds = ich2TypedDate(v("ksAddD")), d = tsCalDate(ds), price = parseFloat(v("ksAddP").replace(/[^0-9.]/g, "")) || 0;
     if (!d) { alert("納品日を 11/11 のように入れてください"); return; }
     if (!v("ksAddH") && !v("ksAddS")) { alert("品名か詳細を入れてください"); return; }
     const ex = { id: "tmp" + Date.now(), d, genba: v("ksAddG"), hinmei: v("ksAddH"), shousai: v("ksAddS"), price };
@@ -5994,7 +6006,7 @@
 
   async function tsSaveSched() {
     const status = document.getElementById("tsSchedStatus"), btn = document.getElementById("tsSchedSaveBtn");
-    const date = ich2NormalizeDateInput(document.getElementById("ts_sc_date").value.trim());
+    const date = ich2TypedDate(document.getElementById("ts_sc_date").value.trim());
     const genba = document.getElementById("ts_sc_genba").value.trim();
     if (!date || !genba) { status.textContent = "日付と現場名は必須です"; return; }
     if (!tsCalDate(date)) { status.textContent = "日付は「10/24」「2026/10/24」の形で入力してください"; return; }
@@ -7083,9 +7095,9 @@
     const g = ktEditing, val = id => document.getElementById(id).value.trim();
     const days = { days: ktNum(val("kt_days")) || "", mat: ktNum(val("kt_mat")) || "", nai: ktNum(val("kt_nai")) || "", gai: ktNum(val("kt_gai")) || "" };
     if (g.kind === "mk") {
-      const endIn = ich2NormalizeDateInput(val("kt_end")), end = ktDate(endIn);
+      const endIn = ich2TypedDate(val("kt_end")), end = ktDate(endIn);
       if (!val("kt_site") || !end) { document.getElementById("ktEdStatus").textContent = "現場名と検完(予定)は必須です"; return; }
-      const nk = val("kt_nouki") ? ich2NormalizeDateInput(val("kt_nouki")) : "";
+      const nk = val("kt_nouki") ? ich2TypedDate(val("kt_nouki")) : "";
       const o = Object.assign({ plant: g.plant ? 1 : "", no: g.plant ? val("kt_no") : "", dept: val("kt_dept"), site: val("kt_site"), qty: val("kt_qty"), item: val("kt_item"), size: val("kt_size"), end: ktYmd(end), nouki: nk, note: val("kt_note") }, days);
       const id = g.id || ("M" + Date.now().toString(36));
       ktStore.mk[id] = o; ktSaveKey("mk:" + id, o);
