@@ -1370,6 +1370,7 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnOrder" title="選んだ行の注文書を作る" hidden>注文書</button>
+        <button type="button" class="ich2-selbar-primary" onclick="hsOpen('')" title="これまでに出した注文書などを、出したときのまま見る・出し直す">送付履歴</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear">選択を解除</button>
       </div>
       <div class="ts3-bargrp" id="tsBarSub" hidden>
@@ -1717,7 +1718,7 @@
             <div style="height:56vh;overflow:auto;border:1px solid var(--color-divider);background:#fff;">
               <table class="kt-tbl" style="min-width:0;">
                 <colgroup><col style="width:92px"><col style="width:52px"><col style="width:160px"><col style="width:56px"><col style="width:120px"><col style="width:60px"></colgroup>
-                <thead><tr><th>作成</th><th>種類</th><th>現場名</th><th>搬入</th><th>宛先</th><th>FAX</th></tr></thead>
+                <thead><tr><th>作成</th><th>種類</th><th>現場名</th><th>日付</th><th>宛先</th><th>FAX</th></tr></thead>
                 <tbody id="hsTbody"></tbody>
               </table>
             </div>
@@ -4864,6 +4865,7 @@
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
     pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
+    hsAdd("注文書", { site: hsSites(od.src), date: date.m + "/" + date.d, to: v("odTo") }, html, hsTitle(html));   // 送付履歴に残す
     // 注文日を記録(裏で保存)
     const ds = date.y + "/" + date.m + "/" + date.d, src = od.src.slice();
     const olds = src.map(o => o.get("注文日"));
@@ -4946,6 +4948,7 @@
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
     pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
+    hsAdd("注文書", { site: hsSites(gs.src), date: date.m + "/" + date.d, to: v("gsTo") }, html, hsTitle(html));   // 送付履歴に残す
     // 注文日を記録(まだ注文日が無い行だけ。注文済みの行は最初の注文日を残す)
     const ds = date.y + "/" + date.m + "/" + date.d, src = gs.src.filter(o => !String(o.get("注文日") || "").trim());
     document.getElementById("gsOverlay").hidden = true;
@@ -4980,6 +4983,12 @@
       if (!res || res.result !== "success") throw new Error((res && res.message) || "保存できませんでした");
     });
     return id;
+  }
+  function hsTitle(html) { const m = String(html).match(/<title>([^<]*)<\/title>/); return m ? m[1] : ""; }
+  // 選んだ行の現場名を短くまとめる(1つならそのまま、いくつかなら「最初ほか」)
+  function hsSites(objs) {
+    const u = [...new Set((objs || []).map(o => String(o.get("現場名") || "").trim()).filter(Boolean))];
+    return u.length <= 1 ? (u[0] || "") : u[0] + " ほか" + (u.length - 1) + "件";
   }
   function hsSetFax(id, fax) {
     if (!id) return;
@@ -5223,6 +5232,7 @@
       'table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:16px}th,td{border-left:1px solid #000;border-right:1px solid #000;font-size:10.5pt;font-weight:500;text-align:center;height:23px;padding:0 4px;white-space:nowrap;overflow:hidden}' +
       'th{border:1px solid #000;background:#d9d9d9}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr.it td{border-bottom:0}tr:last-child td{border-bottom:1.5px solid #000}tr.tt td{border-bottom:0}tr.t0 td{border-top:1px solid #000}table{border:1.5px solid #000}' +
       '</style></head><body>' + kinds.map(page).join("") + '</body></html>';
+    hsAdd("納品書", { site: g("nhSite"), date: g("nhDate").replace(/^\d{4}\//, ""), to: g("nhTo") }, html, "納品書");   // 送付履歴に残す
     const fr = document.createElement("iframe");
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
@@ -5485,6 +5495,7 @@
       '<tr><th>製造番号</th><th>現場名</th><th>品名</th><th>詳細</th><th>価格</th><th>酸洗日</th></tr>' +
       rows.map(l => l ? '<tr><td class="c">' + e(l.no) + '</td><td class="c">' + e(l.genba) + '</td><td class="c">' + e(l.hinmei) + '</td><td class="c">' + e(l.shousai) + '</td><td class="r">' + yen(l.price) + '</td><td class="c">' + ksMD(g.d) + '</td></tr>' : '<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join("") +
       '</table><div class="dt">' + g.d.y + "/" + g.d.m + "/" + g.d.d + '</div></body></html>';
+    hsAdd("小柴納品", { site: hsSites(g.lines.map(l => ({ get: () => l.genba }))), date: g.d.m + "/" + g.d.d, to: "島倉鉄工所" }, html, hsTitle(html));   // 送付履歴に残す
     const fr = document.createElement("iframe");
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
