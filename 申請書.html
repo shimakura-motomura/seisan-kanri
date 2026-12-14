@@ -203,7 +203,7 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 11:50</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 12:05</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -1281,7 +1281,7 @@ function step2(){
   return `${dxfReportHtml()}<div class="card"><h2>図面の値 <span class="tag ${CUR.cx_checked ? 'okk' : 'need'}">${CUR.cx_checked ? '確認済み' : '要確認'}</span></h2>
     <div class="dxfbtn"><label class="btn" style="cursor:pointer">図面（DXF）を読み込む<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0])"></label><span class="note" style="margin:0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルを選ぶと、仕様欄・ノズル表などの値が自動で入ります。</span></div>
     <div class="dxfbtn"><button class="btn primary" onclick="openCfm()">図面で確認する（PDFとDXFを並べる）</button><span class="note" style="margin:0">${esc(cfmStateText())}</span></div>
-    <div class="dxfbtn"><label class="btn" style="cursor:pointer">図面PDFで読んだ値を読み込む<input type="file" accept=".json" style="display:none" onchange="if(this.files[0]) pdfImport(this.files[0])"></label><span class="note" style="margin:0">${CUR.cx_pdf ? `読み込み済み：${esc(CUR.cx_pdf.name)}（${esc(CUR.cx_pdf.at)}）。DXFの値と違う所は「確認すること」に「PDF」で出ます。` : '製作図面PDFをAIで読んだ結果（JSON）。DXFと別の方法で読んだ値と突き合わせ、食い違いを知らせます（ミラーサイトでは自動）。'}</span></div>
+    ${PDF_AI ? '' : '<!--'}<div class="dxfbtn"><label class="btn" style="cursor:pointer">図面PDFで読んだ値を読み込む<input type="file" accept=".json" style="display:none" onchange="if(this.files[0]) pdfImport(this.files[0])"></label><span class="note" style="margin:0">${CUR.cx_pdf ? `読み込み済み：${esc(CUR.cx_pdf.name)}（${esc(CUR.cx_pdf.at)}）。DXFの値と違う所は「確認すること」に「PDF」で出ます。` : '製作図面PDFをAIで読んだ結果（JSON）。DXFと別の方法で読んだ値と突き合わせ、食い違いを知らせます（ミラーサイトでは自動）。'}</span></div>${PDF_AI ? '' : '-->'}
     <p class="lead">${CUR.cx_from ? `<b>${esc(CUR.cx_from)}</b> の値を入れてあります。図面と見比べて、違うところを直してください。` : '製作指示図を見て、値を入れてください。'}図面（DXF）を読み込むと、ここが自動で埋まります。</p>
     <div class="fields">${cxIn('cx_P_hi','最高使用圧力 被加熱側 MPa')}${cxIn('cx_P_src','最高使用圧力 熱源側 MPa')}${cxIn('cx_hyd_hi','図面の水圧試験圧力 被加熱側','150px')}${cxIn('cx_hyd_src','図面の水圧試験圧力 熱源側','150px')}
       ${cxIn('cx_std','計算に使う規格','170px',{opts:['auto','old','new']})}${cxIn('cx_a_hi','腐れ代 被加熱側','110px')}${cxIn('cx_a_src','腐れ代 熱源側','110px')}${cxIn('cx_author','作成者（表紙）','150px')}</div>
@@ -1343,8 +1343,10 @@ function pdfNorm(kind, v){
   if(kind === 'm') return normMat(z2h(String(v)));
   return z2h(String(v)).replace(/[\s　]/g, '').toUpperCase().replace(/^(\d+K)$/, 'JIS$1');
 }
+// AIでPDFを読む2回読みは止めた（2026-12-14）：表の値も読み違いが多く（E37572 で5か所）、誤報で本物の知らせが見逃されるため。PDFは確認画面に出して人の目で見比べる
+const PDF_AI = false;
 function pdfCompare(d){
-  const p = d.cx_pdf; if(!p) return [];
+  const p = PDF_AI && d.cx_pdf; if(!p) return [];
   const out = [];
   PDF_KEYS.forEach(([k, lab, kind]) => {
     const raw = (p.items || {})[k], rv = raw && typeof raw === 'object' ? raw.v : raw;
@@ -1374,7 +1376,7 @@ window.addEventListener('message', e => { const m = e.data; if(m && m.type === '
 /* 質問：読み違いの多い所は、値を示して「〇〇に見えますが合っていますか？」と必ず聞く（2023〜2026年の照合で読み違いが出た所、つじつま確認では拾えない所）。
    図面PDFの読み取り（2回読み）がDXFと同じなら聞かない（「PDFでも同じ」）。違えば両方の値を選べるようにする。答えた値が入力欄に入る */
 function cxQuestions(){
-  const Q = [], d = CUR, got = (d.cx_dxf || {}).got || {}, pdf = d.cx_pdf ? (d.cx_pdf.items || {}) : null, pnoz = d.cx_pdf ? (d.cx_pdf.noz || []) : [];
+  const Q = [], d = CUR, got = (d.cx_dxf || {}).got || {}, pdf = PDF_AI && d.cx_pdf ? (d.cx_pdf.items || {}) : null, pnoz = PDF_AI && d.cx_pdf ? (d.cx_pdf.noz || []) : [];
   if(!d.cx_dxf) return Q;
   const pr = k => { const x = pdf ? pdf[k] : null; return x && typeof x === 'object' ? x.v : x; };
   const pv = (k, kind) => pdf ? pdfNorm(kind, pr(k)) : null;
@@ -1518,7 +1520,7 @@ function loadPdfJs(){ if(pdfjsP) return pdfjsP; pdfjsP = new Promise((ok, ng) =>
 // 図面PDFをAIで読む（ミラー：GAS → Gemini）。開いたときに1回だけ自動で
 let PDF_READ_LIMIT = 180;   // 秒。これより長く返事がなければ打ち切る（ふだん10秒ほど、混むと2分ほど。GASは6分で止まる）
 async function pdfReadAuto(force){
-  const c = CUR; if(!c || !c.fileId || (c.cx_pdf && !force) || c._pdfBusy) return;
+  const c = CUR; if(!PDF_AI || !c || !c.fileId || (c.cx_pdf && !force) || c._pdfBusy) return;
   const ac = new AbortController(), t0 = Date.now();
   c._pdfBusy = true; c._pdfT0 = t0; c.cx_pdf_state = '';
   const tick = setInterval(refreshCfmHead, 1000), lim = setTimeout(() => ac.abort(), PDF_READ_LIMIT * 1000);
@@ -1546,9 +1548,9 @@ function cfmRefresh(){
   cfmQRender(); if(CFM.sel) cfmHighlight();
 }
 function refreshCfmHead(){ const el = document.getElementById('cfmState'); if(el) el.textContent = cfmStateText(); }
-function cfmStateText(){ const c = CUR || {}; return [(c._pdfBusy ? '図面PDFをAIで読んでいます…（' + Math.round((Date.now() - (c._pdfT0 || Date.now())) / 1000) + '秒）' : '') || c.cx_pdf_state || (c.cx_pdf ? 'PDF：' + c.cx_pdf.name : c.fileId ? '' : 'PDF：製作手配一覧の「図」がないので、PDFの2回読みはしません'),
+function cfmStateText(){ const c = CUR || {}; return [(c._pdfBusy ? '図面PDFをAIで読んでいます…（' + Math.round((Date.now() - (c._pdfT0 || Date.now())) / 1000) + '秒）' : '') || (PDF_AI ? c.cx_pdf_state || (c.cx_pdf ? 'PDF：' + c.cx_pdf.name : '') : '') || (c.fileId ? 'PDF：製作図面（光った場所を、左のPDFでも目で見比べてください）' : 'PDF：製作手配一覧の「図」がないので、製作図面PDFは出せません'),
   DXF_TXT[c.seiban] ? '' : (c.cx_dxf ? 'DXF：絵を出すには、DXFを読み込み直してください（ブラウザを閉じると絵は消えます）' : 'DXF：まだ読み込んでいません')].filter(Boolean).join('　'); }
-const pdfItem = k => { const x = CUR && CUR.cx_pdf ? (CUR.cx_pdf.items || {})[k] : null; return x && typeof x === 'object' ? x : x == null ? null : {v:x}; };
+const pdfItem = k => { const x = PDF_AI && CUR && CUR.cx_pdf ? (CUR.cx_pdf.items || {})[k] : null; return x && typeof x === 'object' ? x : x == null ? null : {v:x}; };
 // 質問・知らせの行 → 図面のどこを光らせるか
 function cfmTarget(id, k){
   const d = CUR, T = {pdf:null, dxf:[]};
@@ -1591,7 +1593,7 @@ function openCfm(){
   CFM.draw = txt ? dxfDraw(txt) : null; CFM.sel = null;
   if(CFM.draw && !CFM.draw.model.length) CFM.sp = 'paper';
   el.innerHTML = `<div class="cfm-top"><b>図面で確認　${esc(CUR.seiban)}</b><span id="cfmState" class="note" style="margin:0 0 0 12px">${esc(cfmStateText())}</span>
-      <span style="margin-left:auto"></span>${CUR.fileId ? '<button class="btn small" id="cfmReread">PDFをAIで読み直す</button>' : ''}<button class="btn small" id="cfmClose">閉じる</button></div>
+      <span style="margin-left:auto"></span>${PDF_AI && CUR.fileId ? '<button class="btn small" id="cfmReread">PDFをAIで読み直す</button>' : ''}<button class="btn small" id="cfmClose">閉じる</button></div>
     <div class="cfm-main"><div class="cfm-q" id="cfmQ"></div>
       <div class="cfm-pane"><div class="cfm-ph">製作図面（PDF）<span class="pnav"><button class="mini" data-pg="-1">前のページ</button> <span id="pdfPg"></span> <button class="mini" data-pg="1">次のページ</button></span></div><div class="cfm-view" id="pdfView"><div class="note" style="padding:20px">読み込み中…</div></div></div>
       <div class="cfm-pane"><div class="cfm-ph">図面（DXF）<span class="pnav"><button class="mini${CFM.sp === 'model' ? ' on' : ''}" data-sp="model">図</button> <button class="mini${CFM.sp === 'paper' ? ' on' : ''}" data-sp="paper">表・枠</button> <button class="mini" id="dxfFit">全体</button></span></div><div class="cfm-view" id="dxfView"></div></div></div>
@@ -1660,12 +1662,16 @@ function cfmHighlight(zoom){
   const g = svg.querySelector('g.hl'); g.innerHTML = '';
   let hits = dxfFind(CFM.sp, T.dxf);
   if(!hits.length && T.dxf.length){ const other = CFM.sp === 'model' ? 'paper' : 'model'; if(dxfFind(other, T.dxf).length){ CFM.sp = other; document.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x.dataset.sp === other)); dxfShow(); return cfmHighlight(zoom); } }
-  hits.slice(0, 8).forEach(p => { const w = p.h * Math.max(2, p.t.length * 0.9), h = p.h * 1.8; const x = p.ha === 1 || (p.mt && (p.att - 1) % 3 === 1) ? p.x - w / 2 : p.x - p.h * 0.3, y = -p.y - h * 0.75;
+  hits.slice(0, 8).forEach(p => { const t1 = p.t.split('/')[0], w = p.h * Math.max(2, t1.length * 0.9 + 0.6), h = p.h * 1.8;
+    // 絵の文字と同じ置き方（MTEXT の上・中・下そろえ、左・中・右そろえ）で枠を置く。上そろえの表の文字で、枠が1行上にずれていた（E37572 材質欄）
+    const anc = p.mt ? (p.att - 1) % 3 : ([0, 1, 2, 0, 1, 0][p.ha] || 0), top = p.mt && p.att <= 3, mid = p.mt && p.att >= 4 && p.att <= 6;
+    const nl = p.t.split('/').slice(0, 12).length, dy0 = top ? p.h : mid ? p.h * (1 - (nl - 1) * 0.83) / 2 + p.h / 2 : (p.va === 2 ? p.h / 2 : p.va === 3 ? p.h : 0);
+    const x = anc === 1 ? p.x - w / 2 : anc === 2 ? p.x - w + p.h * 0.3 : p.x - p.h * 0.3, y = -p.y + dy0 - p.h * 0.5 - h / 2;
     g.insertAdjacentHTML('beforeend', `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="hlr"/>`); });
   if(zoom && hits.length){ const p = hits[0], vb = svg.getAttribute('data-vb').split(' ').map(Number), w = Math.max(p.h * 60, vb[2] / 8), h = w * vb[3] / vb[2];
     svg.setAttribute('viewBox', `${p.x - w / 2} ${-p.y - h / 2} ${w} ${h}`); }
   const note = document.getElementById('cfmState');
-  if(note) note.textContent = cfmStateText() + (T.dxf.length && !hits.length ? '　（DXFでは場所を見つけられませんでした）' : '') + (!T.pdf && CUR.cx_pdf ? '　（PDFの場所はAIが返していません）' : '');
+  if(note) note.textContent = cfmStateText() + (T.dxf.length && !hits.length ? '　（DXFでは場所を見つけられませんでした）' : '') + (PDF_AI && !T.pdf && CUR.cx_pdf ? '　（PDFの場所はAIが返していません）' : '');
 }
 function zoomTo(view, fx, fy, s){ const z = view._z; if(!z) return; z.s = s; const W = view.clientWidth, el = view.firstElementChild; const H = el ? el.offsetHeight : view.clientHeight;
   z.x = W / 2 - fx * W * s; z.y = view.clientHeight / 2 - fy * H * s; view._apply(); }
@@ -2817,7 +2823,7 @@ function rulesHtml(tbl){
         '安全弁のκ（修正係数）：Δt＝熱源側の最高使用圧力の飽和温度（例 183℃）−温水出口温度（例 45℃）＝138℃。<b>Δtが100℃以上なら 0.75 固定</b>（管理検査課 2026-11-25 回答、解説書 別添2 図1）。100℃未満のときは図1で読んで手入力。',
         '穴の補強で胴の必要厚さ tr に継手効率は入れない（η＝1。JIS B 8267 附属書F F.2「tr：η＝1の場合」。管理検査課 2026-12-10 回答）。',
         'つじつま確認：図面から読んだ値を、規格の表（管の外径、フランジのボルト）・ほかの値（ふた板と管板、管の外径とピッチ、ノズルと胴の材料など）と照らし合わせ、合わないと「確認すること」に赤で出す。しきい値は2023〜2026年の50図面で決めた（誤報0）。',
-        '2回読み：製作図面PDFをAIで読んだ値とDXFの値を突き合わせ、違うと「PDFと違う」で出す。比べるのは表の中の値（仕様欄・材質欄・圧力の表・ノズル表）だけ。図の中の寸法はAIが読み違えやすいので比べず、質問で確かめる（2026-12-14）。PDFの値で上書きはしない。',
+        'AIで製作図面PDFを読んでDXFと突き合わせる「2回読み」はしない。表の中の値もAIの読み違いが多く（E37572 で5か所）、誤報が増えると本物の知らせが見逃されるため（2026-12-14）。確認画面に製作図面PDFを出し、光った場所を人の目で見比べる。',
         '確認すること：赤（つじつま・PDF）・黄（図面）・青（計算）の各行にチェックを入れないと「図面と見比べて確認した」にできない。入力欄の「図」は図面から読んだ値（根拠つき）、「手」は手で変えた値。',
         '強度判定：計算厚さが使用厚さと同じときは NG（計算厚さ＜使用厚さ のときだけ OK。管理検査課 2026-12-10 回答。例 E37038 の管板 27.0＝27 → NG）。',
         '溶接明細書：長手継手の種類は胴の材料で決める（SUSの板＝突合せ両側溶接(プラズマ+ティグ溶接)、SS400・SB410の板＝突合せ両側溶接（サブマージアーク溶接・ユニオンメルト使用）、開先はV形／管＝「〇〇使用」、開先なし）。熱源側の周継手は「裏当て金を使用する片側溶接（サブマージアーク）V形」が標準。工場の要望で両側溶接にする案件（E37572）は手で直す（管理検査課 2026-11-27）。過去の申請書379件で確認。',
