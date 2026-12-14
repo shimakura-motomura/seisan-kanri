@@ -6252,6 +6252,7 @@
   // 担当の名前に「様」を付ける(すでに様・殿・さん・御中が付いていれば、そのまま)
   function skkSama(t) {
     t = String(t || "").trim();
+    if (/^本村/.test(t)) return t.replace(/\s*(様|殿|さん)$/, "");   // 社内(本村)には様を付けない
     return !t || /(様|殿|さん|御中)$/.test(t) ? t : t + "様";
   }
   function skkAddrToDest(a) {
