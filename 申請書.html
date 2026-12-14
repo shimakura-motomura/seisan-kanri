@@ -203,7 +203,7 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 11:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 09:45</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -2709,7 +2709,7 @@ function dxfImport(file){
     const buf = new Uint8Array(rd.result); let txt;
     try { txt = new TextDecoder('utf-8', {fatal:true}).decode(buf); } catch(e){ txt = new TextDecoder('shift_jis').decode(buf); }
     let res; try { res = dxfToCx(dxfParse(txt)); } catch(e){ alert('図面を読めませんでした：' + e.message); return; }
-    if(res.info.seiban && CUR.seiban && res.info.seiban !== CUR.seiban && !/^S123456$/.test(res.info.seiban) && !confirm(`図面の製造番号は ${res.info.seiban} です。この画面は ${CUR.seiban} です。このまま入れますか。`)) return;
+    if(res.info.seiban && CUR.seiban && res.info.seiban.replace(/-/g, '') !== String(CUR.seiban).replace(/-/g, '') && !/^S123456$/.test(res.info.seiban) && !confirm(`図面の製造番号は ${res.info.seiban} です。この画面は ${CUR.seiban} です。このまま入れますか。`)) return;
     Object.entries(res.got).forEach(([k, o]) => { if(k[0] !== '_') CUR[k] = o.v; });
     if(res.noz.length) CUR.cx_noz = res.noz.map(n => { const o = Object.assign({}, n); delete o._rem; delete o._sch; return o; });
     if(res.vol) CUR.cx_vol = res.vol;
