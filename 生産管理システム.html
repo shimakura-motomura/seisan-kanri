@@ -4947,7 +4947,7 @@
     const d = tsCalDate(row.date ? ich2NormalizeDateInput(row.date) : "");
     const when = (d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (row.date || "")) + (row.time ? "　" + row.time : "");
     const v = { site: row.site, when, vclass: row.vclass, client: row.client, addr: String(row.addr || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, ""), tel: row.tel, tanto: skkSama(row.tanto), kubunH: row.kubunH || "車上渡し", item: row.item,
-      biko: [row.loadDate ? row.loadDate + "積" : "", String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　") };   // 備考とドライバーへが同じなら1回だけ
+      biko: [row.loadDate && !/構内(作業|移動)/.test(String(row.site || "")) ? row.loadDate + "積" : "", String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　") };   // 備考とドライバーへが同じなら1回だけ
     // 前回送った内容と比べて、変わった欄は「目立たせる」に最初からチェックし、前回の内容を下に出す
     let snap = null; try { snap = row.iraiSnap ? JSON.parse(row.iraiSnap) : null; } catch (e) { snap = null; }
     const prev = (snap && snap.val) || {};
