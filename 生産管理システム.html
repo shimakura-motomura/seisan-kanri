@@ -1818,7 +1818,7 @@
           <button type="button" data-dept="杉原">杉原</button>
           <button type="button" data-dept="工藤">工藤</button>
         </div>
-        <span class="kt-nav"><button type="button" id="ktPrev">◀</button><b id="ktFrom"></b><button type="button" id="ktNext">▶</button></span>
+        <span class="kt-nav"><button type="button" id="ktPrev">◀</button><b id="ktFrom"></b><button type="button" id="ktNext">▶</button><button type="button" id="ktNow">今月</button></span>
         <div class="ts3-seg" id="ktSpan">
           <button type="button" class="active" data-m="6">6か月</button>
           <button type="button" data-m="9">9か月</button>
@@ -6887,7 +6887,9 @@
   }
 
   // ---- 保存(スプレッドシートの「工程表」シート) ----
+  const ktPend = {};   // 保存中(まだスプレッドシートに入ったか分からない)のもの
   async function ktLoadStore() {
+    const old = ktStore;
     ktStore = { adj: {}, mk: {} };
     try {
       const [rows] = await ich2FetchSheetsRanges(["工程表"]);
@@ -6896,14 +6898,20 @@
         if (!k || !v) return;
         try { const o = JSON.parse(v); if (k.startsWith("adj:")) ktStore.adj[k.slice(4)] = o; else if (k.startsWith("mk:")) ktStore.mk[k.slice(3)] = o; } catch (e) {}
       });
+      Object.keys(ktPend).forEach(k => {   // 保存中のものは、読み直しで消さない
+        const grp = k.startsWith("adj:") ? "adj" : "mk", id = k.slice(k.indexOf(":") + 1);
+        if (old[grp] && old[grp][id] !== undefined) ktStore[grp][id] = old[grp][id]; else delete ktStore[grp][id];
+      });
       return true;
     } catch (e) { return false; }   // シートがまだ無いときは空のまま
   }
   function ktSaveKey(key, obj) {
+    ktPend[key] = 1;
     bgSave("工程表の保存", async () => {
       const res = await (await gasPostRetry({ type: "saveKoutei", key: key, value: obj ? JSON.stringify(obj) : "" })).json();
       if (!res || res.result !== "success") throw new Error((res && res.message) || "保存できませんでした");
-    });
+      delete ktPend[key];
+    }, () => { delete ktPend[key]; });
   }
 
   // ---- 一覧から工程表の行を作る ----
@@ -7137,6 +7145,7 @@
     const mv = k => { ktState.from = new Date(ktState.from.getFullYear(), ktState.from.getMonth() + k, 1); ktRender(); };
     document.getElementById("ktPrev").addEventListener("click", () => mv(-1));
     document.getElementById("ktNext").addEventListener("click", () => mv(1));
+    document.getElementById("ktNow").addEventListener("click", () => { const t = new Date(); ktState.from = new Date(t.getFullYear(), t.getMonth(), 1); ktRender(); });
     document.getElementById("ktTbody").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-i]"); if (tr) ktOpen(ktShown[+tr.dataset.i]); });
     document.getElementById("ktAddBtn").addEventListener("click", () => ktOpen(null));
     document.getElementById("ktPlantBtn").addEventListener("click", () => ktOpen(null, true));
