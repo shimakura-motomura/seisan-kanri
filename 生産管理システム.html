@@ -794,7 +794,10 @@
   table.kt-tbl tbody tr:hover td { background: #fff6e8; }
   table.kt-tbl tbody tr.mk td:not(.kt-tl) { background: #f3f0fa; color: #4a3d78; }
   table.kt-tbl td.kt-tl, table.kt-tbl th.kt-tl { padding: 0; position: relative; }
-  .kt-mh { position: absolute; top: 0; bottom: 0; border-left: 1px solid #c9c6c2; padding-left: 4px; line-height: 26px; }
+  .kt-mh { position: absolute; top: 0; bottom: 0; border-left: 1px solid #c9c6c2; padding-left: 4px; line-height: 26px; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
+  tr.pl td:not(.kt-tl) { background: #f6f1ea; color: #5a3d17; }
+  .kt-tag.pl { background: #8a5a1c; }
+  .kt-plbox { position: absolute; top: 2px; bottom: 2px; border: 2px solid #8a5a1c; z-index: 2; pointer-events: none; }
   .kt-grid { position: absolute; inset: 0; }
   .kt-grid i { position: absolute; top: 0; bottom: 0; border-left: 1px solid #d6d3cf; }
   .kt-grid i.wk { border-left: 1px dotted #ebe8e4; }
@@ -1821,7 +1824,7 @@
           <button type="button" data-m="9">9か月</button>
           <button type="button" data-m="12">12か月</button>
         </div>
-        <span class="kt-legend"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 4px,#8fb0d8 4px 8px)"></i>見込み</span><span><i style="background:#d4351c;width:2px"></i>今日</span><span><i style="background:rgba(120,120,120,.25)"></i>長い休み(+1週)</span></span>
+        <span class="kt-legend"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 4px,#8fb0d8 4px 8px)"></i>見込み</span><span><i style="background:#d4351c;width:2px"></i>今日</span><span><i style="background:transparent;border:2px solid #8a5a1c;box-sizing:border-box"></i>プラント</span><span><i style="background:rgba(120,120,120,.25)"></i>長い休み(+1週)</span></span>
         <span class="ts3-count-label" id="ktCount">読み込み中...</span>
       </div>
       <div class="kt-main"><div class="ts3-list-scroll kt-left"><table class="kt-tbl">
@@ -1836,6 +1839,7 @@
         <b class="ts3-barlbl">工程表</b>
         <span style="font-size:12px;opacity:.8">行をクリックすると日数を直せます</span>
         <button type="button" class="ich2-selbar-primary" id="ktAddBtn">見込みを追加</button>
+        <button type="button" class="ich2-selbar-primary" id="ktPlantBtn" title="自分で管理していないプラント物件を、工程表に入れます">プラントを追加</button>
         <button type="button" class="ich2-selbar-primary" id="ktPrintBtn">印刷</button>
         <button type="button" class="ich2-selbar-primary" id="ktReloadBtn">読み直す</button>
       </div>
@@ -1849,6 +1853,7 @@
             <div class="ich2-edit-field"><label>部署</label><select id="kt_dept" style="width:100%;height:30px;font-size:13px;"><option>第一</option><option>ｺｲﾙ</option><option>SUS</option><option>杉原</option><option>工藤</option></select></div>
             <div class="ich2-edit-field" style="grid-column:span 2;"><label>現場名</label><input type="text" id="kt_site"></div>
             <div class="ich2-edit-field"><label>基数</label><input type="text" id="kt_qty" placeholder="例 2"></div>
+            <div class="ich2-edit-field" id="ktNoWrap" style="grid-column:span 4;"><label>製番(分かれば)</label><input type="text" id="kt_no" placeholder="例 P-37700"></div>
             <div class="ich2-edit-field" style="grid-column:span 2;"><label>品名</label><input type="text" id="kt_item" placeholder="例 オイルタンク"></div>
             <div class="ich2-edit-field" style="grid-column:span 2;"><label>寸法</label><input type="text" id="kt_size" placeholder="例 φ2800×7900L"></div>
             <div class="ich2-edit-field"><label>検完(予定)</label><input type="text" id="kt_end" placeholder="例 2027/5/20"></div>
@@ -1865,7 +1870,7 @@
           <div style="font-size:12px;color:var(--color-neutral-600);margin-top:6px;">日数は土日も含めた日数です。並び順：材料 → 製作 → 検完 → 内装 → 外装</div>
         </div>
         <div class="ich2-edit-foot">
-          <button type="button" class="ich2-edit-cancel" id="ktDelBtn" style="margin-right:auto;">この見込みを消す</button>
+          <button type="button" class="ich2-edit-cancel" id="ktDelBtn" style="margin-right:auto;">この行を消す</button>
           <button type="button" class="ich2-edit-cancel" id="ktAutoBtn" style="margin-right:auto;">自動に戻す</button>
           <span class="ich2-edit-status" id="ktEdStatus" style="margin-left:auto;"></span>
           <button type="button" class="ich2-edit-cancel" id="ktCancelBtn">キャンセル</button>
@@ -6965,7 +6970,7 @@
   }
   function ktRows() {
     const mks = Object.entries(ktStore.mk).map(([id, m]) => ({ kind: "mk", id, dept: ktDept(m.dept || "第一"), site: m.site || "", item: m.item || "", size: m.size || "", qty: ktNum(m.qty) || 1,
-      end: ktDate(m.end), nouki: ktDate(m.nouki), noText: "", note: m.note || "", days: m.days, mat: m.mat, nai: m.nai, gai: m.gai })).filter(m => m.end);
+      end: ktDate(m.end), nouki: ktDate(m.nouki), noText: String(m.no || ""), plant: !!m.plant, note: m.note || "", days: m.days, mat: m.mat, nai: m.nai, gai: m.gai })).filter(m => m.end);
     const from = ktState.from, to = new Date(from.getFullYear(), from.getMonth() + ktState.months, 1);
     return ktList.concat(mks).filter(g => ktState.dept === "全部" || g.dept === ktState.dept)
       .map(g => Object.assign(g, ktSpans(g)))
@@ -6983,7 +6988,11 @@
   function ktMonthHead() {
     const from = ktState.from, n = ktState.months, w = 100 / n;
     let h = "";
-    for (let i = 0; i < n; i++) { const d = new Date(from.getFullYear(), from.getMonth() + i, 1); h += '<span class="kt-mh" style="left:' + (i * w) + '%;' + (i ? '' : 'border-left:0;') + '">' + (d.getMonth() === 0 || i === 0 ? d.getFullYear() + "年" : "") + (d.getMonth() + 1) + "月</span>"; }
+    for (let i = 0; i < n; i++) {
+      const d = new Date(from.getFullYear(), from.getMonth() + i, 1), yr = d.getMonth() === 0 || i === 0;
+      const lbl = (yr ? (n > 6 ? String(d.getFullYear()).slice(2) : d.getFullYear()) + "年" : "") + (d.getMonth() + 1) + "月";   // 9・12か月は年を2けたに
+      h += '<span class="kt-mh" style="left:' + (i * w) + '%;width:' + w + '%;' + (i ? '' : 'border-left:0;') + '">' + lbl + "</span>";
+    }
     return h;
   }
   function ktGridHtml() {
@@ -7007,8 +7016,10 @@
       const x1 = ktX(a), x2 = ktX(b); if (x2 <= x1) return "";
       const days = Math.round((b - a) / 86400000);
       return '<span class="kt-seg ' + k + '" style="left:' + x1 + '%;width:' + (x2 - x1) + '%" title="' + NAME[k] + " " + ktMd(a) + "～" + ktMd(ktAdd(b, -1)) + "(" + days + '日)"></span>';
-    }).join("");
+    }).join("") + (g.plant ? (() => { const x1 = ktX(g.spans[0][1]), x2 = ktX(g.spans[g.spans.length - 1][2]); return x2 > x1 ? '<span class="kt-plbox" style="left:calc(' + x1 + '% - 3px);width:calc(' + (x2 - x1) + '% + 6px)"></span>' : ""; })() : "");
   }
+  function ktTrCls(g) { return g.plant ? ' class="pl"' : g.kind === "mk" ? ' class="mk"' : ''; }
+  function ktNoCell(g) { return g.plant ? '<span class="kt-tag pl">ﾌﾟﾗﾝﾄ</span>' + ich2Esc(g.noText) : g.kind === "mk" ? '<span class="kt-tag">見込</span>' : ich2Esc(g.noText); }
   function ktRender() {
     if (!ktState.from) { const t = new Date(); ktState.from = new Date(t.getFullYear(), t.getMonth(), 1); }
     const e = ich2Esc;
@@ -7016,11 +7027,11 @@
     document.getElementById("ktFrom").textContent = f.getFullYear() + "/" + (f.getMonth() + 1) + "～" + (l.getMonth() + 1) + "月";
     document.getElementById("ktHeadTl").innerHTML = ktMonthHead();
     const rows = ktRows(), grid = ktGridHtml();
-    const nMk = rows.filter(g => g.kind === "mk").length;
-    document.getElementById("ktCount").textContent = rows.length + "行" + (nMk ? "(うち見込み" + nMk + ")" : "");
+    const nMk = rows.filter(g => g.kind === "mk" && !g.plant).length, nPl = rows.filter(g => g.plant).length;
+    document.getElementById("ktCount").textContent = rows.length + "行" + (nMk || nPl ? "(うち" + [nMk ? "見込み" + nMk : "", nPl ? "プラント" + nPl : ""].filter(Boolean).join("・") + ")" : "");
     document.getElementById("ktTbody").innerHTML = rows.map((g, i) =>
-      '<tr data-i="' + i + '"' + (g.kind === "mk" ? ' class="mk"' : '') + '>' +
-      '<td title="' + e(g.noText) + '">' + (g.kind === "mk" ? '<span class="kt-tag">見込</span>' : e(g.noText)) + '</td>' +
+      '<tr data-i="' + i + '"' + ktTrCls(g) + '>' +
+      '<td title="' + e(g.noText) + '">' + ktNoCell(g) + '</td>' +
       '<td class="r">' + e(ktMd(g.nouki)) + '</td>' +
       '<td title="' + e(g.site + (g.note ? "\n" + g.note : "")) + '">' + e(g.site) + '</td>' +
       '<td title="' + e(g.item) + '">' + e(g.item) + '</td>' +
@@ -7035,19 +7046,21 @@
   let ktShown = [], ktEditing = null;
 
   // ---- 編集(日数の手直し・見込みの追加/変更) ----
-  function ktOpen(g) {
-    ktEditing = g || { kind: "mk", id: null };
+  function ktOpen(g, plant) {
+    ktEditing = g || { kind: "mk", id: null, plant: !!plant };
     const isMk = ktEditing.kind === "mk", v = (id, x) => { document.getElementById(id).value = x == null ? "" : x; };
     document.getElementById("ktEdMk").hidden = !isMk;
     document.getElementById("ktEdInfo").hidden = isMk;
     document.getElementById("ktDelBtn").hidden = !(isMk && ktEditing.id);
     document.getElementById("ktAutoBtn").hidden = isMk;
-    document.getElementById("ktEdTtl").textContent = isMk ? (ktEditing.id ? "見込みの変更" : "見込みを追加") : "工程の日数";
+    const nm = ktEditing.plant ? "プラント" : "見込み";
+    document.getElementById("ktEdTtl").textContent = isMk ? (ktEditing.id ? nm + "の変更" : nm + "を追加") : "工程の日数";
+    document.getElementById("ktNoWrap").hidden = !ktEditing.plant;
     document.getElementById("ktEdNo").textContent = isMk ? "" : ktEditing.noText;
     document.getElementById("ktEdStatus").textContent = "";
     const a = isMk ? (ktStore.mk[ktEditing.id] || {}) : (ktStore.adj[ktEditing.key] || {});
     if (isMk) {
-      v("kt_dept", a.dept || (ktState.dept !== "全部" ? ktState.dept : "第一")); v("kt_site", a.site); v("kt_qty", a.qty); v("kt_item", a.item); v("kt_size", a.size);
+      v("kt_dept", a.dept || (ktState.dept !== "全部" ? ktState.dept : "第一")); v("kt_site", a.site); v("kt_qty", a.qty); v("kt_no", a.no); v("kt_item", a.item); v("kt_size", a.size);
       v("kt_end", a.end); v("kt_nouki", a.nouki); v("kt_note", a.note);
     } else {
       document.getElementById("ktEdInfo").innerHTML = "<b>" + ich2Esc(ktEditing.site) + "</b>　" + ich2Esc(ktEditing.item) + "　" + ich2Esc(ktEditing.size) + (ktEditing.qty > 1 ? "　" + ktEditing.qty + "基" : "") + "<br>検完 " + ktYmd(ktEditing.end) + "(検完は一覧で直してください)";
@@ -7064,7 +7077,7 @@
       const endIn = ich2NormalizeDateInput(val("kt_end")), end = ktDate(endIn);
       if (!val("kt_site") || !end) { document.getElementById("ktEdStatus").textContent = "現場名と検完(予定)は必須です"; return; }
       const nk = val("kt_nouki") ? ich2NormalizeDateInput(val("kt_nouki")) : "";
-      const o = Object.assign({ dept: val("kt_dept"), site: val("kt_site"), qty: val("kt_qty"), item: val("kt_item"), size: val("kt_size"), end: ktYmd(end), nouki: nk, note: val("kt_note") }, days);
+      const o = Object.assign({ plant: g.plant ? 1 : "", no: g.plant ? val("kt_no") : "", dept: val("kt_dept"), site: val("kt_site"), qty: val("kt_qty"), item: val("kt_item"), size: val("kt_size"), end: ktYmd(end), nouki: nk, note: val("kt_note") }, days);
       const id = g.id || ("M" + Date.now().toString(36));
       ktStore.mk[id] = o; ktSaveKey("mk:" + id, o);
     } else {
@@ -7084,21 +7097,21 @@
     const rowH = Math.max(3.6, Math.min(6.2, 172 / Math.max(rows.length, 1)));
     const fs = rowH < 4.6 ? 6.5 : 8;
     const grid = ktGridHtml();
-    const body = rows.map(g => '<tr' + (g.kind === "mk" ? ' class="mk"' : '') + '><td>' + (g.kind === "mk" ? '<span class="kt-tag">見込</span>' : e(g.noText)) + '</td><td class="r">' + e(ktMd(g.nouki)) + '</td><td>' + e(g.site) + '</td><td>' + e(g.item) + '</td><td>' + e(g.size) + '</td><td class="c">' + (g.qty > 1 ? g.qty + "基" : "") + '</td><td class="r">' + e(ktMd(g.end)) + '</td><td class="kt-tl">' + grid + ktBarHtml(g) + '</td></tr>').join("");
+    const body = rows.map(g => '<tr' + ktTrCls(g) + '><td>' + ktNoCell(g) + '</td><td class="r">' + e(ktMd(g.nouki)) + '</td><td>' + e(g.site) + '</td><td>' + e(g.item) + '</td><td>' + e(g.size) + '</td><td class="c">' + (g.qty > 1 ? g.qty + "基" : "") + '</td><td class="r">' + e(ktMd(g.end)) + '</td><td class="kt-tl">' + grid + ktBarHtml(g) + '</td></tr>').join("");
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + e(String(t.getFullYear()).slice(2) + String(t.getMonth() + 1).padStart(2, "0") + String(t.getDate()).padStart(2, "0") + "工程表" + (ktState.dept === "全部" ? "" : "_" + ktState.dept)) + '</title>' +
       '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet"><style>' +
       '@page{size:A4 landscape;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:"Noto Sans JP",sans-serif;font-weight:500;color:#111}' +
       '.pg{width:297mm;height:209mm;padding:9mm 10mm 6mm;overflow:hidden}.hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2mm}.hd b{font-size:13pt;text-decoration:underline}.hd span{color:#d4351c;font-size:10pt}' +
       'table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:' + fs + 'pt}th,td{border:.6pt solid #555;padding:0 1mm;height:' + rowH + 'mm;white-space:nowrap;overflow:hidden;text-overflow:clip}' +
       'thead th{background:#e4e4e4;font-weight:700;text-align:left;height:6mm}td.r{text-align:right}td.c{text-align:center}td.kt-tl,th.kt-tl{padding:0;position:relative}' +
-      '.kt-mh{position:absolute;top:0;bottom:0;border-left:.6pt solid #555;padding-left:1mm;line-height:6mm}.kt-grid{position:absolute;inset:0}.kt-grid i{position:absolute;top:0;bottom:0;border-left:.6pt solid #888}.kt-grid i.wk{border-left:.4pt dotted #ccc}' +
+      '.kt-mh{position:absolute;top:0;bottom:0;border-left:.6pt solid #555;padding-left:1mm;line-height:6mm;box-sizing:border-box;overflow:hidden;white-space:nowrap}tr.pl td:not(.kt-tl){background:#f6f1ea}.kt-tag.pl{background:#8a5a1c}.kt-plbox{position:absolute;top:8%;bottom:8%;border:1.2pt solid #8a5a1c}.kt-grid{position:absolute;inset:0}.kt-grid i{position:absolute;top:0;bottom:0;border-left:.6pt solid #888}.kt-grid i.wk{border-left:.4pt dotted #ccc}' +
       '.kt-hol{position:absolute;top:0;bottom:0;background:rgba(120,120,120,.18)}.kt-today{position:absolute;top:0;bottom:0;border-left:1pt solid #d4351c}.kt-seg{position:absolute;top:22%;height:56%}.kt-seg.mat{background:#a8a29c}.kt-seg.mk{background:#3d74b8;top:15%;height:70%;clip-path:polygon(0 0,calc(100% - 2mm) 0,100% 50%,calc(100% - 2mm) 100%,0 100%)}.kt-seg.nai{background:#4f9a5b}.kt-seg.gai{background:#e08a1e}' +
       'tr.mk .kt-seg{opacity:.55}tr.mk .kt-seg.mk{opacity:1;background:repeating-linear-gradient(135deg,#3d74b8 0 1.2mm,#8fb0d8 1.2mm 2.4mm)}.kt-tag{font-size:.85em;font-weight:700;padding:0 1mm;background:#6a5aa8;color:#fff}' +
       '.lg{font-size:7.5pt;margin-top:1.5mm;display:flex;gap:4mm}.lg i{display:inline-block;width:5mm;height:2.5mm;margin-right:1mm;vertical-align:-.3mm}' +
       '</style></head><body><div class="pg"><div class="hd"><b>' + e(title) + '</b><span>' + (t.getMonth() + 1) + "/" + t.getDate() + "/" + t.getFullYear() + '</span></div>' +
       '<table><colgroup><col style="width:22mm"><col style="width:10mm"><col style="width:30mm"><col style="width:20mm"><col style="width:28mm"><col style="width:8mm"><col style="width:10mm"><col></colgroup>' +
       '<thead><tr><th>製造番号</th><th>納期</th><th>現場名</th><th>品名</th><th>寸法</th><th>数</th><th>検完</th><th class="kt-tl">' + ktMonthHead() + '</th></tr></thead><tbody>' + body + '</tbody></table>' +
-      '<div class="lg"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 1.2mm,#8fb0d8 1.2mm 2.4mm)"></i>見込み</span><span><i style="background:#d4351c;width:.4mm"></i>今日</span><span><i style="background:rgba(120,120,120,.3)"></i>長い休み(製作は1週間余分)</span></div>' +
+      '<div class="lg"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 1.2mm,#8fb0d8 1.2mm 2.4mm)"></i>見込み</span><span><i style="background:#d4351c;width:.4mm"></i>今日</span><span><i style="border:1.2pt solid #8a5a1c;box-sizing:border-box"></i>プラント</span><span><i style="background:rgba(120,120,120,.3)"></i>長い休み(製作は1週間余分)</span></div>' +
       '</div></body></html>';
   }
   function ktPrint() {
@@ -7121,6 +7134,7 @@
     document.getElementById("ktNext").addEventListener("click", () => mv(1));
     document.getElementById("ktTbody").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-i]"); if (tr) ktOpen(ktShown[+tr.dataset.i]); });
     document.getElementById("ktAddBtn").addEventListener("click", () => ktOpen(null));
+    document.getElementById("ktPlantBtn").addEventListener("click", () => ktOpen(null, true));
     document.getElementById("ktPrintBtn").addEventListener("click", ktPrint);
     document.getElementById("ktReloadBtn").addEventListener("click", ktLoad);
     document.getElementById("ktSaveBtn").addEventListener("click", ktSave);
@@ -7128,7 +7142,7 @@
     document.getElementById("ktAutoBtn").addEventListener("click", () => { ["kt_days", "kt_mat", "kt_nai", "kt_gai"].forEach(id => document.getElementById(id).value = ""); });
     document.getElementById("ktDelBtn").addEventListener("click", () => {
       const g = ktEditing; if (!g || !g.id) return;
-      if (!confirm("この見込み(" + (ktStore.mk[g.id] || {}).site + ")を消しますか？")) return;
+      if (!confirm("この" + (g.plant ? "プラント" : "見込み") + "(" + (ktStore.mk[g.id] || {}).site + ")を消しますか？")) return;
       delete ktStore.mk[g.id]; ktSaveKey("mk:" + g.id, null);
       document.getElementById("ktOverlay").hidden = true; ktRender();
     });
