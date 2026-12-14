@@ -6700,10 +6700,12 @@
         const end = ktDate(r[iJk]);
         if (!end) return;   // 検完が入っていない行は出せない
         const dept = ktDept(r[iSei]), item = String(r[iItem] || "").trim();
-        const key = [dept, site, item, ktYmd(end)].join("|");   // 同じ現場・品名・検完日はまとめて1行
+        const base = site.replace(/[\s\u3000]*[\u2460-\u2473\u3251-\u325F]+$/, "");   // 末尾の①②…は外して、同じ現場とみなす
+        const key = [dept, base, item, ktYmd(end)].join("|");   // 同じ現場・品名・検完日はまとめて1行(現場名は最初の番号のものを出す)
         let g = groups.get(key);
         if (!g) { g = { kind: "row", dept, site, item, size: String(r[iSize] || "").trim(), end, nouki: ktDate(r[iNk]), nos: [], sizes: [] }; groups.set(key, g); }
         g.nos.push(no);
+        if (!g.minNo || no.localeCompare(g.minNo, "ja", { numeric: true }) < 0) { g.minNo = no; g.site = site; }
         const sz = String(r[iSize] || "").trim(); if (sz && !g.sizes.includes(sz)) g.sizes.push(sz);
       });
       ktList = [...groups.values()].map(g => {
