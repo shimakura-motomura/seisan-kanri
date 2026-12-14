@@ -798,6 +798,7 @@
   .kt-grid { position: absolute; inset: 0; }
   .kt-grid i { position: absolute; top: 0; bottom: 0; border-left: 1px solid #d6d3cf; }
   .kt-grid i.wk { border-left: 1px dotted #ebe8e4; }
+  .kt-hol { position: absolute; top: 0; bottom: 0; background: rgba(120,120,120,.16); }
   .kt-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid #d4351c; z-index: 1; }
   .kt-seg { position: absolute; top: 7px; height: 12px; z-index: 1; }
   .kt-seg.mat { background: #a8a29c; }
@@ -1805,9 +1806,10 @@
         <span class="kt-nav"><button type="button" id="ktPrev">◀</button><b id="ktFrom"></b><button type="button" id="ktNext">▶</button></span>
         <div class="ts3-seg" id="ktSpan">
           <button type="button" class="active" data-m="6">6か月</button>
+          <button type="button" data-m="9">9か月</button>
           <button type="button" data-m="12">12か月</button>
         </div>
-        <span class="kt-legend"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 4px,#8fb0d8 4px 8px)"></i>見込み</span><span><i style="background:#d4351c;width:2px"></i>今日</span></span>
+        <span class="kt-legend"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 4px,#8fb0d8 4px 8px)"></i>見込み</span><span><i style="background:#d4351c;width:2px"></i>今日</span><span><i style="background:rgba(120,120,120,.25)"></i>長い休み(+1週)</span></span>
         <span class="ts3-count-label" id="ktCount">読み込み中...</span>
       </div>
       <div class="ts3-list-scroll"><table class="kt-tbl">
@@ -6802,6 +6804,16 @@
     if (/オイル/.test(it) && m && parseFloat(m[1]) >= 2000) return 30;
     return 18;
   }
+  // 長い休み(工程表で1週間余分にみる): 年末年始 12/29～1/4、GW 4/29～5/5、夏休み 8/11～8/16
+  function ktHolidays(y1, y2) {
+    const out = [];
+    for (let y = y1; y <= y2; y++) {
+      out.push({ k: "年末" + y, n: "年末年始", a: new Date(y, 11, 29), b: new Date(y + 1, 0, 4) });
+      out.push({ k: "GW" + y, n: "GW", a: new Date(y, 3, 29), b: new Date(y, 4, 5) });
+      out.push({ k: "夏" + y, n: "夏休み", a: new Date(y, 7, 11), b: new Date(y, 7, 16) });
+    }
+    return out;
+  }
   // 製番をまとめて表示: E-37606,E-37607 → E-37606、7 / 3つ以上続けば H-37643～5
   function ktJoinNos(list) {
     const items = [];
@@ -6883,7 +6895,14 @@
     const a = g.kind === "mk" ? g : (ktStore.adj[g.key] || {});
     const days = ktNum(a.days) || ktDefaultDays(g.item, g.size, g.site);
     const mat = ktNum(a.mat), nai = ktNum(a.nai), gai = ktNum(a.gai);
-    const mkStart = ktAdd(g.end, -days);
+    // 年末年始・GW・夏休みにかかるときは、休みごとに1週間早く始める
+    let mkStart = ktAdd(g.end, -days);
+    const used = new Set();
+    for (let loop = 0; loop < 6; loop++) {
+      const hit = ktHolidays(mkStart.getFullYear() - 1, g.end.getFullYear()).find(h => !used.has(h.k) && h.a <= g.end && h.b >= mkStart);
+      if (!hit) break;
+      used.add(hit.k); mkStart = ktAdd(mkStart, -7);
+    }
     const out = [];
     if (mat) out.push(["mat", ktAdd(mkStart, -mat), mkStart]);
     out.push(["mk", mkStart, ktAdd(g.end, 1)]);
@@ -6920,8 +6939,13 @@
     let h = '<div class="kt-grid">';
     for (let i = 1; i < n; i++) h += '<i style="left:' + (i * w) + '%"></i>';
     if (n <= 6) for (let i = 0; i < n; i++) [8, 15, 22].forEach(dd => { h += '<i class="wk" style="left:' + ktX(new Date(from.getFullYear(), from.getMonth() + i, dd)) + '%"></i>'; });
-    const td = new Date(); td.setHours(0, 0, 0, 0);
     const to = new Date(from.getFullYear(), from.getMonth() + n, 1);
+    ktHolidays(from.getFullYear() - 1, to.getFullYear()).forEach(hd => {   // 長い休みをうすい灰色で
+      if (hd.b < from || hd.a >= to) return;
+      const x1 = ktX(hd.a < from ? from : hd.a), x2 = ktX(ktAdd(hd.b, 1) >= to ? to : ktAdd(hd.b, 1));
+      h += '<b class="kt-hol" style="left:' + x1 + '%;width:' + Math.max(0, x2 - x1) + '%" title="' + hd.n + '"></b>';
+    });
+    const td = new Date(); td.setHours(0, 0, 0, 0);
     if (td >= from && td < to) h += '<span class="kt-today" style="left:' + ktX(td) + '%"></span>';
     return h + "</div>";
   }
@@ -7015,13 +7039,13 @@
       'table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:' + fs + 'pt}th,td{border:.6pt solid #555;padding:0 1mm;height:' + rowH + 'mm;white-space:nowrap;overflow:hidden;text-overflow:clip}' +
       'thead th{background:#e4e4e4;font-weight:700;text-align:left;height:6mm}td.r{text-align:right}td.c{text-align:center}td.kt-tl,th.kt-tl{padding:0;position:relative}' +
       '.kt-mh{position:absolute;top:0;bottom:0;border-left:.6pt solid #555;padding-left:1mm;line-height:6mm}.kt-grid{position:absolute;inset:0}.kt-grid i{position:absolute;top:0;bottom:0;border-left:.6pt solid #888}.kt-grid i.wk{border-left:.4pt dotted #ccc}' +
-      '.kt-today{position:absolute;top:0;bottom:0;border-left:1pt solid #d4351c}.kt-seg{position:absolute;top:22%;height:56%}.kt-seg.mat{background:#a8a29c}.kt-seg.mk{background:#3d74b8;top:15%;height:70%;clip-path:polygon(0 0,calc(100% - 2mm) 0,100% 50%,calc(100% - 2mm) 100%,0 100%)}.kt-seg.nai{background:#4f9a5b}.kt-seg.gai{background:#e08a1e}' +
+      '.kt-hol{position:absolute;top:0;bottom:0;background:rgba(120,120,120,.18)}.kt-today{position:absolute;top:0;bottom:0;border-left:1pt solid #d4351c}.kt-seg{position:absolute;top:22%;height:56%}.kt-seg.mat{background:#a8a29c}.kt-seg.mk{background:#3d74b8;top:15%;height:70%;clip-path:polygon(0 0,calc(100% - 2mm) 0,100% 50%,calc(100% - 2mm) 100%,0 100%)}.kt-seg.nai{background:#4f9a5b}.kt-seg.gai{background:#e08a1e}' +
       'tr.mk .kt-seg{opacity:.55}tr.mk .kt-seg.mk{opacity:1;background:repeating-linear-gradient(135deg,#3d74b8 0 1.2mm,#8fb0d8 1.2mm 2.4mm)}.kt-tag{font-size:.85em;font-weight:700;padding:0 1mm;background:#6a5aa8;color:#fff}' +
       '.lg{font-size:7.5pt;margin-top:1.5mm;display:flex;gap:4mm}.lg i{display:inline-block;width:5mm;height:2.5mm;margin-right:1mm;vertical-align:-.3mm}' +
       '</style></head><body><div class="pg"><div class="hd"><b>' + e(title) + '</b><span>' + (t.getMonth() + 1) + "/" + t.getDate() + "/" + t.getFullYear() + '</span></div>' +
       '<table><colgroup><col style="width:22mm"><col style="width:10mm"><col style="width:30mm"><col style="width:20mm"><col style="width:28mm"><col style="width:8mm"><col style="width:10mm"><col></colgroup>' +
       '<thead><tr><th>製造番号</th><th>納期</th><th>現場名</th><th>品名</th><th>寸法</th><th>数</th><th>検完</th><th class="kt-tl">' + ktMonthHead() + '</th></tr></thead><tbody>' + body + '</tbody></table>' +
-      '<div class="lg"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 1.2mm,#8fb0d8 1.2mm 2.4mm)"></i>見込み</span><span><i style="background:#d4351c;width:.4mm"></i>今日</span></div>' +
+      '<div class="lg"><span><i style="background:#a8a29c"></i>材料</span><span><i style="background:#3d74b8"></i>製作</span><span><i style="background:#4f9a5b"></i>内装</span><span><i style="background:#e08a1e"></i>外装</span><span><i style="background:repeating-linear-gradient(135deg,#3d74b8 0 1.2mm,#8fb0d8 1.2mm 2.4mm)"></i>見込み</span><span><i style="background:#d4351c;width:.4mm"></i>今日</span><span><i style="background:rgba(120,120,120,.3)"></i>長い休み(製作は1週間余分)</span></div>' +
       '</div></body></html>';
   }
   function ktPrint() {
