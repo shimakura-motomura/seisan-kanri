@@ -203,7 +203,7 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 12:05</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月14日 13:25</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -884,7 +884,7 @@ function cxBlank(){
     cx_sh_hi_mat:'SUS304L', cx_sh_hi_Do:'', cx_sh_hi_t:'', cx_sh_hi_eta:'', cx_sh_hi_basis:'内径',
     cx_sh_src_mat:'STPG370-S', cx_sh_src_Do:'', cx_sh_src_t:'', cx_sh_src_eta:'', cx_sh_src_basis:'外径',
     cx_hd_mat:'SS400', cx_hd_t:'', cx_hd2_mat:'SS400', cx_hd2_Do:'', cx_hd2_t:'', cx_sv_kind:'ばね式安全弁', cx_sv_note:'64条',
-    cx_T:'', cx_cv_mat:'SUS304', cx_cv_t:'', cx_cv_in:'', cx_cv_face:'', cx_cv_a1:'', cx_cv_a2:'',
+    cx_T:'', cx_cv_mat:'SUS304', cx_cv_t:'', cx_cv_in:'', cx_cv_sus:'', cx_cv_face:'', cx_cv_a1:'', cx_cv_a2:'',
     cx_sf_face:'FF', cx_sf_A:'', cx_sf_std:'JIS10K', cx_sf_C:'', cx_sf_n:'', cx_sf_M:'', cx_sf_Dg:'', cx_sf_B:'', cx_sf_m:'2', cx_sf_y:'11', cx_sf_bmat:'SS400ボルト',
     cx_ts_mat:'SUS304', cx_ts_t:'', cx_ts_F:'1.25', cx_ts_Pt:'', cx_ts_dout:'', cx_ts_a1:'', cx_ts_layout:'', cx_ts_space:'', cx_ts_nC:'', cx_ts_A:'', cx_ts_C:'',
     cx_co_mat:'C1220T-1/2H', cx_co_Do:'', cx_co_t:'', cx_co_R:'30', cx_co_L:'', cx_co_t1:'',
@@ -1028,7 +1028,8 @@ function runCalc(d){
   // ステンレス埋込みのふた板（SS400(SUS304埋込)）：計算は母材だけ（厚さ＝全体−埋込み、腐れ代0・溝0）。E37319 の原本 t＝51−4＝47
   const cvIn = /埋込/.test(d.cx_cv_mat || '') ? (nf(d.cx_cv_in) ?? 0) : 0, cvM = (d.cx_cv_mat || '').replace(/\(.*?埋込\)/, ''), cv = S(plateMat(cvM)), cvt = nf(d.cx_cv_t) != null ? Math.round((nf(d.cx_cv_t) - cvIn) * 10) / 10 : null;
   // 埋込みのふた板は、2025年・2026年の原本とも腐れ代0・溝0（水に当たる面がステンレス。E37514 の原本も 0・0）
-  const cvA = k => nf(d.cx_cv_in) || /埋込/.test(d.cx_cv_mat || '') ? (nf(d['cx_cv_' + k]) ?? 0) : null;
+  // SUS板貼り（埋込みの厚さがない）も同じく 0・0（E37514 の原本：SUS板貼り、腐れ代0・溝0、明細書 33.0。E37572 で埋込みの厚さが読めず腐れ代が初期値のまま計算していた 2026-12-14）
+  const cvA = k => nf(d.cx_cv_in) || d.cx_cv_sus || /埋込/.test(d.cx_cv_mat || '') ? (nf(d['cx_cv_' + k]) ?? 0) : null;
   // SUS板貼りのふた板（cx_cv_face＝RF）：本体フランジが全面座でも、ふた板は平面座の式（ガスケット座＝SUS板＝JISのRFの g）。管板は本体フランジの座のまま
   const cvRF = d.cx_sf_face === 'RF' || d.cx_cv_face === 'RF', gbCv = (FL_GB[d.cx_sf_std] || {})[sfA] || null;
   if(cv && cvt != null && sfC != null){
@@ -2402,7 +2403,7 @@ function dxfToCx(items){
   // 「フランジ 16K型 SS400 + SUS304」＝ふた板の内側にステンレスを埋め込んだもの（E37296・E37319・E37320・E37102）。明細書は「SS400(SUS304埋込)」
   { const ir = rows.find(r => /フランジ/.test(r.j) && /(SS400|SB410|SF\d+A?)\s*\+\s*(SUS\d{3}L?)/.test(r.j));
     // 書き方は2026年の原本（E37514）が正しい：材料「SS400」、厚さは全体、腐れ代0・溝0（管理検査課 2026-12-08 回答。2025年の「SS400(SUS304埋込)」・埋込みを除く書き方は使わない）
-    if(ir){ const m = ir.j.match(/(SS400|SB410|SF\d+A?)\s*\+\s*(SUS\d{3}L?)/); set('cx_cv_mat', m[1], `仕様欄「${m[0]}」（ふた板にステンレスを埋め込み。2026年の原本と同じく母材の名前）`); got._inlay = m[2]; } }
+    if(ir){ const m = ir.j.match(/(SS400|SB410|SF\d+A?)\s*\+\s*(SUS\d{3}L?)/); set('cx_cv_sus', m[2], `仕様欄「${m[0]}」のステンレス（埋込み・SUS板貼り。腐れ代0・溝0）`); set('cx_cv_mat', m[1], `仕様欄「${m[0]}」（ふた板にステンレスを埋め込み。2026年の原本と同じく母材の名前）`); got._inlay = m[2]; } }
   // ふた板の材料が仕様欄にないとき（E37566）：被加熱側のフランジの材料を使う
   if(!got.cx_cv_mat && hiFlMat){ set('cx_cv_mat', hiFlMat, '仕様欄にふた板の行がないので、被加熱側のフランジの材料'); warn.push(`ふた板の材料が仕様欄にないので、被加熱側のフランジと同じ ${hiFlMat} にしました。図面で確かめてください。`); }
   { // 「16k型」のように小文字のこともある（E37296）
@@ -2501,14 +2502,19 @@ function dxfToCx(items){
       // 埋込みの厚さ：ふた板の寸法と同じ縦の位置にある小さい寸法（E37319：51 の下に 4）
       // 埋込みの寸法の両端が、ふた板の寸法の両端の間にあるもの（E37296：54 の内側の 4）
       const ext = e => e.d13 != null && e.d14 != null ? [Math.min(e.d13, e.d14), Math.max(e.d13, e.d14)] : null, inside = e => { const a = ext(e), c = ext(cv); return a && c && a[0] >= c[0] - 1 && a[1] <= c[1] + 1; };
-      if(got._inlay){ const ins = items.filter(e => e.type === 'DIMENSION' && !e.ps && e.m >= 2 && e.m < 10 && (inside(e) || Math.abs(e.x - cv.x) < 5) && (e.ty ?? e.y) > ttl.y && (e.ty ?? e.y) < ttl.y + 2000 && !/φ|%%?c/i.test(e.t || ''));
+      if(got._inlay){ const small = items.filter(e => e.type === 'DIMENSION' && !e.ps && e.m >= 2 && e.m < 10 && (e.ty ?? e.y) > ttl.y && (e.ty ?? e.y) < ttl.y + 2000 && !/φ|%%?c/i.test(e.t || ''));
+        // SUS板貼り：小さい寸法（SUS板の厚さ）が、ふた板の寸法の端に外側から接している（E37572：4＋55、E37514：4＋33。原本の明細書は SS400 の板だけの厚さ 33.0）
+        const touch = e => { const a = ext(e), c = ext(cv); return a && c && (Math.abs(a[1] - c[0]) < 1 || Math.abs(a[0] - c[1]) < 1); };
+        const paste = small.find(e => touch(e) && !inside(e));
+        const ins = paste ? [] : small.filter(e => inside(e) || Math.abs(e.x - cv.x) < 5);
         if(ins.length) set('cx_cv_in', f1(ins[0].m), `詳細図 ふた板の埋込み部の寸法 ${f1(ins[0].m)}`, ins[0]);
         // SUS板貼り（2025年10月から。社内 熱交SUS板張り仕様）：本体フランジが全面座でも、ガスケットは SUS板（外径＝JISのRFのガスケット座 g）に当たるので、ふた板は平面座の式。管板は全面座のまま（E37514 の原本：ふた板 d＝506.6、管板 D＝565。管理検査課 2026-12-08）
         { const sfFace = (got.cx_sf_face || {}).v, gbP = got.cx_sf_std && got.cx_sf_A ? (FL_GB[got.cx_sf_std.v] || {})[+got.cx_sf_A.v] : null;
           const phiP = items.filter(e => e.type === 'DIMENSION' && !e.ps && /φ|%%?c/i.test(e.t || '') && [e.y, e.ty ?? e.y].some(y => y > ttl.y && y < ttl.y + 1200)).map(e => Math.round(e.m * 10) / 10);
           if(sfFace === 'FF' && gbP && phiP.includes(gbP[0])){ set('cx_cv_face', 'RF', `SUS板貼りのふた板：詳細図に SUS板の外径 φ${gbP[0]}（JISのRFのガスケット座）があり、ガスケットは SUS板に当たる`);
             warn.push(`ふた板は SUS板貼り（SUS板の外径 φ${gbP[0]}）。ガスケットが SUS板に当たるので、ふた板は平面座（ボルト荷重による曲げ）の式、管板は全面座（ボルト中心円）で計算します（E37514 の原本と同じ）。フランジ内径 B は JIS の表の B から胴板の厚さ×2 を引いた値です（E37514：460−7.9×2）。`); } }
-        warn.push(`ふた板は ${got._inlay} の埋込み（埋込み ${ins.length ? f1(ins[0].m) + 'mm' : '厚さ読めず'}）。材料は「${got.cx_cv_mat.v}」、厚さは全体の ${f1(cv.m)}mm、腐れ代0・溝0で計算しました（管理検査課 2026-12-08 回答：2026年の原本 E37514 の書き方が正しい）。`); }
+        if(paste) warn.push(`ふた板は SUS板貼り（${got._inlay} の板 ${f1(paste.m)}mm を ${got.cx_cv_mat.v} の板に貼る）。材料は「${got.cx_cv_mat.v}」、厚さは ${got.cx_cv_mat.v} の板だけの ${f1(cv.m)}mm（SUS板は含めない）、腐れ代0・溝0で計算しました（2026年の原本 E37514：図面 33＋SUS板4 → 明細書のふた板 33.0。管理検査課 2026-12-08）。`);
+        else warn.push(`ふた板は ${got._inlay} の埋込み（埋込み ${ins.length ? f1(ins[0].m) + 'mm' : '厚さ読めず'}）。材料は「${got.cx_cv_mat.v}」、厚さは全体の ${f1(cv.m)}mm、腐れ代0・溝0で計算しました（管理検査課 2026-12-08 回答：2026年の原本 E37514 の書き方が正しい）。`); }
       // ふた板の材料：詳細図の右端の材料の注記と仕様欄が違うときは知らせる（E37411：仕様欄 SUSF316、詳細図 SUSF304、原本 SUSF304。ただし E37573 は詳細図の右端が SS400 で原本は仕様欄の SUSF304。どちらとも決められない）
       if(!got._inlay){ const mr = /^(SUSF?\d{3}L?|SS400|SB410|SF\d+A?)$/;
         const lab = items.filter(e => !e.ps && e.type !== 'DIMENSION' && e.t && mr.test(z2h(e.t).trim()) && e.y > ttl.y && e.y < ttl.y + 2000);
@@ -2758,7 +2764,7 @@ function dxfImport(file){
 }
 function dxfReportHtml(){
   const d = CUR.cx_dxf; if(!d) return '';
-  const lab = {len_hi:'明細書 胴の長さ 被加熱',len_src:'明細書 胴の長さ 熱源',cx_P_hi:'最高使用圧力 被加熱',cx_P_src:'最高使用圧力 熱源',cx_hyd_hi:'水圧試験圧力 被加熱',cx_hyd_src:'水圧試験圧力 熱源',cx_sh_hi_mat:'胴 被加熱 材料',cx_sh_hi_Do:'胴 被加熱 外径',cx_sh_hi_t:'胴 被加熱 板厚',cx_sh_hi_basis:'胴 被加熱 計算基準',cx_sh_src_mat:'胴 熱源 材料',cx_sh_src_Do:'胴 熱源 外径',cx_sh_src_t:'胴 熱源 板厚',cx_sh_src_basis:'胴 熱源 計算基準',cx_hd_mat:'鏡 材料',cx_hd_t:'鏡 板厚',cx_hd2_mat:'鏡（被加熱）材料',cx_hd2_t:'鏡（被加熱）板厚',cx_hd2_Do:'鏡（被加熱）外径',cx_ts_mat:'管板 材料',cx_ts_t:'管板 厚さ',cx_cv_t:'ふた板 厚さ',cx_sf_face:'本体フランジ 座（FF/RF）',cx_ts_layout:'管の並び',cx_ts_nC:'外周の数',cx_ts_space:'すき間',cx_cv_mat:'ふた板 材料',cx_cv_in:'ふた板 SUS板の厚さ',cx_cv_face:'ふた板の座（SUS板貼り）',cx_sf_std:'本体フランジ 規格',cx_sf_A:'本体フランジ 呼び径',cx_sf_n:'ボルト本数',cx_sf_M:'ボルト径',cx_ts_Pt:'管のピッチ',cx_ts_dout:'管の外径',cx_co_mat:'コイル 材料',cx_co_Do:'コイル 外径',cx_co_t:'コイル 厚さ',cx_co_R:'コイル 曲げ半径',cx_sv_kW:'交換熱量',cx_sv_Tw:'温水出口温度',cx_sv_kind:'安全装置の種類',cx_sv_size:'安全弁の呼び径'};
+  const lab = {cx_cv_sus:'ふた板 ステンレス（埋込み・SUS板貼り）',len_hi:'明細書 胴の長さ 被加熱',len_src:'明細書 胴の長さ 熱源',cx_P_hi:'最高使用圧力 被加熱',cx_P_src:'最高使用圧力 熱源',cx_hyd_hi:'水圧試験圧力 被加熱',cx_hyd_src:'水圧試験圧力 熱源',cx_sh_hi_mat:'胴 被加熱 材料',cx_sh_hi_Do:'胴 被加熱 外径',cx_sh_hi_t:'胴 被加熱 板厚',cx_sh_hi_basis:'胴 被加熱 計算基準',cx_sh_src_mat:'胴 熱源 材料',cx_sh_src_Do:'胴 熱源 外径',cx_sh_src_t:'胴 熱源 板厚',cx_sh_src_basis:'胴 熱源 計算基準',cx_hd_mat:'鏡 材料',cx_hd_t:'鏡 板厚',cx_hd2_mat:'鏡（被加熱）材料',cx_hd2_t:'鏡（被加熱）板厚',cx_hd2_Do:'鏡（被加熱）外径',cx_ts_mat:'管板 材料',cx_ts_t:'管板 厚さ',cx_cv_t:'ふた板 厚さ',cx_sf_face:'本体フランジ 座（FF/RF）',cx_ts_layout:'管の並び',cx_ts_nC:'外周の数',cx_ts_space:'すき間',cx_cv_mat:'ふた板 材料',cx_cv_in:'ふた板 SUS板の厚さ',cx_cv_face:'ふた板の座（SUS板貼り）',cx_sf_std:'本体フランジ 規格',cx_sf_A:'本体フランジ 呼び径',cx_sf_n:'ボルト本数',cx_sf_M:'ボルト径',cx_ts_Pt:'管のピッチ',cx_ts_dout:'管の外径',cx_co_mat:'コイル 材料',cx_co_Do:'コイル 外径',cx_co_t:'コイル 厚さ',cx_co_R:'コイル 曲げ半径',cx_sv_kW:'交換熱量',cx_sv_Tw:'温水出口温度',cx_sv_kind:'安全装置の種類',cx_sv_size:'安全弁の呼び径'};
   return `<div class="card dxfrep"><h2>図面（DXF）から入った値 <span class="tag need">確認してください</span></h2>
     <p class="lead">${esc(d.name)}（${esc(d.at)}）から ${Object.keys(d.got).length} 項目とノズル ${d.n} 本を入れました。下の欄で値を図面と見比べてください。</p>
     <div class="dxfgrid">${Object.entries(d.got).map(([k, why]) => `<div><b>${esc(lab[k] || k)}</b>：${esc(CUR[k] ?? '')}<span>${esc(why)}</span></div>`).join('')}</div>
@@ -2836,7 +2842,7 @@ function rulesHtml(tbl){
         '図面の読み方（2025年の申請書8件との照合で追加 2026-12-08）：ノズル表に「Sch40」「Sch80」とあればその厚さ（JIS G 3454）／加熱コイルがステンレス管（SUS316TPS など）でも読む／「16k型」のような小文字も読む／仕様欄に「RF」が無くても、詳細図にRFのガスケット座の外径があり、ノズル表のフランジに「RF」があれば平面座／「P=」が2つあれば管穴の間隔に合う方／被加熱側も鏡のとき、被加熱側の寸法が鏡の先まで含めば鏡の分を引く／掃除口・検査口の組は同じ強め板（ただし取付け位置が胴と鏡で違えば付けない）／熱源側のノズルはふた板に付かない／被加熱側がステンレスで STPG・SS400 の圧力計口は熱源側。',
         'ふた板の材料：仕様欄と詳細図の注記が食い違うときは知らせる（E37411 は図面の中で SUSF316 と SUSF304 が食い違い、原本は SUSF304）。',
         'ふた板の SUS材（社内「熱交SUS板張り仕様」2025-10-02 管理検査課）：300A以下の10K・16K は SUS無垢材、300A以下の20K以上と 350A以上は SUS板貼り（SS400 に SUS板4mm を貼る。以前は埋込み）。SUS材は本体に合わせる（304L→304、316→316）。図面の中で材料が食い違うときは、この決まりに合う方。',
-        'SUS板貼り・埋込みのふた板（仕様欄「SS400 + SUS304」）：材料「SS400」、厚さは全体、腐れ代0・溝0（2026年の原本 E37514 が正しい。管理検査課 2026-12-08）。本体フランジが全面座でも、ガスケットは SUS板（外径＝JISのRFのガスケット座）に当たるので、ふた板は平面座の式、管板は全面座のまま（E37514 の原本が正しい。管理検査課 2026-12-08）。このときのフランジ内径 B は、JISの表の B から胴板の厚さ×2 を引く（E37514：460−7.9×2≒444。管理検査課 2026-12-08）。',
+        'SUS板貼り・埋込みのふた板（仕様欄「SS400 + SUS304」）：材料「SS400」、厚さは全体（SUS板貼りは SS400 の板だけ。E37514 の原本：図面 33＋SUS板4 → 明細書 33.0）、腐れ代0・溝0（2026年の原本 E37514 が正しい。管理検査課 2026-12-08）。本体フランジが全面座でも、ガスケットは SUS板（外径＝JISのRFのガスケット座）に当たるので、ふた板は平面座の式、管板は全面座のまま（E37514 の原本が正しい。管理検査課 2026-12-08）。このときのフランジ内径 B は、JISの表の B から胴板の厚さ×2 を引く（E37514：460−7.9×2≒444。管理検査課 2026-12-08）。',
         '両側鏡の書き方は2026年の原本（E37524・E37525）が正しい：ふた板の欄は「管板」、ボルトは1行、被加熱側の周継手は「－」／管（STPG・SGP）の胴の開先は「－」（E37354 の「V形」は書き違い）／管板の多角形の面積A・辺の長さCは、図面の管穴を全部読んだ自動作成の値でよい／ステンレスのノズル 20A以下のネック厚さは 3.0（設計標準の 4.0 は誤り）／掃除口・検査口はノズル番号の順に書く（以上 管理検査課 2026-12-08 回答）。',
         '管板：JIS B 8267 附属書K の K.5（ボルト締めによる相当圧力）は考えない。胴フランジ・管板・相手フランジの3枚フランジ構成のため（管理検査課 2026-12-04 回答。協会からの指摘もなし）。',
         '胴の式は P ≦ 0.385σaη のときだけ使う（JIS B 8267 E.2.2 a)）。超えるときは注意を出す。',
