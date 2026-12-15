@@ -624,6 +624,12 @@
   .ich2-edit-grid.gdate input[type="text"] { font-size: 12px; padding: 0 5px; }
   .ich2-edit-grid.gdate.gbulk { grid-template-columns: 1.25fr 1.25fr 1.25fr 2.5fr 2.5fr 1.25fr 1.25fr; }   /* まとめて編集:内装・外装だけ広く */
   .ich2-edit-grid.tosou { padding: 10px 12px; background: var(--color-neutral-200); border-left: 3px solid var(--color-text); }
+  .skk-fjnote { display: none; margin: 0 0 8px; padding: 5px 10px; font-size: 12px; background: #fff3e0; border: 1px solid #e08a1e; color: #7a4a00; }
+  .skk-fj .skk-fjnote { display: block; }
+  .fj-t { display: none; margin-left: 4px; color: #b45f00; font-weight: 700; white-space: nowrap; }
+  .skk-fj .fj-t { display: inline; }
+  .skk-fj .fj-f label { white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .skk-fj .fj-f input { background: #fff3e0; border-color: #e08a1e; }
   .ich2-edit-field label { display: block; font-size: 11px; line-height: 16px; height: 16px; color: var(--color-neutral-700); margin-bottom: 2px; }
   .ich2-edit-grid.tosou .ich2-edit-field label { font-weight: 700; color: var(--color-text); }
   .ich2-edit-field input[type="text"], .ich2-edit-field textarea { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; font: inherit; font-size: 13px; border: 1px solid var(--color-neutral-400); background: #fff; border-radius: 0; }
@@ -1757,29 +1763,30 @@
       <div class="ich2-edit-panel" style="width:min(1100px,96vw);">
         <div class="ich2-edit-head"><span class="ttl" id="skkModalTitle">出荷を新規登録</span><span class="sub">積込日・搬入日は 12/9 のように入れます</span></div>
         <div class="ich2-edit-body">
+          <div class="skk-fjnote" id="skkFjNote">会社(運送)がﾌｼﾞ梱のとき、オレンジの欄が<b>送り状</b>に載ります(→のあとが、送り状のどこに載るか)</div>
           <div class="ich2-edit-grid skk-grid">
             <div class="ich2-edit-field"><label>状態</label><select id="skkf-status"><option value="予定">予定(未確定)</option><option value="確定">確定</option></select></div>
-            <div class="ich2-edit-field"><label>積込日</label><input type="text" id="skkf-loadDate"></div>
-            <div class="ich2-edit-field"><label>搬入日</label><input type="text" id="skkf-date"></div>
-            <div class="ich2-edit-field"><label>搬入時間</label><input type="text" id="skkf-time"></div>
-            <div class="ich2-edit-field"><label>台数</label><input type="text" id="skkf-units" inputmode="numeric"></div>
+            <div class="ich2-edit-field fj-f"><label>積込日<span class="fj-t">→発送日</span></label><input type="text" id="skkf-loadDate"></div>
+            <div class="ich2-edit-field fj-f"><label>搬入日<span class="fj-t">→着日指定</span></label><input type="text" id="skkf-date"></div>
+            <div class="ich2-edit-field fj-f"><label>搬入時間<span class="fj-t">→着日指定</span></label><input type="text" id="skkf-time"></div>
+            <div class="ich2-edit-field fj-f"><label>台数<span class="fj-t">→個数</span></label><input type="text" id="skkf-units" inputmode="numeric"></div>
             <div class="ich2-edit-field"><label>出発</label><input type="text" id="skkf-from"></div>
             <div class="ich2-edit-field s3"><label>現場名</label><input type="text" id="skkf-site"></div>
-            <div class="ich2-edit-field s3"><label>品名</label><input type="text" id="skkf-item"></div>
+            <div class="ich2-edit-field fj-f s3"><label>品名<span class="fj-t">→品名・荷姿</span></label><input type="text" id="skkf-item"></div>
             <div class="ich2-edit-field"><label>車両(車格)</label><select id="skkf-vclass" data-skksel="vclass"></select></div>
             <div class="ich2-edit-field"><label>会社(運送)</label><select id="skkf-company" data-skksel="company"></select></div>
             <div class="ich2-edit-field"><label>金額</label><input type="text" id="skkf-amount" inputmode="numeric"></div>
             <div class="ich2-edit-field"><label>運転手</label><input type="text" id="skkf-driver"></div>
             <div class="ich2-edit-field"><label>車番</label><input type="text" id="skkf-plate"></div>
             <div class="ich2-edit-field"><label>携帯</label><input type="text" id="skkf-phone"></div>
-            <div class="ich2-edit-field s2"><label>顧客(会社)</label><input type="text" id="skkf-client"></div>
-            <div class="ich2-edit-field"><label>担当</label><input type="text" id="skkf-tanto"></div>
-            <div class="ich2-edit-field"><label>TEL</label><input type="text" id="skkf-tel"></div>
+            <div class="ich2-edit-field fj-f s2"><label>顧客(会社)<span class="fj-t">→荷受2行目(会社名)</span></label><input type="text" id="skkf-client"></div>
+            <div class="ich2-edit-field fj-f"><label>担当<span class="fj-t">→荷受4行目</span></label><input type="text" id="skkf-tanto"></div>
+            <div class="ich2-edit-field fj-f"><label>TEL<span class="fj-t">→荷受TEL</span></label><input type="text" id="skkf-tel"></div>
             <div class="ich2-edit-field"><label>区分</label><select id="skkf-kubunH" data-skksel="kubunH"></select></div>
             <div class="ich2-edit-field"><label>傭車</label><input type="text" id="skkf-hired"></div>
-            <div class="ich2-edit-field s4"><label>住所</label><div style="display:flex;gap:6px;"><input type="text" id="skkf-addr" style="flex:1;min-width:0;"><button type="button" id="skkf-soka" class="ich2-edit-cancel" style="flex:none;padding:0 12px;white-space:nowrap;" title="草加工場の住所・TEL・担当(本村)を入れます">草加工場</button></div></div>
+            <div class="ich2-edit-field fj-f s4"><label>住所<span class="fj-t">→荷受〒・1行目</span></label><div style="display:flex;gap:6px;"><input type="text" id="skkf-addr" style="flex:1;min-width:0;"><button type="button" id="skkf-soka" class="ich2-edit-cancel" style="flex:none;padding:0 12px;white-space:nowrap;" title="草加工場の住所・TEL・担当(本村)を入れます">草加工場</button></div></div>
             <div class="ich2-edit-field s2"><label>目的地(市区)</label><input type="text" id="skkf-dest"></div>
-            <div class="ich2-edit-field s2"><label>製番(、で区切る)</label><input type="text" id="skkf-seiban"></div>
+            <div class="ich2-edit-field fj-f s2"><label>製番(、で区切る)<span class="fj-t">→記事1</span></label><input type="text" id="skkf-seiban"></div>
             <div class="ich2-edit-field"><label>営業(報告メールの宛先)</label><select id="skkf-eigyo"></select></div>
             <div class="ich2-edit-field s3"><label>備考(詳細・予定表に出す)</label><input type="text" id="skkf-note"></div>
             <div class="ich2-edit-field" style="grid-column:1/-1"><label>ドライバーへ(依頼書の備考にだけ出す。詳細・予定表には出さない)</label><input type="text" id="skkf-driverNote"></div>
@@ -5382,8 +5389,8 @@
       const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const dd = tsCalDate(fjRow.date ? ich2NormalizeDateInput(fjRow.date) : "");
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); // ファイル名は「yymmdd送状_顧客名」(着日=搬入日。顧客がなければ現場名。㈱・株式会社などは外す)
-      const nm = (String(g("l2") || "").trim() || String(fjRow.client || "").trim() || String(fjRow.site || "").trim()).replace(/株式会社|有限会社|合同会社|㈱|㈲|[(（]株[)）]|[(（]有[)）]/g, "").replace(/[\\/:*?"<>|\s　]+/g, "").slice(0, 20);
+      a.href = URL.createObjectURL(blob); // ファイル名は「yymmdd送状_現場名の略称(8文字まで)」(着日=搬入日。㈱・株式会社などは外す)
+      const nm = (String(fjRow.site || "").trim() || String(g("l2") || "").trim() || String(fjRow.client || "").trim()).replace(/株式会社|有限会社|合同会社|㈱|㈲|[(（]株[)）]|[(（]有[)）]/g, "").replace(/[\\/:*?"<>|\s　]+/g, "").slice(0, 8);
       const ymd = dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "";
       a.download = ymd + "送状" + (nm ? "_" + nm : "") + ".xlsx";
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -6468,7 +6475,10 @@
     if (!dst.value.trim()) { dst.value = skkAddrToDest(document.getElementById("skkf-addr").value); dst.dataset.auto = dst.value ? "1" : ""; }
     document.getElementById("skkModalDeleteBtn").hidden = !row;
     document.getElementById("skkModalBackdrop").hidden = false;
+    skkFjMark();
   }
+  function skkFjMark() { document.getElementById("skkModalBackdrop").classList.toggle("skk-fj", FJ_RE.test(document.getElementById("skkf-company").value || "")); }
+  document.getElementById("skkf-company").addEventListener("change", skkFjMark);
   (function () {
     document.querySelectorAll("[data-skksel]").forEach(sel => sel.addEventListener("change", () => {
       if (sel.value !== "__other") return;
