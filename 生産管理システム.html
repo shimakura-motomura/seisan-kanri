@@ -587,7 +587,6 @@
   .ich2-edit-overlay[hidden] { display: none; }
   #ktOverlay { background: transparent; pointer-events: none; align-items: flex-start; padding-top: 90px; }
   #ktOverlay .ich2-edit-panel { pointer-events: auto; border: 2px solid var(--color-text); box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
-  #ktOverlay .ich2-edit-head { cursor: move; user-select: none; }
   .hk-tab { font: inherit; font-size: 12px; padding: 3px 12px; border: 1px solid var(--color-bg); background: transparent; color: var(--color-bg); cursor: pointer; margin-left: 6px; }
   .hk-tab2 { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 20px; border: 2px solid var(--color-text); background: var(--color-bg); color: var(--color-text); cursor: pointer; }
   .hk-tab2.is-on { background: var(--color-text); color: var(--color-bg); }
@@ -612,6 +611,7 @@
   .hk-mini { font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; }
   .ich2-edit-panel { background: var(--color-bg); width: min(980px, 100%); max-height: 95vh; display: flex; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,0.35); font-size: 12px; }
   .ich2-edit-head { display: flex; align-items: baseline; gap: 14px; padding: 12px 20px; background: var(--color-text); color: var(--color-bg); flex: none; }
+  .ich2-edit-head { cursor: move; user-select: none; }
   .ich2-edit-head .ttl { font-size: 10px; letter-spacing: 0.1em; color: var(--color-neutral-400); }
   .ich2-edit-head .no { font-family: var(--font-heading); font-weight: 800; font-size: 20px; }
   .ich2-edit-head .sub { font-size: 13px; color: var(--color-neutral-300); flex: 1 1 auto; }
@@ -1860,7 +1860,7 @@
 
     <div class="ich2-edit-overlay" id="ktOverlay" hidden>
       <div class="ich2-edit-panel" style="width:min(640px,100%);">
-        <div class="ich2-edit-head"><span class="ttl" id="ktEdTtl">工程の日数</span><span class="no" id="ktEdNo"></span><span class="sub" style="text-align:right;font-size:11px;">この黒い帯をドラッグすると動かせます</span></div>
+        <div class="ich2-edit-head"><span class="ttl" id="ktEdTtl">工程の日数</span><span class="no" id="ktEdNo"></span><span class="sub" style="text-align:right;font-size:11px;">黒い帯をドラッグで動かせます</span></div>
         <div class="ich2-edit-body">
           <div class="ich2-edit-grid" id="ktEdMk" style="grid-template-columns:repeat(4,minmax(0,1fr));">
             <div class="ich2-edit-field"><label>部署</label><select id="kt_dept" style="width:100%;height:30px;font-size:13px;"><option>第一</option><option>ｺｲﾙ</option><option>SUS</option><option>杉原</option><option>工藤</option></select></div>
@@ -7210,12 +7210,6 @@
     document.getElementById("ktReloadBtn").addEventListener("click", ktLoad);
     document.getElementById("ktSaveBtn").addEventListener("click", () => ktSave());
     document.getElementById("ktNextBtn").addEventListener("click", () => ktSave(true));
-    (function () {   // 追加・編集の窓を、黒い帯をつかんで動かせるようにする(後ろの表やカレンダーも触れる)
-      const pn = document.querySelector("#ktOverlay .ich2-edit-panel"), hd = pn.querySelector(".ich2-edit-head"); let dx = 0, dy = 0, sx = 0, sy = 0, on = false;
-      hd.addEventListener("mousedown", ev => { on = true; sx = ev.clientX - dx; sy = ev.clientY - dy; ev.preventDefault(); });
-      window.addEventListener("mousemove", ev => { if (!on) return; dx = ev.clientX - sx; dy = ev.clientY - sy; pn.style.transform = "translate(" + dx + "px," + dy + "px)"; });
-      window.addEventListener("mouseup", () => { on = false; });
-    })();
     document.getElementById("ktCancelBtn").addEventListener("click", () => { document.getElementById("ktOverlay").hidden = true; });
     document.getElementById("ktAutoBtn").addEventListener("click", () => { ["kt_days", "kt_mat", "kt_nai", "kt_gai"].forEach(id => document.getElementById(id).value = ""); });
     document.getElementById("ktDelBtn").addEventListener("click", () => {
@@ -7269,6 +7263,27 @@
       });
     } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
   }
+
+  // ---- すべてのポップアップ窓を、上の黒い帯をつかんで動かせるようにする(位置は開き直しても覚えている) ----
+  (function () {
+    const off = new WeakMap(); let cur = null, sx = 0, sy = 0, bx = 0, by = 0;
+    document.addEventListener("mousedown", ev => {
+      const hd = ev.target.closest && ev.target.closest(".ich2-edit-head");
+      if (!hd || ev.button !== 0 || ev.target.closest("button,input,select,textarea,a")) return;
+      const pn = hd.parentElement; if (!pn) return;
+      const o = off.get(pn) || { x: 0, y: 0 }; off.set(pn, o);
+      cur = { pn, o }; sx = ev.clientX; sy = ev.clientY; bx = o.x; by = o.y; ev.preventDefault();
+    });
+    window.addEventListener("mousemove", ev => {
+      if (!cur) return;
+      const r = cur.pn.getBoundingClientRect(), baseL = r.left - cur.o.x, baseT = r.top - cur.o.y;   // 動かす前の位置
+      let tx = bx + ev.clientX - sx, ty = by + ev.clientY - sy;
+      tx = Math.min(Math.max(tx, 80 - r.width - baseL), innerWidth - 80 - baseL);   // 画面の外に出ないように
+      ty = Math.min(Math.max(ty, -baseT), innerHeight - 40 - baseT);
+      cur.o.x = tx; cur.o.y = ty; cur.pn.style.transform = "translate(" + tx + "px," + ty + "px)";
+    });
+    window.addEventListener("mouseup", () => { cur = null; });
+  })();
 </script>
 
 </body>
