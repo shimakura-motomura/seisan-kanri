@@ -7026,7 +7026,7 @@
     const mks = Object.entries(ktStore.mk).map(([id, m]) => ({ kind: "mk", id, dept: ktDept(m.dept || "第一"), site: m.site || "", item: m.item || "", size: m.size || "", qty: ktNum(m.qty) || 1,
       end: ktDate(m.end), nouki: ktDate(m.nouki), noText: String(m.no || ""), plant: !!m.plant, note: m.note || "", days: m.days, mat: m.mat, nai: m.nai, gai: m.gai })).filter(m => m.end);
     const from = ktState.from, to = new Date(from.getFullYear(), from.getMonth() + ktState.months, 1);
-    return ktList.concat(mks).filter(g => ktState.dept === "全部" || (ktState.dept === "ｺｲﾙ" ? (g.coil || g.dept === "ｺｲﾙ") : g.dept === ktState.dept))
+    return ktList.concat(mks).filter(g => ktState.dept === "全部" || (ktState.dept === "ｺｲﾙ" ? (g.coil || g.dept === "ｺｲﾙ" || /熱交換器/.test(g.item || "")) : g.dept === ktState.dept))
       .map(g => Object.assign(g, ktSpans(g)))
       .filter(g => g.spans.some(s => s[2] > from && s[1] < to))
       .sort((a, b) => a.spans[0][1] - b.spans[0][1] || a.end - b.end || String(a.site).localeCompare(String(b.site), "ja"));
