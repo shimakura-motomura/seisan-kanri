@@ -6232,9 +6232,14 @@
   function repSig() { const t = (ksLsGet(REP_SIG_KEY) || "").replace(/\s+$/, ""); return t ? "\n" + t + "\n" : ""; }
   function repIsOkurijo(r) { return /ﾌｼﾞ|フジ/.test(String(r.company || "").normalize("NFKC").replace(/フジ梱包|フジ梱/g, "フジ")); }
   function repBodyMain(r, wd) {
-    if (repMode === "fuji") return repFjPack()
-      ? r.site + "向け「" + (r.item || "") + "」の木枠梱包をお願いいたします。\n梱包のみで、発送(送り状)はありません。\n\nよろしくお願いいたします。\n" + repSig()
-      : r.site + "向け「" + (r.item || "") + "」の木枠梱包と発送をお願いいたします。\n送り状をお送りします。\n\nよろしくお願いいたします。\n" + repSig();
+    if (repMode === "fuji") {
+      const md = v => { const d = tsCalDate(v || ""); return d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : ""; };
+      const mochi = md(r.loadFull || r.loadDate), chaku = md(r.dateFull || r.date);
+      const dl = (mochi ? "持込日：" + mochi + "\n" : "") + (!repFjPack() && chaku ? "着日　：" + chaku + (r.time ? "　" + r.time : "") + "\n" : "");
+      return repFjPack()
+        ? r.site + "向け「" + (r.item || "") + "」の木枠梱包をお願いいたします。\n梱包のみで、発送(送り状)はありません。\n\n" + dl + "\nよろしくお願いいたします。\n" + repSig()
+        : r.site + "向け「" + (r.item || "") + "」の木枠梱包と発送をお願いいたします。\n送り状をお送りします。\n\n" + dl + "\nよろしくお願いいたします。\n" + repSig();
+    }
     if (repIsOkurijo(r)) return r.site + "向け「" + (r.item || "") + "」の送り状をお送りします。\n" + repSig();
     return r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
       "搬入日時：" + wd + (r.time ? "　" + r.time : "") + "\n" +
