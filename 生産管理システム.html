@@ -1675,6 +1675,7 @@
         <button type="button" class="ich2-selbar-primary" id="skkBtnEdit" disabled>編集</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnIrai" disabled title="運送会社への配送依頼書">依頼書</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnRep" disabled title="車番・運転手が決まったら、顧客・営業への報告文を作る">報告文</button>
+        <button type="button" class="ich2-selbar-primary" id="skkBtnFuji" disabled title="ﾌｼﾞ梱への発注メール(送り状のExcelは「依頼書」で作って、メールにドラッグ)">ﾌｼﾞ梱発注</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnNh" disabled title="納品書・納品受領書・出荷チェックリスト(A4横)を印刷">納品書</button>
         <button type="button" class="ich2-selbar-primary" id="skkBtnEnv" disabled title="ドライバーに渡す封筒(長3)。選んだ出荷の数だけ印刷">封筒</button>
         <button type="button" class="ich2-selbar-primary" id="skkNewBtn">新規登録</button>
@@ -6109,6 +6110,7 @@
       b.disabled = false; b.textContent = "依頼書メールを確認";
     });
     document.getElementById("skkBtnRep").addEventListener("click", () => { const r = one(); if (r) repOpen(r); });
+    document.getElementById("skkBtnFuji").addEventListener("click", () => { const r = one(); if (!r) return; if (!FJ_RE.test(r.company || "")) { alert("会社(運送)がﾌｼﾞ梱の行を選んでください"); return; } repOpen(r, "fuji"); });
     document.getElementById("repCloseBtn").addEventListener("click", () => { document.getElementById("repOverlay").hidden = true; });
     document.getElementById("repSubjBtn").addEventListener("click", () => repCopy("repSubj", false));
     document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", true));
@@ -6126,8 +6128,8 @@
       const to = v("repTo").split(/[,;、\s]+/).filter(Boolean).join(","), cc = v("repCc").split(/[,;、\s]+/).filter(Boolean).join(",");
       if (!to) { alert("宛先がありません。依頼書メールから作った出荷でない場合は、宛先を入れてください。"); return; }
       location.href = "mailto:" + to + "?" + (cc ? "cc=" + enc(cc) + "&" : "") + "subject=" + enc(v("repSubj")) + "&body=" + enc(document.getElementById("repText").value);
-      repCopy("repText", true);
-      if (repRow && repIsOkurijo(repRow)) setTimeout(() => { document.getElementById("repStatus").textContent = "開いたメールに、送り状のPDFをドラッグして付けてから送ってください"; }, 600);
+      repCopy("repText", repMode !== "fuji");   // ﾌｼﾞ梱発注は「報告済」にしない
+      if (repRow && (repIsOkurijo(repRow) || repMode === "fuji")) setTimeout(() => { document.getElementById("repStatus").textContent = "開いたメールに、送り状の" + (repMode === "fuji" ? "Excel" : "PDF") + "をドラッグして付けてから送ってください"; }, 600);
     });
     document.getElementById("envCloseBtn").addEventListener("click", () => { document.getElementById("envOverlay").hidden = true; });
     document.getElementById("envPrintBtn").addEventListener("click", envPrint);
@@ -6148,7 +6150,7 @@
     skkLoadList();
   }
   // ---- 車両の報告文(車番・運転手が決まったら、顧客・営業へ) ----
-  let repRow = null;
+  let repRow = null, repMode = "";
   // 報告文の運送会社:庸車が入っていれば庸車、空なら会社欄。富士・仲・八洲は正式な社名にする(「様」などは外す)
   function repCarrier(r) {
     const h = String(r.hired || "").trim(); if (h) return h;
@@ -6173,19 +6175,20 @@
     // 依頼書メールから来ていない行は、営業欄の名前で宛先を入れておく
     const to = document.getElementById("repTo");
     const eg = r.eigyo || skkEigyoFromSeiban(r.seiban);
+    if (!to.value.trim() && repMode === "fuji") { const p = ps.find(p => p.g === "社外" && /フジ|ﾌｼﾞ/.test(p.n.normalize("NFKC").replace(/ﾌｼﾞ/g, "フジ"))); if (p) to.value = p.m; else document.getElementById("repStatus").textContent = "営業シートに、区分「社外」のフジ梱包の行がありません"; }
     if (!to.value.trim() && (repIsOkurijo(r) || /日南/.test(String(r.site || "") + String(r.client || "")))) { const p = ps.find(p => p.g === "社外" && /日南/.test(p.n)); if (p) to.value = p.m; }
     if (!to.value.trim() && eg) { const k = String(eg).replace(/\s|様/g, ""); const p = ps.find(p => k && (p.n.replace(/\s/g, "").indexOf(k) === 0 || k.indexOf(p.n.split(/\s/)[0]) === 0)); if (p) to.value = p.m; }
     repRehead();
   }
-  function repOpen(r) {
-    repRow = r;
+  function repOpen(r, mode) {
+    repRow = r; repMode = mode || "";
     const d = tsCalDate(r.dateFull || r.date), wd = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (r.date || "");
     const lack = [["運転手", r.driver], ["車番", r.plate], ["携帯", r.phone]].filter(x => !String(x[1] || "").trim()).map(x => x[0]);
     const w = document.getElementById("repWarn"); w.textContent = lack.length ? "まだ入っていない項目があります:" + lack.join("・") + "(「編集」で入れてから作ると、文にも入ります)" : ""; w.hidden = !lack.length;
     const client = String(r.client || "").trim();
-    const okj = repIsOkurijo(r);
-    document.getElementById("repTtl").textContent = okj ? "送り状のメール" : "車両の報告文";
-    document.getElementById("repSubj").value = okj ? "【送り状】" + r.site + "　" + (r.loadDate || r.date || "") + "出荷分" : r.replySubj ? "RE: " + r.replySubj : "【車両情報】" + r.site + "　" + wd + "搬入分";
+    const okj = repIsOkurijo(r) || repMode === "fuji";
+    document.getElementById("repTtl").textContent = repMode === "fuji" ? "ﾌｼﾞ梱への発注メール" : okj ? "送り状のメール" : "車両の報告文";
+    document.getElementById("repSubj").value = repMode === "fuji" ? "【発送依頼】" + r.site + "　" + (r.dateFull || r.date || "") + "着" : okj ? "【送り状】" + r.site + "　" + (r.loadDate || r.date || "") + "出荷分" : r.replySubj ? "RE: " + r.replySubj : "【車両情報】" + r.site + "　" + wd + "搬入分";
     if (okj) w.hidden = true;
     document.getElementById("repTo").value = r.replyTo || ""; document.getElementById("repCc").value = r.replyCc || "";
     repFillPick(r);
@@ -6224,6 +6227,7 @@
   function repSig() { const t = (ksLsGet(REP_SIG_KEY) || "").replace(/\s+$/, ""); return t ? "\n" + t + "\n" : ""; }
   function repIsOkurijo(r) { return /ﾌｼﾞ|フジ/.test(String(r.company || "").normalize("NFKC").replace(/フジ梱包|フジ梱/g, "フジ")); }
   function repBodyMain(r, wd) {
+    if (repMode === "fuji") return r.site + "向け「" + (r.item || "") + "」の送り状をお送りします。\n発送のほど、よろしくお願いいたします。\n" + repSig();
     if (repIsOkurijo(r)) return r.site + "向け「" + (r.item || "") + "」の送り状をお送りします。\n" + repSig();
     return r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
       "搬入日時：" + wd + (r.time ? "　" + r.time : "") + "\n" +
@@ -6372,6 +6376,7 @@
     document.getElementById("skkBtnEnv").disabled = n === 0;
     document.getElementById("skkBtnNh").disabled = n !== 1;
     document.getElementById("skkBtnRep").disabled = n !== 1;
+    document.getElementById("skkBtnFuji").disabled = n !== 1;
     document.getElementById("skkChkAll").checked = rows.length > 0 && rows.every(r => skkSel.has(r.rowIndex));
   }
 
