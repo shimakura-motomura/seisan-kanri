@@ -6396,8 +6396,8 @@
   function skkScheduleHtml() {
     const e = v => ich2Esc(v == null ? "" : v), t = skkTodayVal();
     const all = skkAll.filter(r => !skkQuery || (r.site + r.item + r.company).toLowerCase().includes(skkQuery.toLowerCase()));
-    // 予定表に出すのは、まだ済んでいない分だけ:積込日と搬入日の遅いほうが明日以降(今日以前に済んだ分は出さない)
-    const ahead = r => { const v = Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal); return v === 0 || v > t; };
+    // 予定表は工場の「今日からの作業」を示す: 積込日が今日以降のものを出す(積込が済んだ分は出さない)。積込日が無いものは搬入日で見る
+    const ahead = r => { const v = r.loadVal !== 99999999 ? r.loadVal : r.dateVal; return v === 99999999 || v >= t; };
     const fixed = all.filter(r => r.status === "確定" && ahead(r) && !(r.loadVal === 99999999 && r.dateVal === 99999999))
       .sort((a, b) => (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time).localeCompare(String(b.time)));
     const yotei = all.filter(r => r.status !== "確定" && ahead(r)).sort((a, b) => (a.dateVal - b.dateVal) || (a.loadVal - b.loadVal));
