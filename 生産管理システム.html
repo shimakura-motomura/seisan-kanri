@@ -1886,6 +1886,7 @@
           <button type="button" class="ich2-edit-cancel" id="ktDelBtn" style="margin-right:auto;">この行を消す</button>
           <button type="button" class="ich2-edit-cancel" id="ktAutoBtn" style="margin-right:auto;">自動に戻す</button>
           <span class="ich2-edit-status" id="ktEdStatus" style="margin-left:auto;"></span>
+          <button type="button" class="ich2-edit-cancel" id="ktNextBtn" title="今の内容を保存して、同じ内容(検完と製番だけ空)の入力画面をもう一度開く">保存して次を追加</button>
           <button type="button" class="ich2-edit-cancel" id="ktCancelBtn">キャンセル</button>
           <button type="button" class="ich2-edit-save" id="ktSaveBtn">保存</button>
         </div>
@@ -7108,6 +7109,7 @@
     document.getElementById("ktEdInfo").hidden = isMk;
     document.getElementById("ktDelBtn").hidden = !(isMk && ktEditing.id);
     document.getElementById("ktAutoBtn").hidden = isMk;
+    document.getElementById("ktNextBtn").hidden = !isMk;
     const nm = ktEditing.plant ? "プラント" : "見込み";
     document.getElementById("ktEdTtl").textContent = isMk ? (ktEditing.id ? nm + "の変更" : nm + "を追加") : "工程の日数";
     document.getElementById("ktNoWrap").hidden = !ktEditing.plant;
@@ -7125,7 +7127,7 @@
     document.getElementById("ktOverlay").hidden = false;
     setTimeout(() => document.getElementById(isMk ? "kt_site" : "kt_days").focus(), 0);
   }
-  function ktSave() {
+  function ktSave(next) {
     const g = ktEditing, val = id => document.getElementById(id).value.trim();
     const days = { days: ktNum(val("kt_days")) || "", mat: ktNum(val("kt_mat")) || "", nai: ktNum(val("kt_nai")) || "", gai: ktNum(val("kt_gai")) || "" };
     if (g.kind === "mk") {
@@ -7135,6 +7137,15 @@
       const o = Object.assign({ plant: g.plant ? 1 : "", no: g.plant ? val("kt_no") : "", dept: val("kt_dept"), site: val("kt_site"), qty: val("kt_qty"), item: val("kt_item"), size: val("kt_size"), end: ktYmd(end), nouki: nk, note: val("kt_note") }, days);
       const id = g.id || ("M" + Date.now().toString(36));
       ktStore.mk[id] = o; ktSaveKey("mk:" + id, o);
+      if (next === true) {   // 保存して、同じ内容(検完・製番だけ空)でもう一度追加画面を開く
+        ktRender(); ktOpen(null, g.plant);
+        const v = (i, x) => { document.getElementById(i).value = x == null ? "" : x; };
+        v("kt_dept", o.dept); v("kt_site", o.site); v("kt_qty", o.qty); v("kt_item", o.item); v("kt_size", o.size); v("kt_nouki", o.nouki); v("kt_note", o.note);
+        v("kt_days", o.days); v("kt_mat", o.mat); v("kt_nai", o.nai); v("kt_gai", o.gai);
+        document.getElementById("ktEdStatus").textContent = "「" + o.site + "」(検完 " + o.end + ")を保存しました。次の検完(予定)を入れてください";
+        setTimeout(() => document.getElementById("kt_end").focus(), 0);
+        return;
+      }
       document.getElementById("ktOverlay").hidden = true;
       ktRender();
       if (!ktShown.some(x => x.id === id)) alert("保存しました。ただ、今の表示の外なので見えません。\n部署:" + o.dept + "　検完(予定):" + o.end + "\n\n上の部署を「全部」にするか、▶ や「12か月」で期間を広げると出てきます。");
@@ -7197,7 +7208,8 @@
     document.getElementById("ktPlantBtn").addEventListener("click", () => ktOpen(null, true));
     document.getElementById("ktPrintBtn").addEventListener("click", ktPrint);
     document.getElementById("ktReloadBtn").addEventListener("click", ktLoad);
-    document.getElementById("ktSaveBtn").addEventListener("click", ktSave);
+    document.getElementById("ktSaveBtn").addEventListener("click", () => ktSave());
+    document.getElementById("ktNextBtn").addEventListener("click", () => ktSave(true));
     (function () {   // 追加・編集の窓を、黒い帯をつかんで動かせるようにする(後ろの表やカレンダーも触れる)
       const pn = document.querySelector("#ktOverlay .ich2-edit-panel"), hd = pn.querySelector(".ich2-edit-head"); let dx = 0, dy = 0, sx = 0, sy = 0, on = false;
       hd.addEventListener("mousedown", ev => { on = true; sx = ev.clientX - dx; sy = ev.clientY - dy; ev.preventDefault(); });
