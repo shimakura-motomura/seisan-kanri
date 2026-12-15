@@ -1695,6 +1695,7 @@
       <div class="ich2-edit-panel rep-panel" style="width:min(940px,96vw);max-height:92vh;display:flex;flex-direction:column;">
         <div class="ich2-edit-head"><span class="ttl" id="repTtl">車両の報告文</span><span class="sub">直してから「コピー」して、メールに貼り付けてください</span></div>
         <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
+          <div id="repFjKind" hidden style="margin:0 0 6px;font-size:13px;font-weight:700;">ﾌｼﾞ梱への依頼 <select id="repFjSel" style="font:inherit;font-size:13px;margin-left:6px;"><option value="send">木枠梱包＋発送(送り状あり)</option><option value="pack">木枠梱包のみ(送り状なし)</option></select></div>
           <div class="od-warn" id="repWarn" hidden></div>
           <div style="display:flex;gap:10px"><label class="od-memo-l" style="flex:1">宛先 <select id="repPick" style="font:inherit;font-size:12px;margin-left:6px;max-width:220px"><option value="">一覧から選ぶ...</option></select><input id="repTo" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
           <label class="od-memo-l" style="flex:1">CC<input id="repCc" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label></div>
@@ -6113,9 +6114,10 @@
     document.getElementById("skkBtnFuji").addEventListener("click", () => { const r = one(); if (!r) return; if (!FJ_RE.test(r.company || "")) { alert("会社(運送)がﾌｼﾞ梱の行を選んでください"); return; } repOpen(r, "fuji"); });
     document.getElementById("repCloseBtn").addEventListener("click", () => { document.getElementById("repOverlay").hidden = true; });
     document.getElementById("repSubjBtn").addEventListener("click", () => repCopy("repSubj", false));
-    document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", true));
+    document.getElementById("repCopyBtn").addEventListener("click", () => repCopy("repText", repMode !== "fuji"));
     document.getElementById("repPick").addEventListener("change", e => { if (e.target.value) { document.getElementById("repTo").value = e.target.value; repRehead(); } e.target.value = ""; });
     document.getElementById("repTo").addEventListener("change", repRehead);
+    document.getElementById("repFjSel").addEventListener("change", () => { if (repRow) { document.getElementById("repSubj").value = repFjSubj(repRow); repRehead(); } });
     document.getElementById("repSigSave").addEventListener("click", () => {
       const t = document.getElementById("repSig").value;
       if (!ksLsSet(REP_SIG_KEY, t)) { alert("保存できませんでした"); return; }
@@ -6129,7 +6131,7 @@
       if (!to) { alert("宛先がありません。依頼書メールから作った出荷でない場合は、宛先を入れてください。"); return; }
       location.href = "mailto:" + to + "?" + (cc ? "cc=" + enc(cc) + "&" : "") + "subject=" + enc(v("repSubj")) + "&body=" + enc(document.getElementById("repText").value);
       repCopy("repText", repMode !== "fuji");   // ﾌｼﾞ梱発注は「報告済」にしない
-      if (repRow && (repIsOkurijo(repRow) || repMode === "fuji")) setTimeout(() => { document.getElementById("repStatus").textContent = "開いたメールに、送り状の" + (repMode === "fuji" ? "Excel" : "PDF") + "をドラッグして付けてから送ってください"; }, 600);
+      if (repRow && (repIsOkurijo(repRow) || repMode === "fuji") && !repFjPack()) setTimeout(() => { document.getElementById("repStatus").textContent = "開いたメールに、送り状の" + (repMode === "fuji" ? "Excel" : "PDF") + "をドラッグして付けてから送ってください"; }, 600);
     });
     document.getElementById("envCloseBtn").addEventListener("click", () => { document.getElementById("envOverlay").hidden = true; });
     document.getElementById("envPrintBtn").addEventListener("click", envPrint);
@@ -6151,6 +6153,8 @@
   }
   // ---- 車両の報告文(車番・運転手が決まったら、顧客・営業へ) ----
   let repRow = null, repMode = "";
+  const repFjPack = () => repMode === "fuji" && document.getElementById("repFjSel").value === "pack";
+  function repFjSubj(r) { return (repFjPack() ? "【木枠梱包依頼】" : "【発送依頼】") + r.site + "　" + (r.dateFull || r.date || "") + (repFjPack() ? "納入分" : "着"); }
   // 報告文の運送会社:庸車が入っていれば庸車、空なら会社欄。富士・仲・八洲は正式な社名にする(「様」などは外す)
   function repCarrier(r) {
     const h = String(r.hired || "").trim(); if (h) return h;
@@ -6182,13 +6186,14 @@
   }
   function repOpen(r, mode) {
     repRow = r; repMode = mode || "";
+    document.getElementById("repFjKind").hidden = repMode !== "fuji"; document.getElementById("repFjSel").value = "send";
     const d = tsCalDate(r.dateFull || r.date), wd = d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (r.date || "");
     const lack = [["運転手", r.driver], ["車番", r.plate], ["携帯", r.phone]].filter(x => !String(x[1] || "").trim()).map(x => x[0]);
     const w = document.getElementById("repWarn"); w.textContent = lack.length ? "まだ入っていない項目があります:" + lack.join("・") + "(「編集」で入れてから作ると、文にも入ります)" : ""; w.hidden = !lack.length;
     const client = String(r.client || "").trim();
     const okj = repIsOkurijo(r) || repMode === "fuji";
     document.getElementById("repTtl").textContent = repMode === "fuji" ? "ﾌｼﾞ梱への発注メール" : okj ? "送り状のメール" : "車両の報告文";
-    document.getElementById("repSubj").value = repMode === "fuji" ? "【発送依頼】" + r.site + "　" + (r.dateFull || r.date || "") + "着" : okj ? "【送り状】" + r.site + "　" + (r.loadDate || r.date || "") + "出荷分" : r.replySubj ? "RE: " + r.replySubj : "【車両情報】" + r.site + "　" + wd + "搬入分";
+    document.getElementById("repSubj").value = repMode === "fuji" ? repFjSubj(r) : okj ? "【送り状】" + r.site + "　" + (r.loadDate || r.date || "") + "出荷分" : r.replySubj ? "RE: " + r.replySubj : "【車両情報】" + r.site + "　" + wd + "搬入分";
     if (okj) w.hidden = true;
     document.getElementById("repTo").value = r.replyTo || ""; document.getElementById("repCc").value = r.replyCc || "";
     repFillPick(r);
@@ -6227,7 +6232,9 @@
   function repSig() { const t = (ksLsGet(REP_SIG_KEY) || "").replace(/\s+$/, ""); return t ? "\n" + t + "\n" : ""; }
   function repIsOkurijo(r) { return /ﾌｼﾞ|フジ/.test(String(r.company || "").normalize("NFKC").replace(/フジ梱包|フジ梱/g, "フジ")); }
   function repBodyMain(r, wd) {
-    if (repMode === "fuji") return r.site + "向け「" + (r.item || "") + "」の送り状をお送りします。\n発送のほど、よろしくお願いいたします。\n" + repSig();
+    if (repMode === "fuji") return repFjPack()
+      ? r.site + "向け「" + (r.item || "") + "」の木枠梱包をお願いいたします。\n梱包のみで、発送(送り状)はありません。\n\nよろしくお願いいたします。\n" + repSig()
+      : r.site + "向け「" + (r.item || "") + "」の木枠梱包と発送をお願いいたします。\n送り状をお送りします。\n\nよろしくお願いいたします。\n" + repSig();
     if (repIsOkurijo(r)) return r.site + "向け「" + (r.item || "") + "」の送り状をお送りします。\n" + repSig();
     return r.site + "向け「" + (r.item || "") + "」の配送車両が決まりましたので、ご連絡いたします。\n\n" +
       "搬入日時：" + wd + (r.time ? "　" + r.time : "") + "\n" +
