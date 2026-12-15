@@ -806,8 +806,7 @@
   .kt-mh { position: absolute; top: 0; bottom: 0; border-left: 1px solid #c9c6c2; padding-left: 4px; line-height: 26px; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
   tr.pl td:not(.kt-tl) { background: #fde7f2; color: #5a1a3a; }
   .kt-tag.pl { background: #e6007e; }
-  .kt-pb { position: absolute; top: 2px; height: 22px; background: #e6007e; z-index: 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); }
-  .kt-seg.pl:not(.mk) { box-shadow: 0 0 0 3px #e6007e; }
+  .kt-seg.pl.mk { background: radial-gradient(circle, #fff 0 1.6px, transparent 2px) 0 0 / 7px 7px, #3d74b8; }
   .kt-grid { position: absolute; inset: 0; }
   .kt-grid i { position: absolute; top: 0; bottom: 0; border-left: 1px solid #d6d3cf; }
   .kt-grid i.wk { border-left: 1px dotted #ebe8e4; }
@@ -7069,8 +7068,7 @@
       const x1 = ktX(a), x2 = ktX(b); if (x2 <= x1) return "";
       const days = Math.round((b - a) / 86400000);
       const seg = '<span class="kt-seg ' + k + (g.plant ? " pl" : "") + '" style="left:' + x1 + '%;width:' + (x2 - x1) + '%" title="' + NAME[k] + " " + ktMd(a) + "～" + ktMd(ktAdd(b, -1)) + "(" + days + '日)"></span>';
-      // プラントは、矢印(製作)の淵に沿って濃いピンクの枠を付ける(四角く囲まない)。ほかの区間は四角の枠
-      return g.plant && k === "mk" ? '<span class="kt-pb" style="left:calc(' + x1 + '% - 3px);width:calc(' + (x2 - x1) + '% + 6px)"></span>' + seg : seg;
+      return seg;   // プラントの製作矢印は、青地に白い点(CSSの.kt-seg.pl.mk)
     }).join("");
   }
   function ktTrCls(g) { return g.plant ? ' class="pl"' : g.kind === "mk" ? ' class="mk"' : ''; }
@@ -7164,7 +7162,7 @@
       '.pg{width:297mm;height:209mm;padding:9mm 10mm 6mm;overflow:hidden}.hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2mm}.hd b{font-size:13pt;text-decoration:underline}.hd span{color:#d4351c;font-size:10pt}' +
       'table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:' + fs + 'pt}th,td{border:.6pt solid #555;padding:0 1mm;height:' + rowH + 'mm;white-space:nowrap;overflow:hidden;text-overflow:clip}' +
       'thead th{background:#e4e4e4;font-weight:700;text-align:left;height:6mm}td.r{text-align:right}td.c{text-align:center}td.kt-tl,th.kt-tl{padding:0;position:relative}' +
-      '.kt-mh{position:absolute;top:0;bottom:0;border-left:.6pt solid #555;padding-left:1mm;line-height:6mm;box-sizing:border-box;overflow:hidden;white-space:nowrap}tr.pl td:not(.kt-tl){background:#fde7f2}.kt-tag.pl{background:#e6007e}.kt-pb{position:absolute;top:calc(15% - .6mm);height:calc(70% + 1.2mm);background:#e6007e;z-index:0;clip-path:polygon(0 0,calc(100% - 2.3mm) 0,100% 50%,calc(100% - 2.3mm) 100%,0 100%)}.kt-seg.pl:not(.mk){box-shadow:0 0 0 .6mm #e6007e}.kt-grid{position:absolute;inset:0}.kt-grid i{position:absolute;top:0;bottom:0;border-left:.6pt solid #888}.kt-grid i.wk{border-left:.4pt dotted #ccc}' +
+      '.kt-mh{position:absolute;top:0;bottom:0;border-left:.6pt solid #555;padding-left:1mm;line-height:6mm;box-sizing:border-box;overflow:hidden;white-space:nowrap}tr.pl td:not(.kt-tl){background:#fde7f2}.kt-tag.pl{background:#e6007e}.kt-seg.pl.mk{background:radial-gradient(circle,#fff 0 .35mm,transparent .5mm) 0 0/1.8mm 1.8mm,#3d74b8}.kt-grid{position:absolute;inset:0}.kt-grid i{position:absolute;top:0;bottom:0;border-left:.6pt solid #888}.kt-grid i.wk{border-left:.4pt dotted #ccc}' +
       '.kt-hol{position:absolute;top:0;bottom:0;background:rgba(120,120,120,.18)}.kt-today{position:absolute;top:0;bottom:0;border-left:1pt solid #d4351c}.kt-seg{position:absolute;top:22%;height:56%}.kt-seg.mat{background:#a8a29c}.kt-seg.mk{background:#3d74b8;top:15%;height:70%;clip-path:polygon(0 0,calc(100% - 2mm) 0,100% 50%,calc(100% - 2mm) 100%,0 100%)}.kt-seg.nai{background:#4f9a5b}.kt-seg.gai{background:#e08a1e}' +
       'tr.mk .kt-seg{opacity:.55}tr.mk .kt-seg.mk{opacity:1;background:repeating-linear-gradient(135deg,#3d74b8 0 1.2mm,#8fb0d8 1.2mm 2.4mm)}.kt-tag{font-size:.85em;font-weight:700;padding:0 1mm;background:#6a5aa8;color:#fff}' +
       '.lg{font-size:7.5pt;margin-top:1.5mm;display:flex;gap:4mm}.lg i{display:inline-block;width:5mm;height:2.5mm;margin-right:1mm;vertical-align:-.3mm}' +
