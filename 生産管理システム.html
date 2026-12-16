@@ -4195,8 +4195,10 @@
     const days = wkDays(), kdk = wkMd(kd), e = hkEsc;
     const COL = { "第一": "#ffccff", "ｺｲﾙ": "#ffccff", "SUS": "#ffff00", "プラント": "#66ffff", "他": "#66ff33" };
     let list = mode === "req" ? sk : sk.concat(mine);
-    const total = mode === "req" ? Math.min(52, Math.max(41, sk.length + 20)) : Math.max(41, list.length);
-    const rowH = Math.min(6.3, 312 / total);
+    const need = mode === "req" ? sk.length + 6 : list.length;   // A4横に入るなら A4横、入りきらなければ A3縦
+    const a4 = need <= Math.floor(121.5 / 4.2);
+    const total = a4 ? Math.max(26, need) : mode === "req" ? Math.min(52, Math.max(41, sk.length + 20)) : Math.max(41, list.length);
+    const rowH = a4 ? Math.min(5.4, 121.5 / total) : Math.min(6.3, 312 / total), fz = Math.min(1, rowH / 6.3 * 1.2);
     const W = [6.4, 19.3, 18.4, 56.6, 22.2, 33, 9.5], GW = 5.14, bikoW = 281 - W.reduce((a, b) => a + b, 0) - GW * 19;
     // 文字の大きさ: 枠に入る大きさに自動で小さくする
     const fit = (t, wmm, base) => { let u = 0; String(t || "").split("").forEach(ch => { u += /[ -~｡-ﾟ]/.test(ch) ? 0.55 : 1; }); return Math.max(5, Math.min(base, (wmm - 1.2) / (Math.max(u, 1) * 0.3528))).toFixed(1); };
@@ -4217,7 +4219,7 @@
     let n = 0;
     const row = r => {
       n++; const c = COL[r.dept] || COL["他"], cc = r.isSk ? c : c;
-      return "<tr><td class='c nn'>" + n + "</td><td class='b c' style='font-size:" + fit(r.no, W[1], 10.5) + "pt'>" + e(r.no) + "</td><td class='b c' style='font-size:" + fit(r.nou, W[2], 10.5) + "pt'>" + e(r.nou) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.site, W[3], 11) + "pt'>" + e(r.site) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.item, W[4], 10) + "pt'>" + e(r.item) + "</td><td class='b c'" + " style='background:" + c + ";font-size:" + fit(r.size, W[5], 10) + "pt'" + ">" + e(r.size) + "</td><td class='c sm'>" + e(r.ku) + "</td>" + gcells(r.sched, r.sub) + "<td class='c' style='font-size:" + fit(r.biko, bikoW, 10) + "pt'>" + e(r.biko) + "</td></tr>";
+      return "<tr><td class='c nn'>" + n + "</td><td class='b c' style='font-size:" + fit(r.no, W[1], 10.5 * fz) + "pt'>" + e(r.no) + "</td><td class='b c' style='font-size:" + fit(r.nou, W[2], 10.5 * fz) + "pt'>" + e(r.nou) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.site, W[3], 11 * fz) + "pt'>" + e(r.site) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.item, W[4], 10 * fz) + "pt'>" + e(r.item) + "</td><td class='b c'" + " style='background:" + c + ";font-size:" + fit(r.size, W[5], 10 * fz) + "pt'" + ">" + e(r.size) + "</td><td class='c sm'>" + e(r.ku) + "</td>" + gcells(r.sched, r.sub) + "<td class='c' style='font-size:" + fit(r.biko, bikoW, 10 * fz) + "pt'>" + e(r.biko) + "</td></tr>";
     };
     const blank = () => { n++; return "<tr><td class='c nn'>" + n + "</td><td></td><td></td><td></td><td></td><td></td><td></td>" + gcells("", "") + "<td></td></tr>"; };
     const body = list.map(row).join("") + Array.from({ length: Math.max(0, total - list.length) }, blank).join("");
@@ -4234,10 +4236,10 @@
       + "<div class='nt'>★印は材料手配図です、着手日までに正式図面が<br>　出図できない場合は次週に延ばします。</div>" + stampOf(who)
       + "</div><table class='t'>" + cg + "<thead><tr class='mr'><td colspan='7'></td>" + mo + "<td></td></tr>" + th + "</thead><tbody>" + lrow + body + "</tbody></table><div class='ft'>（株）島倉鉄工所草加工場</div></section>";
     const title = (String(kd.getMonth() + 1).padStart(2, "0") + String(kd.getDate()).padStart(2, "0")) + (mode === "req" ? "工程表記入用" : "工程表");
-    const css = `@page{size:A3 portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    const css = `@page{size:${a4 ? 'A4 landscape' : 'A3 portrait'};margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;color:#000}
-section{width:297mm;height:419mm;padding:8mm 8mm 0 8mm;page-break-after:always;overflow:hidden;position:relative}section:last-child{page-break-after:auto}
-.hd{position:relative;height:57mm;width:281mm}
+section{width:297mm;height:${a4 ? 209 : 419}mm;padding:${a4 ? 6 : 8}mm 8mm 0 8mm;page-break-after:always;overflow:hidden;position:relative}section:last-child{page-break-after:auto}
+.hd{position:relative;height:${a4 ? 50 : 57}mm;width:281mm}
 .cp{position:absolute;left:0;top:3mm;width:45mm;border-bottom:.25mm solid #000;font-size:10pt;line-height:1.2}
 .ttl{position:absolute;left:0;top:10mm;width:113mm;border-bottom:.25mm solid #000;font-size:22pt;line-height:1.15;white-space:nowrap}.ttl span{font-size:16pt;margin-left:17mm}
 .lgs{position:absolute;left:112mm;top:1mm;display:flex;gap:8mm}.lg{display:block;width:17mm;height:4.4mm;border:.3mm solid #000;font-size:6pt;text-align:center;line-height:4mm}
@@ -4246,14 +4248,14 @@ section{width:297mm;height:419mm;padding:8mm 8mm 0 8mm;page-break-after:always;o
 .bar{position:absolute;left:138mm;top:19mm}.bl{display:flex;font-size:10pt;width:60mm;justify-content:space-between;line-height:5mm}.bl span:nth-child(2){margin-left:4mm}
 .bb{display:flex;height:5.4mm;width:60mm;margin-top:.5mm}.bb i{display:block;height:100%;font-style:normal}.bb .st{width:6mm;border:.3mm solid #000;text-align:center;font-size:12pt;line-height:5mm;background:#fff}.bb .gr{flex:1;background:#bfbfbf}.bb .dk{width:5mm;background:#404040}
 .bm{font-size:10pt;margin-top:1.5mm;margin-left:3mm;white-space:nowrap}
-.nt{position:absolute;left:1mm;top:35mm;font-size:11pt;line-height:1.25;white-space:nowrap}
-.stamp{position:absolute;left:100mm;top:41mm;border:.7mm solid #d40000;color:#d40000;border-radius:2mm;padding:1.8mm 4mm;font-size:12pt;font-weight:700;line-height:1.45;text-align:center;transform:rotate(-2deg);background:rgba(255,255,255,.6)}
+.nt{position:absolute;left:1mm;top:${a4 ? 23 : 35}mm;font-size:11pt;line-height:1.25;white-space:nowrap}
+.stamp{position:absolute;left:${a4 ? 100 : 100}mm;top:${a4 ? 39 : 41}mm;border:.7mm solid #d40000;color:#d40000;border-radius:2mm;padding:1.8mm 4mm;font-size:12pt;font-weight:700;line-height:1.45;text-align:center;transform:rotate(-2deg);background:rgba(255,255,255,.6)}
 table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
 .t .mr td{border:0;height:3mm;font-size:6pt;padding:0;text-align:left;line-height:1;vertical-align:bottom}
 .t th{border:.25mm solid #000;border-top:.6mm solid #000;border-bottom:.6mm solid #000;font-size:11pt;font-weight:400;padding:0;height:7.2mm;line-height:1}.t th.sm{font-size:7pt}.t th.g{font-size:10pt;padding:0}
 .t td{border:.2mm solid #000;padding:0 .6mm;height:${rowH.toFixed(2)}mm;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .t td.nn{font-size:9pt;padding:0}.t td.c{text-align:center}.t td.b{font-weight:700}.t td.sm{font-size:7pt;padding:0}
-.t td.g{padding:0;text-align:center;font-size:11pt}.t td.sub{text-align:left;padding-left:.5mm;border-right:0}.t tr.l td{height:10.5mm}.t td.v{font-size:8.5pt;line-height:1.1;vertical-align:top;padding-top:.5mm}
+.t td.g{padding:0;text-align:center;font-size:11pt}.t td.sub{text-align:left;padding-left:.5mm;border-right:0}.t tr.l td{height:${a4 ? 9 : 10.5}mm}.t td.v{font-size:8.5pt;line-height:1.1;vertical-align:top;padding-top:.5mm}
 .t td.blk{background:#404040}.t td.gry{background:#bfbfbf}
 .t tbody tr:first-child td{border-top:.6mm solid #000}.t tbody td:first-child{border-left:.6mm solid #000}.t tbody td:last-child{border-right:.6mm solid #000}.t thead th:first-child{border-left:.6mm solid #000}.t thead th:last-child{border-right:.6mm solid #000}
 .ft{position:absolute;right:8mm;bottom:5mm;font-size:8pt}`;
