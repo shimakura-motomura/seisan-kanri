@@ -2944,7 +2944,7 @@
     const baseW = [12, 13, 17, 13, 19], ew = Math.min(14, 26 / Math.max(extra.length, 1)), k = (100 - ew * extra.length) / 74;
     const cols = baseW.map(w => w * k).concat(extra.map(() => ew));
     const colgroup = "<colgroup>" + cols.map(w => `<col style="width:${w.toFixed(2)}%">`).join("") + "</colgroup>";
-    const head = ["製造番号", "納期", "現場名", "品名", "寸法"].map(h => `<th${h === "納期" && kinds.includes("納期") ? ' class="r"' : ""}>${h}</th>`).join("")
+    const head = ["製造番号", "納期", "現場名", "品名", "寸法"].map(h => `<th class="g${h === "納期" && kinds.includes("納期") ? " r" : ""}">${h}</th>`).join("")
       + extra.map(c => `<th${c.t === "new" || c.t === "bu" ? ' class="r"' : ""}>${hkEsc(c.h)}</th>`).join("");
     const colN = 5 + extra.length;
     const rowsH = order.map(no => {
@@ -2976,7 +2976,7 @@
       .d{text-align:right;font-size:13pt;margin-right:1mm}.a{font-size:13pt;text-decoration:underline;margin:4mm 0 9mm}.ti{font-size:13pt;margin:0 0 3mm;min-height:7mm}
       table.m{border-collapse:collapse;width:251mm;table-layout:fixed;margin:0 0 0 7mm;border:0.45mm solid #000}
       table.m th,table.m td{border:0.25mm solid #000;text-align:center;font-size:10.5pt;height:6.6mm;padding:0 1mm;overflow:hidden;word-break:break-all;font-weight:500}
-      table.m th{font-weight:500;font-size:10pt;height:13mm}table.m th.r{font-size:12.5pt}table.m td.sm{font-size:7.5pt}.r{color:#d00000}
+      table.m th{font-weight:500;font-size:10pt;height:13mm}table.m th.r{font-size:12.5pt}table.m th.g{background:#d9d9d9}table.m td.sm{font-size:7.5pt}.r{color:#d00000}
       .bk{font-size:11pt;margin:1mm 0 0 7mm}.kr{font-size:13pt;margin:1.5mm 0 4mm}
       .flow{margin-left:27mm}.fl{display:flex;align-items:center}.fl.rv{justify-content:flex-end;width:206mm}.ar{width:14mm;display:flex;justify-content:center}.ah{width:9mm;height:6.5mm}
       .bx{width:30mm;border:0.35mm solid #000;flex:none}.bx .t{border-bottom:0.3mm solid #000;text-align:center;font-size:9pt;line-height:4.6mm;height:5mm;white-space:nowrap;overflow:hidden}
