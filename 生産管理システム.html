@@ -154,6 +154,28 @@
   .sk-na label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
   #skResultMsg { margin: 0; flex: 1 1 auto; font-size: 12px; }
 
+  /* ---- 工程表(週ごとの製造工程表) ---- */
+  .wk-wrap { padding: 0 16px 40px; }
+  .wk-bar { display: flex; align-items: center; gap: 8px; padding: 10px 0; flex-wrap: wrap; }
+  .wk-bar button { font: inherit; font-size: 13px; padding: 6px 14px; border: 1px solid var(--color-neutral-400); background: var(--color-bg); cursor: pointer; }
+  .wk-bar button:hover:not(:disabled) { background: var(--color-neutral-200); }
+  .wk-bar button:disabled { opacity: .45; cursor: default; }
+  .wk-bar #wkTitle { font-size: 18px; min-width: 250px; text-align: center; }
+  .wk-cnt { font-size: 12px; color: var(--color-neutral-700); }
+  .wk-sp { flex: 1 1 auto; }
+  .wk-info { font-size: 13px; padding: 6px 10px; border: 1px solid var(--color-divider); margin-bottom: 6px; line-height: 1.7; }
+  .wk-info .off { color: #c25e00; font-weight: 700; }
+  .wk-legend { display: flex; gap: 14px; align-items: center; font-size: 11px; color: #555; margin-bottom: 6px; }
+  .wk-legend i { display: inline-block; width: 14px; height: 10px; margin-right: 4px; vertical-align: -1px; border: 1px solid #bbb; }
+  .wk-d1 { background: #f8d0d8; } .wk-dC { background: #cfeff5; } .wk-dS { background: #fff2a8; } .wk-do { background: #d6efc7; }
+  .wk-tblwrap { border: 2px solid var(--color-divider); overflow-x: auto; }
+  .wk-tbl { border-collapse: collapse; width: 100%; min-width: 1000px; table-layout: fixed; font-size: 13px; }
+  .wk-tbl th { background: var(--color-neutral-200); font-size: 11px; padding: 5px 8px; text-align: left; border-bottom: 2px solid var(--color-divider); position: sticky; top: 0; }
+  .wk-tbl td { padding: 6px 8px; border-bottom: 1px solid var(--color-divider); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wk-tbl td.n { text-align: center; font-weight: 700; }
+  .wk-tbl tr.empty td { color: #888; text-align: center; padding: 24px; }
+  .wk-note { font-size: 11px; color: #666; margin-top: 8px; }
+
   /* ---- 製作手配 編集画面: 左=入力・中=工程表・右=年表(新規登録と同じ並び) ---- */
   #ich2EditOverlay .ich2-edit-3col { width: min(1800px, 100%); height: calc(100vh - 32px); max-height: none; display: grid; grid-template-columns: minmax(560px, 680px) minmax(0, 1fr) 236px; grid-template-areas: "head head head" "body mid cal" "foot mid cal"; grid-template-rows: auto minmax(0, 1fr) auto; }
   #ich2EditOverlay .ich2-edit-3col .ich2-edit-head { grid-area: head; padding: 6px 12px; gap: 10px; }
@@ -1086,6 +1108,17 @@
         <span class="menu-item-en">Schedule</span>
       </a>
 
+      <a class="menu-item" href="#" onclick="nav('wkhyo');return false;">
+        <span class="menu-item-content">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+          <span class="menu-item-text">
+            <span class="menu-item-label">工程表</span>
+            <span class="menu-item-desc">毎週の製造工程表(週ごと)</span>
+          </span>
+        </span>
+        <span class="menu-item-en">Weekly</span>
+      </a>
+
       <a class="menu-item" href="#" onclick="nav('renraku');return false;">
         <span class="menu-item-content">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"></path><path d="M8 9h9"></path><path d="M8 13h6"></path></svg>
@@ -1156,7 +1189,7 @@
           <a href="#" class="active" onclick="return false;">一覧</a>
           <a href="#" onclick="nav('tosou');return false;">塗装</a>
           <a href="#" onclick="nav('shukka');return false;">出荷</a>
-        <a href="#" onclick="nav('koutei');return false;">生産計画</a>
+        <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
         </nav>
         <div class="ich2-today" id="ich2Today"></div>
       </header>
@@ -1443,7 +1476,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" class="active" onclick="return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
-      <a href="#" onclick="nav('koutei');return false;">生産計画</a>
+      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
       </nav>
     </header>
     <div class="ts3-tabs" id="tsTabbar"></div>
@@ -1746,7 +1779,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" class="active" onclick="return false;">出荷</a>
-      <a href="#" onclick="nav('koutei');return false;">生産計画</a>
+      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
       </nav>
     </header>
     <div class="ts3-split two" id="skkSplit">
@@ -1921,7 +1954,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
-        <a href="#" class="active" onclick="return false;">生産計画</a>
+        <a href="#" class="active" onclick="return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
       </nav>
     </header>
     <div class="kt-wrap">
@@ -1998,6 +2031,40 @@
     </div>
   </div>
 
+  <div class="screen" id="screen-wkhyo">
+    <header class="ich2-topbar">
+      <div class="ich2-brand">生産管理システム</div>
+      <nav class="ich2-topnav">
+        <a href="#" onclick="nav('home');return false;">トップ</a>
+        <a href="#" onclick="nav('ichiran');return false;">一覧</a>
+        <a href="#" onclick="nav('tosou');return false;">塗装</a>
+        <a href="#" onclick="nav('shukka');return false;">出荷</a>
+        <a href="#" onclick="nav('koutei');return false;">生産計画</a>
+        <a href="#" class="active" onclick="return false;">工程表</a>
+      </nav>
+    </header>
+    <div class="wk-wrap">
+      <div class="wk-bar">
+        <button type="button" id="wkPrev">◀ 前の週</button>
+        <b id="wkTitle"></b>
+        <button type="button" id="wkNext">次の週 ▶</button>
+        <button type="button" id="wkNow">いま作る週</button>
+        <span id="wkCount" class="wk-cnt"></span>
+        <span class="wk-sp"></span>
+        <button type="button" class="wk-pr" disabled title="このあと作ります">印刷（記入用）</button>
+        <button type="button" class="wk-pr" disabled title="このあと作ります">印刷（承認用）</button>
+      </div>
+      <div class="wk-info" id="wkSheetInfo"></div>
+      <div class="wk-legend"><span><i class="wk-d1"></i>第一</span><span><i class="wk-dC"></i>ｺｲﾙ</span><span><i class="wk-dS"></i>SUS</span><span><i class="wk-do"></i>他</span><span>☆受検 ◎適用外製缶完成(検査は原則木曜、消防・適用外の完成は原則水曜)</span></div>
+      <div class="wk-tblwrap"><table class="wk-tbl">
+        <colgroup><col style="width:44px"><col style="width:104px"><col style="width:60px"><col style="width:200px"><col style="width:150px"><col style="width:180px"><col style="width:70px"><col style="width:100px"><col></colgroup>
+        <thead><tr><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th><th>検完</th><th>備考</th></tr></thead>
+        <tbody id="wkTbody"></tbody>
+      </table></div>
+      <div class="wk-note">島倉分は、一覧の検完から自動で載ります(見るだけ)。梶原分・プラント分は、このあと作ります。</div>
+    </div>
+  </div>
+
   <div class="screen" id="screen-renraku">
     <header class="ich2-topbar">
       <div class="ich2-brand">生産管理システム</div>
@@ -2006,7 +2073,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
-      <a href="#" onclick="nav('koutei');return false;">生産計画</a>
+      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
       </nav>
     </header>
     <h1>連絡</h1>
@@ -2034,7 +2101,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
-      <a href="#" onclick="nav('koutei');return false;">生産計画</a>
+      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
       </nav>
     </header>
     <h1>設定</h1>
@@ -2089,6 +2156,7 @@
     if (screen === "shukka" && !initialized.shukka) { initShukka(); initialized.shukka = true; }
     if (screen === "renraku" && !initialized.renraku) { initRenraku(); initialized.renraku = true; }
     if (screen === "koutei" && !initialized.koutei) { initKoutei(); initialized.koutei = true; }
+    if (screen === "wkhyo") { if (!initialized.wkhyo) { initialized.wkhyo = true; wkInit(); } else wkReload(); }
     if (screen === "ichiran" && !initialized.ichiran) { initIchiran(); initialized.ichiran = true; }
     else if (screen === "ichiran" && ich2ArchMode) { ich2SetArch(false); }   // 出荷済み表示は、別の画面から戻ってきたら通常表示に戻す
     else if (screen === "ichiran" && (ich2KeepMake.size || ich2KeepBuy.size)) { ich2KeepMake.clear(); ich2KeepBuy.clear(); if (typeof ich2RenderAll === "function") ich2RenderAll(); }
@@ -3885,6 +3953,81 @@
   }
 
 
+
+  // ================= 工程表(週ごとの製造工程表) =================
+  // 決まり: 検完は木曜(木曜が休みなら水曜)。着手日は、休みの週をとばして2週間前の月曜(月曜が休みなら、次の出勤日)。
+  //         3日以上が休みの週(年末年始・GW・お盆など)は「休み週」とみなして、数えません。
+  const WK_WD = ["日", "月", "火", "水", "木", "金", "土"];
+  const wkMd = d => (d.getMonth() + 1) + "/" + d.getDate();
+  const wkMdw = d => wkMd(d) + "(" + WK_WD[d.getDay()] + ")";
+  const wkMon = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  function wkIsHol(d) {   // 土日・祝日・長い休み
+    if (d.getDay() === 0 || d.getDay() === 6) return true;
+    if (ktJpHolidays(d.getFullYear())[(d.getMonth() + 1) + "/" + d.getDate()]) return true;
+    return ktHolidays(d.getFullYear() - 1, d.getFullYear() + 1).some(x => d >= x.a && d <= x.b);
+  }
+  function wkOff(mon) { let n = 0; for (let i = 0; i < 5; i++) if (wkIsHol(ktAdd(mon, i))) n++; return n >= 3; }
+  function wkChaku(mon) {   // 検完の週(月曜)から、着手日を出す
+    let m = new Date(mon), n = 0;
+    while (n < 2) { m = ktAdd(m, -7); if (!wkOff(m)) n++; }
+    let d = new Date(m); for (let i = 0; i < 5 && wkIsHol(d); i++) d = ktAdd(d, 1);
+    return d;
+  }
+  function wkKanDay(mon) { const th = ktAdd(mon, 3); return wkIsHol(th) ? ktAdd(mon, 2) : th; }   // 検完の日(木曜。休みなら水曜)
+  function wkSakusei(chaku) {   // 作成日 = 着手日の前の木曜(木曜が休みなら水曜。水曜も休みなら、前の週の木曜)
+    const th = ktAdd(wkMon(chaku), -4);
+    if (!wkIsHol(th)) return th;
+    if (!wkIsHol(ktAdd(th, -1))) return ktAdd(th, -1);
+    return ktAdd(th, -7);
+  }
+  function wkNowMon() {   // いま作る週 = 着手日が、今日より後になる、いちばん早い検完の週
+    const td = new Date(); td.setHours(0, 0, 0, 0);
+    let m = wkMon(td);
+    for (let i = 0; i < 60; i++, m = ktAdd(m, 7)) { if (wkOff(m)) continue; if (wkChaku(m) > td) return m; }
+    return wkMon(td);
+  }
+  const wkState = { mon: null, rows: null, err: "" };
+  async function wkReload() {
+    try {
+      const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
+      const H = (rows[0] || []).map(h => String(h).trim() === "受・完" ? "検完" : String(h).trim()), ix = n => H.indexOf(n);
+      const iNo = ix("製造番号"), iNk = ix("納期"), iSite = ix("現場名"), iItem = ix("品名"), iSize = ix("寸法"), iJk = ix("検完"), iKu = ix("区"), iSei = ix("製"), iBk = ix("備考"), iShk = ix("出荷日");
+      const g = (r, i) => i === -1 ? "" : String(r[i] == null ? "" : r[i]).trim();
+      const out = [];
+      rows.slice(1).forEach(r => {
+        const no = g(r, iNo), site = g(r, iSite); if (!no || !site) return;
+        if (ich2IsShipped(r[iShk])) return;
+        const kan = ktDate(r[iJk]); if (!kan) return;
+        out.push({ no, nou: ktDate(r[iNk]), site, item: g(r, iItem), size: g(r, iSize), ku: g(r, iKu), dept: ktDept(r[iSei]), biko: g(r, iBk), kan });
+      });
+      wkState.rows = out; wkState.err = "";
+    } catch (e) { wkState.rows = []; wkState.err = "一覧を読み込めませんでした"; }
+    wkRender();
+  }
+  function wkInit() {
+    wkState.mon = wkNowMon();
+    const step = k => { let m = ktAdd(wkState.mon, 7 * k); for (let i = 0; i < 8 && wkOff(m); i++) m = ktAdd(m, 7 * k); wkState.mon = m; wkRender(); };
+    document.getElementById("wkPrev").addEventListener("click", () => step(-1));
+    document.getElementById("wkNext").addEventListener("click", () => step(1));
+    document.getElementById("wkNow").addEventListener("click", () => { wkState.mon = wkNowMon(); wkRender(); });
+    wkReload();
+  }
+  function wkRender() {
+    const mon = wkState.mon; if (!mon) return;
+    const kanDay = wkKanDay(mon), chaku = wkChaku(mon), saku = wkSakusei(chaku), reiwa = saku.getFullYear() - 2018;
+    document.getElementById("wkTitle").textContent = String(kanDay.getMonth() + 1).padStart(2, "0") + String(kanDay.getDate()).padStart(2, "0") + "　検完 " + wkMdw(kanDay) + " の週";
+    document.getElementById("wkSheetInfo").innerHTML = "着手日 <b>" + wkMdw(chaku) + "</b>　／　作成日 令和" + reiwa + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日(" + WK_WD[saku.getDay()] + ")　／　検完の週 " + wkMd(mon) + "(月)〜" + wkMd(ktAdd(mon, 6)) + "(日)" + (wkState.err ? '　<span class="off">' + wkState.err + "</span>" : "");
+    const end = ktAdd(mon, 6);
+    const list = (wkState.rows || []).filter(r => r.kan >= mon && r.kan <= end).sort((a, b) => a.kan - b.kan || a.no.localeCompare(b.no, "ja", { numeric: true }));
+    const KU = { "外": "適用外", "一": "一圧", "二": "二圧", "小": "小型", "消": "消防" };
+    const cls = d => d === "第一" ? "wk-d1" : d === "SUS" ? "wk-dS" : d === "ｺｲﾙ" ? "wk-dC" : "wk-do";
+    const mark = ku => /[一二小]/.test(ku) ? "☆" : ku === "外" ? "◎" : ku === "消" ? "消" : "";
+    document.getElementById("wkCount").textContent = (wkState.rows ? list.length + "件(島倉分)" : "読み込み中...");
+    document.getElementById("wkTbody").innerHTML = list.length ? list.map((r, i) =>
+      '<tr><td class="n ' + cls(r.dept) + '">' + (i + 1) + "</td><td>" + hkEsc(r.no) + "</td><td>" + (r.nou ? wkMd(r.nou) : "") + '</td><td title="' + hkEsc(r.site) + '">' + hkEsc(r.site) + '</td><td title="' + hkEsc(r.item) + '">' + hkEsc(r.item) + '</td><td title="' + hkEsc(r.size) + '">' + hkEsc(r.size) + "</td><td>" + hkEsc(KU[r.ku] || r.ku) + "</td><td>" + wkMdw(r.kan) + " " + mark(r.ku) + '</td><td title="' + hkEsc(r.biko) + '">' + hkEsc(r.biko) + "</td></tr>").join("")
+      : '<tr class="empty"><td colspan="9">' + (wkState.rows ? "この週に検完が入っている製品は、まだありません" : "読み込み中...") + "</td></tr>";
+  }
+
   // ================= 製作手配画面の右側: カレンダーと工程表(見るだけ。検完は左で入力する) =================
   const SKS_WD = ["日", "月", "火", "水", "木", "金", "土"];
   let sksData = null, sksOpened = false, sksSig = "", ich2sOpened = false, ich2sSig = "";
@@ -3939,11 +4082,11 @@
     let info = "";
     const wkN = { 外: "水", 消: "水", 一: "木", 二: "木", 小: "木" };
     if (st.kan) {
-      const mon = sksMon(st.kan), thu = ktAdd(mon, 3), start = ktAdd(mon, -14), cnt = (byWeek[sksKey(mon)] || []).length;
-      info = "<span class=\"ok\">検完 " + sksMd(st.kan) + "(" + SKS_WD[st.kan.getDay()] + ")</span>　着手日 " + sksMd(start) + "(月)　その週の件数 " + cnt + "件 → この製品を入れると <b>" + (cnt + nMine) + "件</b>";
+      const mon = sksMon(st.kan), thu = ktAdd(mon, 3), start = wkChaku(mon), cnt = (byWeek[sksKey(mon)] || []).length;
+      info = "<span class=\"ok\">検完 " + sksMd(st.kan) + "(" + SKS_WD[st.kan.getDay()] + ")</span>　着手日 " + sksMd(start) + "(" + SKS_WD[start.getDay()] + ")　その週の件数 " + cnt + "件 → この製品を入れると <b>" + (cnt + nMine) + "件</b>";
       const wn = [];
       if (st.ku && wkN[st.ku] && SKS_WD[st.kan.getDay()] !== wkN[st.ku]) wn.push((st.ku === "消" ? "消防" : st.ku === "外" ? "適用外の完成" : "検査製品") + "は原則" + wkN[st.ku] + "曜です(入力は" + SKS_WD[st.kan.getDay()] + "曜)");
-      if (inLv(thu)) wn.push("この週は休み週(" + inLv(thu).n + ")です");
+      if (wkOff(mon)) wn.push("この週は休み週です");
       if (st.nou && st.kan > st.nou) wn.push("検完が納期(" + sksMd(st.nou) + ")より後です");
       if (td > st.kan) wn.push("検完が過ぎた日です");
       if (wn.length) info += "<br><span class=\"wn\">⚠ " + wn.map(hkEsc).join(" ／ ") + "</span>";
@@ -3979,12 +4122,12 @@
     const selKey = st.kan ? sksKey(sksMon(st.kan)) : "", nouKey = st.nou ? sksKey(sksMon(st.nou)) : "";
     let w = '<div class="sks-w hd"><div>検完（木）</div><div>着手（月）</div><div class="c">件数</div><div>製品</div></div>';
     for (let m = new Date(first); m <= last; m = ktAdd(m, 7)) {
-      const k = sksKey(m), list = (byWeek[k] || []).slice().sort((a, b) => a.end - b.end || a.no.localeCompare(b.no, "ja", { numeric: true })), thu = ktAdd(m, 3), lv = inLv(thu);
+      const k = sksKey(m), list = (byWeek[k] || []).slice().sort((a, b) => a.end - b.end || a.no.localeCompare(b.no, "ja", { numeric: true })), thu = ktAdd(m, 3), lv = wkOff(m) ? (lvList.find(x => x.a <= ktAdd(m, 4) && x.b >= m) || { n: "" }) : null;
       const isSel = k === selKey, n = list.length + (isSel ? nMine : 0);
       let chips = list.map(r => { const mk = /[一二小]/.test(r.ku) ? "☆" : r.ku === "消" ? "消" : r.ku === "外" ? "◎" : ""; return '<span class="sks-chip d' + (r.dept === "第一" ? "1" : r.dept === "SUS" ? "S" : r.dept === "ｺｲﾙ" ? "C" : "o") + '" title="' + hkEsc(r.site) + '">' + hkEsc(mk + r.no) + " " + hkEsc(r.site.slice(0, 7)) + "<i>" + SKS_WD[r.end.getDay()] + "</i></span>"; }).join("");
       if (isSel) chips += '<span class="sks-chip me">この製品 ' + hkEsc(st.no) + "<i>" + SKS_WD[st.kan.getDay()] + "</i></span>";
-      const tags = (+m === +thisMon ? '<span class="tg t">今週</span>' : "") + (lv ? '<span class="tg">' + hkEsc(lv.n) + "休み</span>" : "") + (k === nouKey ? '<span class="tg n">納期</span>' : "");
-      w += '<div class="sks-w' + (+m === +thisMon ? " now" : "") + (lv ? " lv" : "") + (isSel ? " sel" : "") + '" data-k="' + k + '"><div>' + sksMd(thu) + "(木)" + tags + "</div><div>" + sksMd(ktAdd(m, -14)) + "(月)</div><div class=\"c\">" + (n || "") + "</div><div>" + chips + "</div></div>";
+      const tags = (+m === +thisMon ? '<span class="tg t">今週</span>' : "") + (lv ? '<span class="tg">' + hkEsc(lv.n || "") + "休み</span>" : "") + (k === nouKey ? '<span class="tg n">納期</span>' : "");
+      w += '<div class="sks-w' + (+m === +thisMon ? " now" : "") + (lv ? " lv" : "") + (isSel ? " sel" : "") + '" data-k="' + k + '"><div>' + sksMd(thu) + "(木)" + tags + "</div><div>" + (wkOff(m) ? "" : sksMd(wkChaku(m)) + "(" + SKS_WD[wkChaku(m).getDay()] + ")") + "</div><div class=\"c\">" + (n || "") + "</div><div>" + chips + "</div></div>";
     }
     const box = document.getElementById(ids.wk), keep = box.scrollTop, scrKey = ids.wk;
     box.innerHTML = w;
