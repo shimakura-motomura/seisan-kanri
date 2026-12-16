@@ -154,6 +154,26 @@
   .sk-na label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
   #skResultMsg { margin: 0; flex: 1 1 auto; font-size: 12px; }
 
+  /* ---- 製作手配 編集画面: 左=入力・中=工程表・右=年表(新規登録と同じ並び) ---- */
+  #ich2EditOverlay .ich2-edit-3col { width: min(1800px, 100%); height: calc(100vh - 32px); max-height: none; display: grid; grid-template-columns: minmax(560px, 680px) minmax(0, 1fr) 236px; grid-template-areas: "head head head" "body mid cal" "foot mid cal"; grid-template-rows: auto minmax(0, 1fr) auto; }
+  #ich2EditOverlay .ich2-edit-3col .ich2-edit-head { grid-area: head; padding: 6px 12px; gap: 10px; }
+  #ich2EditOverlay .ich2-edit-3col .ich2-edit-head .no { font-size: 16px; }
+  #ich2EditOverlay .ich2-edit-3col .ich2-edit-head .sub { font-size: 11px; }
+  #ich2EditOverlay .ich2-edit-3col .ich2-edit-body { grid-area: body; gap: 7px; padding: 8px 12px; min-height: 0; }
+  #ich2EditOverlay .ich2-edit-3col .ich2-edit-foot { grid-area: foot; padding: 7px 12px; }
+  #ich2EditOverlay .ich2-edit-3col .sk-mid, #ich2EditOverlay .ich2-edit-3col .sk-calcol { position: static; height: auto; min-height: 0; overflow: hidden; align-self: stretch; }
+  #ich2EditOverlay .ich2-edit-sec-h { margin-bottom: 3px; }
+  #ich2EditOverlay .ich2-edit-sec-h b { font-size: 11px; }
+  #ich2EditOverlay .ich2-edit-sec-h span { font-size: 10px; }
+  #ich2EditOverlay .ich2-edit-grid { gap: 4px 8px; }
+  #ich2EditOverlay .ich2-edit-grid.tosou { grid-template-columns: 1fr 1fr; padding: 6px 8px; }
+  #ich2EditOverlay .ich2-edit-field label { font-size: 10px; height: 13px; line-height: 13px; margin-bottom: 1px; }
+  #ich2EditOverlay .ich2-edit-field input[type="text"] { height: 24px; font-size: 12px; padding: 0 6px; }
+  #ich2EditOverlay .ich2-edit-field textarea { height: 40px; font-size: 12px; padding: 3px 6px; }
+  #ich2EditOverlay .ich2-edit-grid.gdate { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #ich2EditOverlay .ich2-edit-save, #ich2EditOverlay .ich2-edit-cancel, #ich2EditOverlay .ich2-edit-del { padding: 6px 16px; font-size: 12px; }
+  @media (max-width: 1279px) { #ich2EditOverlay .ich2-edit-3col { display: flex; flex-direction: column; width: min(980px, 100%); height: auto; max-height: 95vh; } #ich2EditOverlay .sk-mid, #ich2EditOverlay .sk-calcol { display: none; } }
+
   /* ---- 製作手配画面: 右に工程表・カレンダー、入力は小さめの文字 ---- */
   #skForm .sk-panel { width: min(1800px, 100%); max-height: none; min-height: calc(100vh - 48px); display: grid; grid-template-columns: minmax(560px, 680px) minmax(0, 1fr) 236px; grid-template-areas: "head head head" "body mid cal" "foot mid cal"; grid-template-rows: auto 1fr auto; }
   #skForm .sk-panel .ich2-edit-head { grid-area: head; padding: 6px 12px; gap: 10px; }
@@ -1323,7 +1343,7 @@
 
       <!-- 製造番号ごとの一括編集モーダル -->
       <div class="ich2-edit-overlay" id="ich2EditOverlay" hidden>
-        <div class="ich2-edit-panel">
+        <div class="ich2-edit-panel ich2-edit-3col">
           <div class="ich2-edit-head">
             <span class="ttl">製作手配 編集</span>
             <span class="no" id="ich2EditNoLabel"></span>
@@ -1336,6 +1356,16 @@
             <span class="ich2-edit-status" id="ich2EditStatus"></span>
             <button type="button" class="ich2-edit-cancel" id="ich2EditCancelBtn">キャンセル</button>
             <button type="button" class="ich2-edit-save" id="ich2EditSaveBtn">保存</button>
+          </div>
+          <div class="sk-mid">
+            <div class="sks-info" id="ich2sInfo"></div>
+            <div class="sks-h"><b>工程表</b><span class="lg">週ごとの件数(一覧の検完から自動)。☆検査 消=消防 ◎=適用外。検査は原則木曜、消防・適用外の完成は原則水曜</span></div>
+            <div class="sks-wk" id="ich2sWk"></div>
+          </div>
+          <div class="sk-calcol">
+            <div class="sks-h"><b>カレンダー</b></div>
+            <div class="sks-lg"><i class="k"></i>検完 <i class="n"></i>納期 <i class="u"></i>他の製品の検完あり<br>押したまま上下に動かすと、先の月が見られます</div>
+            <div class="sks-cal" id="ich2sCal"></div>
           </div>
         </div>
       </div>
@@ -3847,7 +3877,8 @@
 
   // ================= 製作手配画面の右側: カレンダーと工程表(見るだけ。検完は左で入力する) =================
   const SKS_WD = ["日", "月", "火", "水", "木", "金", "土"];
-  let sksData = null, sksOpened = false, sksSig = "", sksCalKey = "";
+  let sksData = null, sksOpened = false, sksSig = "", ich2sOpened = false, ich2sSig = "";
+  function sksResetPos(cal, wk) { const c = document.getElementById(cal), w = document.getElementById(wk); if (c) c.dataset.k = ""; if (w) w.dataset.s = ""; }
   const sksMd = d => (d.getMonth() + 1) + "/" + d.getDate();
   const sksKey = d => d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
   function sksMon(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
@@ -3871,7 +3902,7 @@
       });
       sksData = { rows: out };
     } catch (e) { sksData = { rows: [], err: true }; }
-    sksSig = ""; sksTick();
+    sksSig = ""; ich2sSig = ""; sksTick(); ich2sTick();
   }
   function sksState() {
     const g = id => (document.getElementById(id) || {}).value || "";
@@ -3880,15 +3911,16 @@
   function sksTick() {
     const form = document.getElementById("skForm");
     if (!form || form.style.display === "none" || !form.style.display) { sksOpened = false; return; }
-    if (!sksOpened) { sksOpened = true; sksCalKey = ""; sksSig = ""; sksLoad(); }
+    if (!sksOpened) { sksOpened = true; sksResetPos("sksCal", "sksWk"); sksSig = ""; sksLoad(); }
     const st = sksState(), sig = [st.no, st.kan ? sksKey(st.kan) : "", st.nou ? sksKey(st.nou) : "", st.ku, sksData ? sksData.rows.length : -1].join("|");
     if (sig === sksSig) return;
     sksSig = sig; sksRender(st);
   }
-  function sksRender(st) {
+  function sksRender(st, ids) {
+    ids = ids || { info: "sksInfo", wk: "sksWk", cal: "sksCal" };
     const rows = ((sksData && sksData.rows) || []).filter(r => !st.no || r.no !== st.no);
     const td = new Date(); td.setHours(0, 0, 0, 0);
-    const nMine = (() => { try { const a = skExpandNumbers(st.no); return a && a.length ? a.length : 1; } catch (e) { return 1; } })();
+    const nMine = st.single ? 1 : (() => { try { const a = skExpandNumbers(st.no); return a && a.length ? a.length : 1; } catch (e) { return 1; } })();
     const byDay = {}, byWeek = {};
     rows.forEach(r => { const k = sksKey(r.end), w = sksKey(sksMon(r.end)); byDay[k] = (byDay[k] || 0) + 1; (byWeek[w] = byWeek[w] || []).push(r); });
     const lvList = ktHolidays(td.getFullYear() - 1, td.getFullYear() + 2);
@@ -3908,7 +3940,7 @@
     } else info = "検完を入れると、その週が下の工程表で赤く囲まれます。検査製品は原則<b>木曜</b>、消防・適用外の完成は原則<b>水曜</b>です。" + (st.nou ? "　納期 " + sksMd(st.nou) + "(" + SKS_WD[st.nou.getDay()] + ")" : "");
     if (sksData && sksData.err) info += "<br><span class=\"ng\">一覧を読み込めませんでした(件数は出ません)</span>";
     else if (!sksData) info += "<br>一覧を読み込み中...";
-    document.getElementById("sksInfo").innerHTML = info;
+    document.getElementById(ids.info).innerHTML = info;
     // --- カレンダー(縦一列。今月の前月から3年分。押したまま上下に動かして先まで見られる) ---
     const calTarget = st.kan || st.nou || td, tkey = st.kan ? "k" + sksKey(st.kan) : st.nou ? "n" + sksKey(st.nou) : "now";
     const c0 = new Date(td.getFullYear(), td.getMonth() - 1, 1);
@@ -3925,9 +3957,9 @@
       }
       h += "</tr></table></div>";
     }
-    const calBox = document.getElementById("sksCal"), keepC = calBox.scrollTop;
+    const calBox = document.getElementById(ids.cal), keepC = calBox.scrollTop;
     calBox.innerHTML = h;
-    if (tkey !== sksCalKey) { const el = calBox.querySelector("[data-m=\"" + calTarget.getFullYear() + "-" + calTarget.getMonth() + "\"]"); calBox.scrollTop = el ? Math.max(0, el.offsetTop - 6) : 0; sksCalKey = tkey; }
+    if (tkey !== (calBox.dataset.k || "")) { const el = calBox.querySelector("[data-m=\"" + calTarget.getFullYear() + "-" + calTarget.getMonth() + "\"]"); calBox.scrollTop = el ? Math.max(0, el.offsetTop - 6) : 0; calBox.dataset.k = tkey; }
     else calBox.scrollTop = keepC;
     // --- 工程表(週ごと) ---
     const thisMon = sksMon(td), first = ktAdd(thisMon, -14);
@@ -3944,14 +3976,26 @@
       const tags = (+m === +thisMon ? '<span class="tg t">今週</span>' : "") + (lv ? '<span class="tg">' + hkEsc(lv.n) + "休み</span>" : "") + (k === nouKey ? '<span class="tg n">納期</span>' : "");
       w += '<div class="sks-w' + (+m === +thisMon ? " now" : "") + (lv ? " lv" : "") + (isSel ? " sel" : "") + '" data-k="' + k + '"><div>' + sksMd(thu) + "(木)" + tags + "</div><div>" + sksMd(ktAdd(m, -14)) + "(月)</div><div class=\"c\">" + (n || "") + "</div><div>" + chips + "</div></div>";
     }
-    const box = document.getElementById("sksWk"), keep = box.scrollTop;
+    const box = document.getElementById(ids.wk), keep = box.scrollTop, scrKey = ids.wk;
     box.innerHTML = w;
     const selEl = box.querySelector(".sks-w.sel"), nowEl = box.querySelector(".sks-w.now");
-    if (selEl && sksScrolled !== selKey) { box.scrollTop = Math.max(0, selEl.offsetTop - box.clientHeight / 3); sksScrolled = selKey; }
-    else if (!selEl && !sksScrolled) { box.scrollTop = Math.max(0, (nowEl ? nowEl.offsetTop : 0) - 28); sksScrolled = "now"; }
+    if (selEl && box.dataset.s !== selKey) { box.scrollTop = Math.max(0, selEl.offsetTop - box.clientHeight / 3); box.dataset.s = selKey; }
+    else if (!selEl && !box.dataset.s) { box.scrollTop = Math.max(0, (nowEl ? nowEl.offsetTop : 0) - 28); box.dataset.s = "now"; }
     else box.scrollTop = keep;
   }
-  let sksScrolled = "";
+  // 製作手配の編集画面(一覧の「編集」)でも、同じ工程表・年表を出す
+  function ich2sState() {
+    const ov = document.getElementById("ich2EditOverlay"), g = c => { const e = document.getElementById(ich2EditFieldId(c)); return e && !e.disabled ? e.value : ""; };
+    return { no: ov.dataset.seizou || "", kan: sksParse(g("検完")), nou: sksParse(g("納期")), ku: String(g("区")).trim().charAt(0), single: true };
+  }
+  function ich2sTick() {
+    const ov = document.getElementById("ich2EditOverlay");
+    if (!ov || ov.hidden) { ich2sOpened = false; return; }
+    if (!ich2sOpened) { ich2sOpened = true; sksResetPos("ich2sCal", "ich2sWk"); ich2sSig = ""; sksLoad(); }
+    const st = ich2sState(), sig = [st.no, st.kan ? sksKey(st.kan) : "", st.nou ? sksKey(st.nou) : "", st.ku, sksData ? sksData.rows.length : -1].join("|");
+    if (sig === ich2sSig) return;
+    ich2sSig = sig; sksRender(st, { info: "ich2sInfo", wk: "ich2sWk", cal: "ich2sCal" });
+  }
   // 押したまま上下に動かすと、年表がめくれる(新規画面・生産計画で共通)
   function dragScrollY(el) {
     if (!el || el.dataset.drag) return; el.dataset.drag = "1";
@@ -3960,8 +4004,8 @@
     window.addEventListener("mousemove", e => { if (!on) return; el.scrollTop = s0 - (e.clientY - y0); e.preventDefault(); });
     window.addEventListener("mouseup", () => { on = false; });
   }
-  dragScrollY(document.getElementById("sksCal")); dragScrollY(document.getElementById("ktCal"));
-  setInterval(() => { if (!sksOpened && document.getElementById("skForm").style.display !== "block") return; if (document.getElementById("skForm").style.display !== "block") sksScrolled = ""; sksTick(); }, 400);
+  dragScrollY(document.getElementById("sksCal")); dragScrollY(document.getElementById("ktCal")); dragScrollY(document.getElementById("ich2sCal"));
+  setInterval(() => { sksTick(); ich2sTick(); }, 400);
 
   function fileToBase64(file) {
     return new Promise((resolve, reject) => {
