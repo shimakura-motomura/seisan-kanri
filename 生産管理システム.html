@@ -4189,15 +4189,16 @@
     sk.forEach((r, i) => rows.push([i + 1, "島倉", r.dept, r.no, r.nou ? wkMd(r.nou) : "", r.site, r.item, r.size, r.ku, r.biko, "", String(wkState.extra[r.no] || "").trim(), wkSkSched(r)]));
     wkState.mine.forEach((r, i) => { if (!(r.no || r.site || r.item)) return; rows.push([rows.length + 1, "他", r.dept, r.no, r.nou, r.site, r.item, r.size, r.ku, r.biko, r.sub, "", r.sched || ""]); });
     const btn = document.getElementById("wkSave"), msg = document.getElementById("wkSaveMsg");
-    btn.disabled = true; msg.textContent = "保存中...";
+    btn.disabled = true; msg.textContent = "保存中...(終わるまで、画面を閉じたり更新したりしないでください)"; wkState.saving = true;
     try {
       const res = await (await gasPostRetry({ type: "wkSave", week: key, rows })).json();
       if (res.result !== "success") throw new Error(res.message || "保存できませんでした");
       wkState.saved[key] = rows.map(r => ({ n: r[0], kind: r[1], dept: r[2], no: r[3], nou: r[4], site: r[5], item: r[6], size: r[7], ku: r[8], biko: r[9], sub: r[10], extra: r[11], sched: r[12] }));
       wkState.dirty = false; msg.textContent = "保存しました(" + rows.length + "行)";
     } catch (e) { msg.textContent = "保存できませんでした: " + e.message; alert("保存できませんでした。\n" + e.message); }
-    btn.disabled = false;
+    wkState.saving = false; btn.disabled = false;
   }
+  window.addEventListener("beforeunload", e => { if (wkState.saving || wkState.dirty) { e.preventDefault(); e.returnValue = ""; } });
   function wkRender() {
     const mon = wkState.mon; if (!mon) return;
     const kanDay = wkKanDay(mon), chaku = wkChaku(mon), saku = wkSakusei(chaku), reiwa = saku.getFullYear() - 2018, key = wkKey(mon);
