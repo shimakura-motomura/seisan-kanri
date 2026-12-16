@@ -2953,7 +2953,8 @@
       const p = by[no];
       const nk = p.k["納期"] ? hkShort(p.k["納期"].newVal) : hkShort(f.noukiOf ? f.noukiOf(no) : "");
       const ex = extra.map(c => {
-        const it = p.k[c.k]; if (!it) return "<td></td>";
+        const it = p.k[c.k];
+        if (!it) return c.t === "new" && f.curOf ? `<td>${hkEsc(hkShort(f.curOf(no, c.k)))}</td>` : "<td></td>";   // 変えない製品は、いまの日付を黒字で入れる(旧は空欄)
         if (c.t === "new") return `<td class="r">${hkEsc(hkShort(it.newVal))}</td>`;
         if (c.t === "old") return `<td>${hkEsc(hkShort(it.oldVal))}</td>`;
         return `<td class="r">${hkEsc((it.oldVal || "") + "→" + (it.newVal || ""))}</td>`;
@@ -2999,13 +3000,14 @@
     fr.contentDocument.open(); fr.contentDocument.write(hkFormHtml(f)); fr.contentDocument.close();
     pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
   }
+  function hkCurOf(no, kind) { const r = hkLookup(no); if (!r) return ""; const i = ich2Header.indexOf(HK_COL[kind] || "_none_"); return i === -1 ? "" : formatDateOnly(r[i] || ""); }
   function hkNoukiOf(no) { const r = hkLookup(no); if (!r) return ""; const i = ich2Header.indexOf("納期"); return i === -1 ? "" : formatDateOnly(r[i] || ""); }
   function hkPrint(no) {
     const d = window.hkData; if (!d) return;
     const m = d.main.find(r => r[0] === no); if (!m) return;
     const its = d.items.filter(r => r[0] === no).map(r => ({ seizou: r[1], genba: r[2], hinmei: r[3], sunpou: r[4], kind: r[5], oldVal: r[6], newVal: r[7] }));
     const title = m[5] || hkAutoTitle([...new Set(its.map(i => i.kind))]);
-    hkWriteForm({ no, date: m[1], who: m[2], title, items: its, biko: m[4], roster: d.roster, noukiOf: hkNoukiOf });
+    hkWriteForm({ no, date: m[1], who: m[2], title, items: its, biko: m[4], roster: d.roster, noukiOf: hkNoukiOf, curOf: hkCurOf });
   }
   function hkToast(msg) { const d = document.createElement("div"); d.className = "hk-toast"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
   async function hkSetMode(mode) {
@@ -3057,7 +3059,7 @@
       if (data.result !== "success") throw new Error(data.message || "失敗しました");
       hkToast("変更連絡を作りました(連絡番号 " + data.no + ")" + (nRewrite ? "。一覧も書き換えました" : ""));
       if (!hkRoster.length) { const d = await hkFetchAll(); if (d) hkRoster = d.roster; }
-      const f = { no: data.no, date: new Date().toISOString().slice(0, 10), who, title, items, biko, roster: hkRoster, noukiOf: hkNoukiOf };
+      const f = { no: data.no, date: new Date().toISOString().slice(0, 10), who, title, items, biko, roster: hkRoster, noukiOf: hkNoukiOf, curOf: hkCurOf };
       hkWriteForm(f);
     } catch (e) {
       items.forEach((it, k) => { const o = olds[k]; if (o.r && o.c !== -1) o.r[o.c] = o.old === undefined ? "" : o.old; });
