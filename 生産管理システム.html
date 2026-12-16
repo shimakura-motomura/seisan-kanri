@@ -187,7 +187,7 @@
   .wk-tbl.wk-tl { min-width: 0; } .wk-tbl.wk-tr { min-width: 1100px; }
   .wk-tr td.g { text-align: center; padding: 0; font-size: 11px; font-weight: 700; border-left: 1px solid #e3e3e3; cursor: pointer; user-select: none; } .wk-tr tr.sk td.g { cursor: default; }
   .wk-tr td.g.h, .wk-tr th.g.h { background: #ececec; } .wk-tr th.g { text-align: center; padding: 1px 0; font-size: 10px; border-left: 1px solid #ddd; } .wk-tr th.g.k { background: #ffe9a8; } .wk-tr td.g.k { box-shadow: inset 1px 0 #d9a400, inset -1px 0 #d9a400; }
-  .wk-tr td.g.m4 { background: #222; color: #222; } .wk-tr td.g:not(.m4):hover { background: #fff3c4; }
+  .wk-tr td.g.m4 { background: #404040; color: #404040; } .wk-tr td.g.m5 { background: #bfbfbf; color: #bfbfbf; } .wk-tr td.g:not(.m4):hover { background: #fff3c4; }
   .wk-tr th.g .mo { display: block; font-size: 9px; color: #777; font-weight: 400; line-height: 1; } .wk-ph { white-space: nowrap; } .wk-ph b { white-space: nowrap; }
   .wk-tl tbody tr { cursor: pointer; } .wk-tl input { margin: 0; } .wk-tl tbody tr.sel td { background: #fff3c4; } .wk-tl tbody tr.auto { cursor: default; color: #888; }
   .wk-tr input[type=text], .wk-tr select { width: 100%; box-sizing: border-box; font: inherit; font-size: 11px; padding: 0 3px; height: 19px; border: 1px solid var(--color-neutral-400); background: #fff; }
@@ -2098,7 +2098,7 @@
             <thead id="wkThead"></thead>
             <tbody id="wkTbody"></tbody>
           </table></div>
-          <div class="wk-note">島倉分(上の色つきの行)は、一覧の検完から自動で載ります。備考は、一覧の塗装仕様と「新規製作」から自動で作り、その後ろに書き足せます。梶原分・プラント分の日程の印は、マス目をクリックすると、印(☆◎消■)を選ぶ一覧が出ます(島倉分は一覧の検完から自動)。梶原分・プラント分は、左から入れるか「行を追加」で書きます。番号は上から振り直されます。梶原・プラント分の行は、左端の番号をつかんでドラッグすると入れ替えられます。保存を押すまで、保存されません。</div>
+          <div class="wk-note">島倉分(上の色つきの行)は、一覧の検完から自動で載ります。備考は、一覧の塗装仕様と「新規製作」から自動で作り、その後ろに書き足せます。梶原分・プラント分の日程の印は、マス目をクリックすると、印(☆◎消・灰色・黒)を選ぶ一覧が出ます(島倉分は一覧の検完から自動)。梶原分・プラント分は、左から入れるか「行を追加」で書きます。番号は上から振り直されます。梶原・プラント分の行は、左端の番号をつかんでドラッグすると入れ替えられます。保存を押すまで、保存されません。</div>
         </div>
       </div>
     </div>
@@ -4147,7 +4147,7 @@
     const r = wkState.mine[+td.dataset.i]; if (!r) return;
     const o = wkSchedMap(r.sched);
     if (nx) o[td.dataset.d] = nx; else delete o[td.dataset.d];
-    r.sched = wkSchedStr(o); td.textContent = nx === "■" ? "" : nx; td.classList.toggle("m4", nx === "■");
+    r.sched = wkSchedStr(o); td.textContent = (nx === "■" || nx === "灰") ? "" : nx; td.classList.toggle("m4", nx === "■"); td.classList.toggle("m5", nx === "灰");
     wkState.dirty = true; document.getElementById("wkSaveMsg").textContent = "（保存していません）";
   }
   function wkMenu(td) {   // マス目をクリックすると出る、印のプルダウン
@@ -4159,7 +4159,7 @@
       document.addEventListener("keydown", e => { if (e.key === "Escape") m.style.display = "none"; });
     }
     m._td = td;
-    m.innerHTML = [["☆", "☆ 受検"], ["◎", "◎ 適用外完成"], ["消", "消 消防"], ["■", "■ 黒(完成など)"], ["", "空にする"]].map(x => '<button type="button" data-m="' + x[0] + '">' + x[1] + "</button>").join("");
+    m.innerHTML = [["☆", "☆ 受検"], ["◎", "◎ 適用外完成"], ["消", "消 消防"], ["灰", "▒ 塗装期間(灰色)"], ["■", "■ 完成(黒)"], ["", "空にする"]].map(x => '<button type="button" data-m="' + x[0] + '">' + x[1] + "</button>").join("");
     const rc = td.getBoundingClientRect();
     m.style.display = "block"; m.style.left = Math.min(rc.left, window.innerWidth - 140) + "px"; m.style.top = Math.min(rc.bottom + 2, window.innerHeight - m.offsetHeight - 4) + "px";
   }
@@ -4182,45 +4182,81 @@
     for (let i = 0; i < 400 && wkMd(m) + m.getFullYear() !== wkMd(mon) + mon.getFullYear(); i++) { m = ktAdd(m, dir); if (!wkOff(m)) n += dir > 0 ? 1 : -1; }
     return n;
   }
-  function wkPrintHtml(mode) {
+  function wkPrintHtml(mode) {   // 元のExcelの工程表(A3縦)と同じ見た目で作る
     const mon = wkState.mon, kd = wkKanDay(mon), chaku = wkChaku(mon), saku = wkSakusei(chaku), rw = saku.getFullYear() - 2018;
     const KUN = { "外": "適用外", "一": "一圧", "二": "二圧", "小": "小型", "消": "消防" };
-    const sk = wkSkRows().map(r => ({ dept: r.dept, no: r.no, nou: r.nou ? wkMd(r.nou) : "", site: r.site, item: r.item, size: r.size, ku: KUN[r.ku] || r.ku, biko: wkAutoBiko(r), sub: r.mat || "", sched: wkSkSched(r) }));
-    const mine = wkState.mine.filter(r => r.no || r.site || r.item).map(r => ({ dept: r.dept, no: r.no, nou: r.nou, site: r.site, item: r.item, size: r.size, ku: r.ku, biko: r.biko, sub: r.sub, sched: r.sched || "" }));
-    const days = wkDays(), kdk = wkMd(kd);
-    const COL = { "第一": "#f8c8d4", "ｺｲﾙ": "#f8c8d4", "SUS": "#fff27a", "プラント": "#9fe8f2", "他": "#b8f08c" };
-    const AV = 156;   // 表に使える高さ(mm)
-    const full = Math.floor(AV / 5.6);
-    let list, blanks = 0;
-    if (mode === "req") { list = sk; blanks = Math.max(6, full - sk.length); } else list = sk.concat(mine);
-    const nRows = list.length + blanks, rowH = Math.max(3.3, Math.min(5.6, AV / Math.max(nRows, 1))), fs = Math.min(8.5, rowH * 1.9);
-    const W = [7, 20, 12, 44, 32, 36, 11, 16], GW = 4.2, bikoW = 281 - W.reduce((a, b) => a + b, 0) - GW * 19;
+    const nouFmt = v => {
+      if (v instanceof Date) return (v.getMonth() + 1) + "月" + v.getDate() + "日";
+      const t = String(v || "").trim(); let m = t.match(/^(?:\d{4}\/)?(\d{1,2})\/(\d{1,2})$/);
+      return m ? m[1] + "月" + m[2] + "日" : t;
+    };
+    const sk = wkSkRows().map(r => ({ isSk: true, dept: r.dept, no: r.no, nou: nouFmt(r.nou), site: r.site, item: r.item, size: r.size, ku: KUN[r.ku] || r.ku, biko: wkAutoBiko(r), sub: r.mat || "", sched: wkSkSched(r) }));
+    const mine = wkState.mine.filter(r => r.no || r.site || r.item).map(r => ({ isSk: false, dept: r.dept, no: r.no, nou: nouFmt(r.nou), site: r.site, item: r.item, size: r.size, ku: r.ku, biko: r.biko, sub: r.sub, sched: r.sched || "" }));
+    const days = wkDays(), kdk = wkMd(kd), e = hkEsc;
+    const COL = { "第一": "#ffccff", "ｺｲﾙ": "#ffccff", "SUS": "#ffff00", "プラント": "#66ffff", "他": "#66ff33" };
+    let list = mode === "req" ? sk : sk.concat(mine);
+    const total = mode === "req" ? Math.min(52, Math.max(41, sk.length + 20)) : Math.max(41, list.length);
+    const rowH = Math.min(6.3, 312 / total);
+    const W = [6.4, 19.3, 18.4, 56.6, 22.2, 33, 9.5], GW = 5.14, bikoW = 281 - W.reduce((a, b) => a + b, 0) - GW * 19;
+    // 文字の大きさ: 枠に入る大きさに自動で小さくする
+    const fit = (t, wmm, base) => { let u = 0; String(t || "").split("").forEach(ch => { u += /[ -~｡-ﾟ]/.test(ch) ? 0.55 : 1; }); return Math.max(5, Math.min(base, (wmm - 1.2) / (Math.max(u, 1) * 0.3528))).toFixed(1); };
     const cg = "<colgroup>" + W.map(w => '<col style="width:' + w + 'mm">').join("") + days.map(() => '<col style="width:' + GW + 'mm">').join("") + '<col style="width:' + bikoW.toFixed(1) + 'mm"></colgroup>';
-    const th = "<tr class='h'><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th><th>材質・担当</th>" + days.map(d => "<th class='g" + (wkIsHol(d) ? " hol" : "") + (wkMd(d) === kdk ? " kan" : "") + "'>" + (d.getDate() === 1 || d === days[0] ? "<small>" + (d.getMonth() + 1) + "月</small>" : "<small>&nbsp;</small>") + d.getDate() + "</th>").join("") + "<th>備考</th></tr>";
-    const gc = sched => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return "<td class='g" + (wkIsHol(d) ? " hol" : "") + (k === kdk ? " kan" : "") + (m === "■" ? " blk" : "") + "'>" + (m === "■" ? "" : m) + "</td>"; }).join(""); };
-    const e = hkEsc;
+    const hcol = d => { const key = d.getMonth() + 1 + "/" + d.getDate(); const longH = ktHolidays(d.getFullYear() - 1, d.getFullYear() + 1).some(x => d >= x.a && d <= x.b); const red = d.getDay() === 0 || ktJpHolidays(d.getFullYear())[key] || longH; return red ? "#ff0000" : d.getDay() === 6 ? "#0090ff" : "#000"; };
+    const mo = days.map((d, i) => "<td class='mo' colspan='1'>" + (i === 0 || d.getDate() === 1 ? (d.getMonth() + 1) + "月" : "") + "</td>").join("");
+    const th = "<tr class='h'><th></th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th class='sm'>適用法</th>" + days.map(d => "<th class='g' style='color:" + hcol(d) + "'>" + d.getDate() + "</th>").join("") + "<th>備考</th></tr>";
+    const kdIdx = days.findIndex(d => wkMd(d) === kdk);
+    const lab = days.map((d, i) => "<td class='g v'>" + (i === kdIdx ? "受<br>検" : (i === kdIdx - 1 && kd.getDay() === 4 ? "消<br>検" : "")) + "</td>").join("");
+    const lrow = "<tr class='l'><td></td><td></td><td></td><td></td><td></td><td></td><td></td>" + lab + "<td></td></tr>";
+    const gcells = (sched, sub, fsz) => {
+      const o = wkSchedMap(sched); let h = "", i = 0;
+      const subOk = sub && [0, 1, 2].every(j => !o[wkMd(days[j])]);
+      if (subOk) { h += "<td class='g sub' colspan='3' style='font-size:" + fit(sub, GW * 3, 6.5) + "pt'>" + e(sub) + "</td>"; i = 3; }
+      for (; i < days.length; i++) { const m = o[wkMd(days[i])] || ""; h += "<td class='g" + (m === "■" ? " blk" : m === "灰" ? " gry" : "") + "'>" + (m === "■" || m === "灰" ? "" : m) + "</td>"; }
+      return h;
+    };
     let n = 0;
-    const row = r => { n++; const c = COL[r.dept] || COL["他"]; return "<tr><td class='c' style='background:" + c + "'>" + n + "</td><td>" + e(r.no) + "</td><td class='c'>" + e(wkNouShow(r.nou)) + "</td><td style='background:" + c + "'>" + e(r.site) + "</td><td>" + e(r.item) + "</td><td>" + e(r.size) + "</td><td class='c'>" + e(r.ku) + "</td><td>" + e(r.sub) + "</td>" + gc(r.sched) + "<td>" + e(r.biko) + "</td></tr>"; };
-    const blank = () => { n++; return "<tr><td class='c'>" + (n > 0 ? "" : "") + "</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>" + gc("") + "<td></td></tr>"; };
-    const body = list.map(row).join("") + Array.from({ length: blanks }, blank).join("");
+    const row = r => {
+      n++; const c = COL[r.dept] || COL["他"], cc = r.isSk ? c : c;
+      return "<tr><td class='c nn'>" + n + "</td><td class='b c' style='font-size:" + fit(r.no, W[1], 10.5) + "pt'>" + e(r.no) + "</td><td class='b c' style='font-size:" + fit(r.nou, W[2], 10.5) + "pt'>" + e(r.nou) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.site, W[3], 11) + "pt'>" + e(r.site) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.item, W[4], 10) + "pt'>" + e(r.item) + "</td><td class='b c'" + (r.isSk ? " style='background:" + c + ";font-size:" + fit(r.size, W[5], 10) + "pt'" : " style='font-size:" + fit(r.size, W[5], 10) + "pt'") + ">" + e(r.size) + "</td><td class='c sm'>" + e(r.ku) + "</td>" + gcells(r.sched, r.sub) + "<td class='c' style='font-size:" + fit(r.biko, bikoW, 10) + "pt'>" + e(r.biko) + "</td></tr>";
+    };
+    const blank = () => { n++; return "<tr><td class='c nn'>" + n + "</td><td></td><td></td><td></td><td></td><td></td><td></td>" + gcells("", "") + "<td></td></tr>"; };
+    const body = list.map(row).join("") + Array.from({ length: Math.max(0, total - list.length) }, blank).join("");
     const stamp = mode === "req" ? "<div class='stamp'>冨樫様（副工場長は金井様）<br>確認、記入お願いします。　本村</div>" : "";
-    const box = mode === "apv" ? "<table class='ap'><tr><td>承　認</td><td>作　成</td></tr><tr><td></td><td></td></tr></table>" : "";
-    const leg = ["第一", "SUS", "プラント", "他"].map(d => "<span><i style='background:" + COL[d] + "'></i>" + (d === "第一" ? "第一工場" : d === "SUS" ? "SUS工場" : d === "プラント" ? "食品プラント" : "他") + "</span>").join("");
-    const page = "<section><div class='top'><div><div class='ttl'>製造工程表" + (mode === "req" ? "<small>（記入用）</small>" : "") + "</div><div class='sub'>(着手日 " + (chaku.getMonth() + 1) + "月" + chaku.getDate() + "日)　　検完の週 " + wkMd(mon) + "〜" + wkMd(ktAdd(mon, 6)) + "</div><div class='leg'>" + leg + "<span>☆受検</span><span>◎適用外製缶完成</span><span>消 消防検査</span><span>■ 塗装期間・完成など</span></div></div>" + stamp + "<div class='rt'><div class='dt'>令和" + rw + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日　№" + wkNo(mon) + "</div><div class='dn'>№：DA-07-02</div>" + box + "</div></div><table class='t' style='font-size:" + fs.toFixed(1) + "pt'>" + cg + "<thead>" + th + "</thead><tbody>" + body + "</tbody></table></section>";
+    const box = "<div class='ap'><div class='y'>№： DA-07-02</div><div class='l2'><span>承　認</span><span>作　成</span></div><div class='bx'><span></span><span></span></div></div>";
+    const bx = (d, l) => "<span class='lg' style='background:" + COL[d] + "'>" + l + "</span>";
+    const page = "<section><div class='hd'>"
+      + "<div class='cp'>コピー番号　</div>"
+      + "<div class='ttl'>製造工程表<span>(着手日 " + (chaku.getMonth() + 1) + "月" + chaku.getDate() + "日)</span></div>"
+      + "<div class='lgs'>" + bx("第一", "第一工場") + bx("SUS", "SUS工場") + bx("プラント", "食品プラント") + bx("他", "他") + "</div>"
+      + "<div class='dt'>令和　" + rw + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日 №" + wkNo(mon) + "</div>"
+      + box
+      + "<div class='bar'><div class='bl'><span>受検</span><span>塗装期間</span><span>完成</span></div><div class='bb'><i class='st'>☆</i><i class='gr'></i><i class='dk'></i></div><div class='bm'>◎　印　　適用外製缶完成</div></div>"
+      + "<div class='nt'>★印は材料手配図です、着手日までに正式図面が<br>　出図できない場合は次週に延ばします。</div>" + stamp
+      + "</div><table class='t'>" + cg + "<thead><tr class='mr'><td colspan='7'></td>" + mo + "<td></td></tr>" + th + "</thead><tbody>" + lrow + body + "</tbody></table><div class='ft'>（株）島倉鉄工所草加工場</div></section>";
     const title = (String(kd.getMonth() + 1).padStart(2, "0") + String(kd.getDate()).padStart(2, "0")) + (mode === "req" ? "工程表記入用" : "工程表");
-    const css = `@page{size:A4 landscape;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;color:#000}
-section{width:297mm;height:209mm;padding:7mm 8mm 0 8mm;page-break-after:always;overflow:hidden;position:relative}section:last-child{page-break-after:auto}
-.top{display:flex;justify-content:space-between;align-items:flex-start;height:25mm}
-.ttl{font-size:15pt;font-weight:700;letter-spacing:2mm}.ttl small{font-size:9pt;letter-spacing:0;margin-left:3mm;font-weight:500}.sub{font-size:9pt;margin-top:1mm}
-.leg{font-size:7.5pt;margin-top:2mm;display:flex;gap:3mm;flex-wrap:wrap}.leg i{display:inline-block;width:5mm;height:3mm;border:.2mm solid #000;margin-right:1mm;vertical-align:-.4mm}
-.rt{text-align:right}.dt{font-size:10pt}.dn{font-size:8pt;margin-top:.5mm}
-.ap{border-collapse:collapse;margin:1.5mm 0 0 auto}.ap td{border:.3mm solid #000;width:17mm;height:5mm;text-align:center;font-size:8pt;padding:0}.ap tr:last-child td{height:11mm}
-.stamp{position:absolute;left:172mm;top:6mm;border:.6mm solid #d40000;color:#d40000;border-radius:2mm;padding:2mm 4mm;font-size:10.5pt;font-weight:700;line-height:1.5;text-align:center;transform:rotate(-2deg)}
+    const css = `@page{size:A3 portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;color:#000}
+section{width:297mm;height:419mm;padding:8mm 8mm 0 8mm;page-break-after:always;overflow:hidden;position:relative}section:last-child{page-break-after:auto}
+.hd{position:relative;height:57mm;width:281mm}
+.cp{position:absolute;left:0;top:3mm;width:45mm;border-bottom:.25mm solid #000;font-size:10pt;line-height:1.2}
+.ttl{position:absolute;left:0;top:10mm;width:113mm;border-bottom:.25mm solid #000;font-size:22pt;line-height:1.15;white-space:nowrap}.ttl span{font-size:16pt;margin-left:17mm}
+.lgs{position:absolute;left:112mm;top:1mm;display:flex;gap:8mm}.lg{display:block;width:17mm;height:4.4mm;border:.3mm solid #000;font-size:6pt;text-align:center;line-height:4mm}
+.dt{position:absolute;right:0;top:1mm;font-size:12pt;white-space:nowrap}
+.ap{position:absolute;right:0;top:7mm;width:39mm;border:.5mm solid #000}.ap .y{background:#ffff99;text-align:center;font-size:11pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2{display:flex;font-size:10pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2 span,.ap .bx span{flex:1;text-align:center}.ap .l2 span+span,.ap .bx span+span{border-left:.25mm solid #000}.ap .bx{display:flex;height:16mm}.ap .bx span{display:block}
+.bar{position:absolute;left:138mm;top:19mm}.bl{display:flex;font-size:10pt;width:60mm;justify-content:space-between;line-height:5mm}.bl span:nth-child(2){margin-left:4mm}
+.bb{display:flex;height:5.4mm;width:60mm;margin-top:.5mm}.bb i{display:block;height:100%;font-style:normal}.bb .st{width:6mm;border:.3mm solid #000;text-align:center;font-size:12pt;line-height:5mm;background:#fff}.bb .gr{flex:1;background:#bfbfbf}.bb .dk{width:5mm;background:#404040}
+.bm{font-size:10pt;margin-top:1.5mm;margin-left:3mm;white-space:nowrap}
+.nt{position:absolute;left:1mm;top:35mm;font-size:11pt;line-height:1.25;white-space:nowrap}
+.stamp{position:absolute;left:100mm;top:41mm;border:.7mm solid #d40000;color:#d40000;border-radius:2mm;padding:1.8mm 4mm;font-size:12pt;font-weight:700;line-height:1.45;text-align:center;transform:rotate(-2deg);background:rgba(255,255,255,.6)}
 table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
-.t th{border:.25mm solid #000;font-size:7pt;font-weight:700;padding:0;height:7mm;background:#f2f2f2;line-height:1.1}.t th small{display:block;font-size:5.5pt;font-weight:400;line-height:1}
-.t td{border:.2mm solid #000;padding:0 .8mm;height:${rowH.toFixed(2)}mm;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:clip}
-.t td.c{text-align:center}.t td.g{padding:0;text-align:center;font-weight:700}.hol{background:#e4e4e4}.kan{border-left:.45mm solid #000!important;border-right:.45mm solid #000!important}.t th.kan{background:#ffe9a8}.blk{background:#000!important}`;
+.t .mr td{border:0;height:3mm;font-size:6pt;padding:0;text-align:left;line-height:1;vertical-align:bottom}
+.t th{border:.25mm solid #000;border-top:.6mm solid #000;border-bottom:.6mm solid #000;font-size:11pt;font-weight:400;padding:0;height:7.2mm;line-height:1}.t th.sm{font-size:7pt}.t th.g{font-size:10pt;padding:0}
+.t td{border:.2mm solid #000;padding:0 .6mm;height:${rowH.toFixed(2)}mm;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.t td.nn{font-size:9pt;padding:0}.t td.c{text-align:center}.t td.b{font-weight:700}.t td.sm{font-size:7pt;padding:0}
+.t td.g{padding:0;text-align:center;font-size:11pt}.t td.sub{text-align:left;padding-left:.5mm;border-right:0}.t tr.l td{height:10.5mm}.t td.v{font-size:8.5pt;line-height:1.1;vertical-align:top;padding-top:.5mm}
+.t td.blk{background:#404040}.t td.gry{background:#bfbfbf}
+.t tbody tr:first-child td{border-top:.6mm solid #000}.t tbody td:first-child{border-left:.6mm solid #000}.t tbody td:last-child{border-right:.6mm solid #000}.t thead th:first-child{border-left:.6mm solid #000}.t thead th:last-child{border-right:.6mm solid #000}
+.ft{position:absolute;right:8mm;bottom:5mm;font-size:8pt}`;
     return "<!doctype html><meta charset='utf-8'><title>" + title + "</title><style>" + css + "</style>" + (mode === "req" ? page + page : page);
   }
   function wkPrint(mode) {
@@ -4280,7 +4316,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("wkCg").innerHTML = W.concat(days.map(() => GW), W2).map(w => '<col style="width:' + w + 'px">').join("");
     document.getElementById("wkTr").style.minWidth = (W.concat(W2).reduce((a, b) => a + b, 0) + GW * 19) + "px";
     document.getElementById("wkThead").innerHTML = "<tr><th>№</th><th>色</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th>" + days.map(d => '<th class="g' + (wkIsHol(d) ? " h" : "") + (wkMd(d) === kdk ? " k" : "") + '" title="' + wkMdw(d) + '"><span class="mo">' + (d.getDate() === 1 || d === days[0] ? (d.getMonth() + 1) + "月" : "&nbsp;") + "</span>" + d.getDate() + "</th>").join("") + "<th>備考</th><th>下段</th><th></th></tr>";
-    const gcells = (sched, i) => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return '<td class="g' + (wkIsHol(d) ? " h" : "") + (k === kdk ? " k" : "") + (m === "■" ? " m4" : "") + '"' + (i == null ? "" : ' data-i="' + i + '" data-d="' + k + '"') + ">" + (m === "■" ? "" : m) + "</td>"; }).join(""); };
+    const gcells = (sched, i) => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return '<td class="g' + (wkIsHol(d) ? " h" : "") + (k === kdk ? " k" : "") + (m === "■" ? " m4" : m === "灰" ? " m5" : "") + '"' + (i == null ? "" : ' data-i="' + i + '" data-d="' + k + '"') + ">" + (m === "■" || m === "灰" ? "" : m) + "</td>"; }).join(""); };
     const ro = v => '<span class="wk-ro" title="' + hkEsc(v) + '">' + hkEsc(v) + "</span>";
     let h = sk.map((r, i) =>
       '<tr class="sk"><td class="n ' + wkCls(r.dept) + '">' + (i + 1) + "</td><td>" + ro(r.dept) + "</td><td>" + ro(r.no) + "</td><td>" + ro(r.nou ? wkMd(r.nou) : "") + "</td><td>" + ro(r.site) + "</td><td>" + ro(r.item) + "</td><td>" + ro(r.size) + "</td><td>" + ro(KUN[r.ku] || r.ku) + "</td>" + gcells(wkSkSched(r), null) + '<td><div class="wk-bk">' + (r.biko ? "<span>" + hkEsc(r.biko) + "</span>" : "") + '<input type="text" data-i="' + i + '" data-f="extra" data-no="' + hkEsc(r.no) + '" placeholder="書き足し" value="' + hkEsc(wkState.extra[r.no] || "") + '"></div></td><td>' + ro(r.mat || "") + "</td><td></td></tr>").join("");
