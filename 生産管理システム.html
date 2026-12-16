@@ -1292,13 +1292,13 @@
   <div class="ich2-edit-overlay" id="hkOverlay" hidden>
     <div class="ich2-edit-panel" style="width:min(1000px,100%);">
       <div class="ich2-edit-head"><span class="ttl">変更連絡</span><span class="no" id="hkTabLabel"></span>
-        <span class="sub">作成者は本村で固定です。回覧の状況は「連絡」画面の「変更回覧」で見られます</span></div>
+        <span class="sub">作成者は本村で固定です。「用紙を作る」と、印刷用の用紙が開きます</span></div>
       <div class="ich2-edit-body" id="hkBody"></div>
       <div class="ich2-edit-foot">
-        <span class="ich2-edit-hint" id="hkHint">「回覧する」と、一覧の納期・完成日も新しい日付に書き換わります</span>
+        <span class="ich2-edit-hint" id="hkHint">「用紙を作る」と、一覧の納期・検査日・完成日・製作部署も新しい内容に書き換わります</span>
         <span class="ich2-edit-status" id="hkStatus"></span>
         <button type="button" class="ich2-edit-cancel" id="hkCloseBtn">閉じる</button>
-        <button type="button" class="ich2-edit-save" id="hkSendBtn">回覧する</button>
+        <button type="button" class="ich2-edit-save" id="hkSendBtn">用紙を作る</button>
       </div>
     </div>
   </div>
@@ -2839,19 +2839,42 @@
       return { main: m.slice(1), items: d.slice(1), oks: k.slice(1), roster: t.slice(1).filter(r => r[0]) };
     } catch (e) { return null; }   // シートがまだ無い
   }
+  const HK_KINDS = ["検査日","納期","完成日","製作部署","作業ストップ","その他"];
+  const HK_COL = { "納期": "納期", "検査日": "検完", "完成日": "完成日", "製作部署": "製" };   // 一覧のどの列を書き換えるか(ストップ・その他は書き換えない)
+  const HK_NONEW = ["作業ストップ", "その他"];
+  let hkTitleDirty = false;
+  function hkAutoTitle(kinds) {
+    const d = ["納期", "検査日", "完成日", "製作部署"].filter(k => kinds.includes(k));
+    const parts = [];
+    if (d.length) parts.push("下記製品、" + d.join("、") + "が変更になります");
+    if (kinds.includes("作業ストップ")) parts.push(d.length ? "下記のうち作業ストップの製品は、変更の可能性がありますので作業ストップとしてください" : "下記製品、変更の可能性がありますので作業ストップとしてください");
+    return parts.join("。");
+  }
+  function hkUpdateTitle() {
+    const inp = document.getElementById("hkTitle"); if (!inp || hkTitleDirty) return;
+    const kinds = [];
+    document.querySelectorAll("#hkBody tbody tr").forEach(tr => { if (tr.querySelector(".hk-no").value.trim()) kinds.push(tr.querySelector(".hk-kind").value); });
+    inp.value = hkAutoTitle(kinds);
+  }
+  function hkRowHtml(i, no, kind) {
+    return `<tr data-i="${i}">
+      <td style="width:130px"><input type="text" class="hk-no" placeholder="製造番号" value="${hkEsc(no || "")}"></td>
+      <td class="hk-info" style="min-width:200px;color:#555"></td>
+      <td style="width:130px"><select class="hk-kind">${HK_KINDS.map(k => `<option${k === (kind || "検査日") ? " selected" : ""}>${k}</option>`).join("")}</select></td>
+      <td class="hk-old" style="width:90px"></td>
+      <td style="width:110px"><input type="text" class="hk-newv" placeholder="例 10/20"></td></tr>`;
+  }
   function hkRenderNew() {
     const rows = [];
     const n = Math.max(5, hkPre.length);
-    for (let i = 0; i < n; i++) rows.push(`<tr data-i="${i}">
-      <td style="width:130px"><input type="text" class="hk-no" placeholder="製造番号" value="${hkEsc(hkPre[i] || "")}"></td>
-      <td class="hk-info" style="min-width:200px;color:#555"></td>
-      <td style="width:90px"><select class="hk-kind"><option>納期</option><option>完成日</option></select></td>
-      <td class="hk-old" style="width:90px"></td>
-      <td style="width:110px"><input type="text" class="hk-newv" placeholder="例 10/20"></td></tr>`);
+    for (let i = 0; i < n; i++) rows.push(hkRowHtml(i, hkPre[i]));
     document.getElementById("hkBody").innerHTML = `
       <div style="font-size:13px;font-weight:700">作成者:本村</div>
-      <table class="hk-table"><thead><tr><th>製造番号</th><th>現場名 / 品名 / 寸法</th><th>項目</th><th>旧</th><th>新(変更後)</th></tr></thead><tbody>${rows.join("")}</tbody></table>
-      <div class="ich2-edit-field"><label>備考(任意)</label><input type="text" id="hkBiko"></div>`;
+      <table class="hk-table"><thead><tr><th>製造番号</th><th>現場名 / 品名 / 寸法</th><th>変更の種類</th><th>旧</th><th>新(変更後)</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+      <div><button type="button" class="hk-mini" id="hkAddRow">＋行を追加</button> <span style="font-size:12px;color:#555">同じ製品で2つ変えるときは、行を2つにします(例:納期と検査日)</span></div>
+      <div class="ich2-edit-field"><label>用紙の文面(自動で入ります。直せます)</label><input type="text" id="hkTitle"></div>
+      <div class="ich2-edit-field"><label>備考(任意。表の下に出ます)</label><input type="text" id="hkBiko"></div>`;
+    hkTitleDirty = false;
   }
   function hkLookup(no) {
     const iNo = ich2Header.indexOf("製造番号");
@@ -2860,13 +2883,18 @@
   function hkRefreshRow(tr) {
     const no = tr.querySelector(".hk-no").value.trim();
     const kind = tr.querySelector(".hk-kind").value;
-    const info = tr.querySelector(".hk-info"), old = tr.querySelector(".hk-old");
-    if (!no) { info.textContent = ""; old.textContent = ""; return; }
+    const info = tr.querySelector(".hk-info"), old = tr.querySelector(".hk-old"), nv = tr.querySelector(".hk-newv");
+    const noNew = HK_NONEW.includes(kind);
+    nv.disabled = noNew; if (noNew) nv.value = "";
+    nv.placeholder = noNew ? "(入力なし)" : (kind === "製作部署" ? "例 工藤" : "例 10/20");
+    if (!no) { info.textContent = ""; old.textContent = ""; hkUpdateTitle(); return; }
     const r = hkLookup(no);
-    if (!r) { info.innerHTML = '<span style="color:#c0392b">この製造番号は一覧にありません</span>'; old.textContent = ""; return; }
+    if (!r) { info.innerHTML = '<span style="color:#c0392b">この製造番号は一覧にありません</span>'; old.textContent = ""; hkUpdateTitle(); return; }
     const g = c => { const i = ich2Header.indexOf(c); return i === -1 ? "" : (r[i] || ""); };
     info.textContent = [g("現場名"), g("品名"), g("寸法")].filter(Boolean).join(" / ");
-    old.textContent = hkShort(formatDateOnly(g(kind))) || "(空)";
+    const c = HK_COL[kind];
+    old.textContent = noNew ? "—" : (kind === "製作部署" ? (g(c) || "(空)") : (hkShort(formatDateOnly(g(c))) || "(空)"));
+    hkUpdateTitle();
   }
   async function hkRenderList() {
     const box = document.getElementById("rkHk");
@@ -2892,21 +2920,79 @@
       </div>`;
     }).join("");
   }
+  // ---- 変更連絡の用紙(A4横・押印の流れ付き)。紙で回覧する ----
+  function hkBoxes(roster) {
+    const OFFICE = ["工場長", "管理検査課", "資材"];
+    const seen = [], map = {};
+    (roster || []).forEach(r => { const d = String(r[1] || "").trim(); if (!d || d === "業務課") return; if (!map[d]) { map[d] = []; seen.push(d); } map[d].push(String(r[0]).trim()); });
+    const boxes = seen.map(d => OFFICE.includes(d) ? { top: "事務所", sub: d } : { top: d.replace(/・/g, "／"), sub: map[d].join("／") });
+    boxes.push({ top: "戻り（業務課）", sub: "", ret: true });
+    return boxes;
+  }
+  function hkBoxHtml(b) { return `<div class="bx${b.ret ? " rt" : ""}"><div class="t">${hkEsc(b.top)}</div>${b.ret ? "" : `<div class="t">${hkEsc(b.sub)}</div>`}<div class="st"></div></div>`; }
+  function hkFormHtml(f) {
+    const kinds = [...new Set(f.items.map(i => i.kind))];
+    const order = [], by = {};
+    f.items.forEach(it => { if (!by[it.seizou]) { by[it.seizou] = { seizou: it.seizou, genba: it.genba, hinmei: it.hinmei, sunpou: it.sunpou, k: {} }; order.push(it.seizou); } by[it.seizou].k[it.kind] = it; });
+    const extra = [];
+    ["検査日", "完成日"].forEach(k => { if (kinds.includes(k)) extra.push({ h: k, k, t: "new" }, { h: "変更前" + k, k, t: "old" }); });
+    if (kinds.includes("製作部署")) extra.push({ h: "製作部署（旧→新）", k: "製作部署", t: "bu" });
+    if (kinds.includes("納期")) extra.push({ h: "変更前納期", k: "納期", t: "old" });
+    const head = ["製造番号", "納期", "現場名", "品名", "寸法"].map(h => `<th${h === "納期" && kinds.includes("納期") ? ' class="r"' : ""}>${h}</th>`).join("")
+      + extra.map(c => `<th${c.t === "new" || c.t === "bu" ? ' class="r"' : ""}>${hkEsc(c.h)}</th>`).join("");
+    const colN = 5 + extra.length;
+    const rowsH = order.map(no => {
+      const p = by[no];
+      const nk = p.k["納期"] ? hkShort(p.k["納期"].newVal) : hkShort(f.noukiOf ? f.noukiOf(no) : "");
+      const ex = extra.map(c => {
+        const it = p.k[c.k]; if (!it) return "<td></td>";
+        if (c.t === "new") return `<td class="r">${hkEsc(hkShort(it.newVal))}</td>`;
+        if (c.t === "old") return `<td>${hkEsc(hkShort(it.oldVal))}</td>`;
+        return `<td class="r">${hkEsc((it.oldVal || "") + "→" + (it.newVal || ""))}</td>`;
+      }).join("");
+      return `<tr><td>${hkEsc(no)}</td><td${p.k["納期"] ? ' class="r"' : ""}>${hkEsc(nk)}</td><td>${hkEsc(p.genba)}</td><td>${hkEsc(p.hinmei)}</td><td>${hkEsc(p.sunpou)}</td>${ex}</tr>`;
+    });
+    while (rowsH.length < 5 && order.length) rowsH.push("<tr>" + "<td></td>".repeat(colN) + "</tr>");
+    const table = order.length ? `<table class="m"><thead><tr>${head}</tr></thead><tbody>${rowsH.join("")}</tbody></table>` : "";
+    const boxes = hkBoxes(f.roster), rows = [];
+    for (let i = 0; i < boxes.length; i += 5) rows.push(boxes.slice(i, i + 5));
+    const flow = rows.map((row, ri) => {
+      const rev = ri % 2 === 1;
+      let cells = row.map(hkBoxHtml); if (rev) cells = cells.reverse();
+      const line = `<div class="fl ${rev ? "rv" : ""}">${cells.join(`<div class="ar">${rev ? "◀" : "▶"}</div>`)}</div>`;
+      return line + (ri < rows.length - 1 ? `<div class="dn ${rev ? "l" : "r2"}">▼</div>` : "");
+    }).join("");
+    const dm = String(f.date || "").match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    const dstr = dm ? dm[1] + "/" + (+dm[2]) + "/" + (+dm[3]) : "";
+    return `<!doctype html><meta charset="utf-8"><title>変更連絡 ${hkEsc(f.no || "")}</title>
+      <style>@page{size:A4 landscape;margin:12mm}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:12px;margin:0;padding-right:1mm;color:#000}
+      .d{text-align:right;font-size:14px}.a{font-size:15px;text-decoration:underline;margin:2mm 0 3mm}.ti{font-size:19px;margin:0 0 3mm;min-height:1em}
+      table.m{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:2mm}table.m th,table.m td{border:1px solid #000;padding:1.2mm 1.5mm;text-align:center;font-size:12px;height:5mm;overflow:hidden;word-break:break-all}
+      table.m th{font-weight:400;font-size:11px}.r{color:#d00000;font-weight:700}.bk{font-size:13px;margin:0 0 2mm}.kr{font-size:15px;margin:1mm 0 3mm}
+      .fl{display:flex;align-items:center;gap:0}.fl.rv{justify-content:flex-end}.ar{width:11mm;text-align:center;font-size:15px}
+      .bx{width:42mm;border:1px solid #000;flex:none}.bx .t{border-bottom:1px solid #000;text-align:center;font-size:11px;padding:1mm 0;min-height:4mm}.bx .st{height:17mm}
+      .bx.rt{width:36mm}.dn{font-size:14px;height:5mm;line-height:5mm}.dn.r2{text-align:right;padding-right:17mm}.dn.l{text-align:left;padding-left:17mm}</style>
+      <div class="d">${hkEsc(dstr)}　業務課　${hkEsc(f.who || "本村")}</div>
+      <div class="a">関係者各位</div>
+      <div class="ti">${hkEsc(f.title || "")}</div>
+      ${table}
+      ${f.biko ? `<div class="bk">※${hkEsc(f.biko)}</div>` : ""}
+      <div class="kr">回覧おねがいします。</div>
+      ${flow}`;
+  }
+  function hkWriteForm(w, f) {
+    w.document.open();
+    w.document.write(hkFormHtml(f) + `<script>setTimeout(function(){window.print()},500)<\/script>`);
+    w.document.close();
+  }
+  function hkNoukiOf(no) { const r = hkLookup(no); if (!r) return ""; const i = ich2Header.indexOf("納期"); return i === -1 ? "" : formatDateOnly(r[i] || ""); }
   function hkPrint(no) {
     const d = window.hkData; if (!d) return;
     const m = d.main.find(r => r[0] === no); if (!m) return;
-    const its = d.items.filter(r => r[0] === no);
-    const got = {}; d.oks.filter(r => r[0] === no).forEach(r => { got[r[1]] = r[3]; });
+    const its = d.items.filter(r => r[0] === no).map(r => ({ seizou: r[1], genba: r[2], hinmei: r[3], sunpou: r[4], kind: r[5], oldVal: r[6], newVal: r[7] }));
     const w = window.open("", "_blank"); if (!w) { alert("ポップアップがブロックされました。許可してからもう一度押してください。"); return; }
-    w.document.write(`<!doctype html><meta charset="utf-8"><title>変更連絡 ${hkEsc(no)}</title>
-      <style>@page{size:A4;margin:14mm}body{font-family:sans-serif;font-size:13px}h1{font-size:20px;text-align:center}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #000;padding:6px 8px;text-align:left}th{background:#eee}.n{color:#c00;font-weight:bold}.s td{height:46px;text-align:center;width:14%}</style>
-      <h1>変 更 連 絡</h1><p>連絡番号:${hkEsc(no)} 　作成日:${hkEsc(m[1])} 　作成者:${hkEsc(m[2])}</p>
-      <table><tr><th>製造番号</th><th>現場名</th><th>品名・寸法</th><th>項目</th><th>旧</th><th>新</th></tr>
-      ${its.map(r => `<tr><td>${hkEsc(r[1])}</td><td>${hkEsc(r[2])}</td><td>${hkEsc([r[3],r[4]].filter(Boolean).join(" "))}</td><td>${hkEsc(r[5])}</td><td>${hkEsc(hkShort(r[6]))}</td><td class="n">${hkEsc(hkShort(r[7]))}</td></tr>`).join("")}</table>
-      ${m[4] ? `<p>備考:${hkEsc(m[4])}</p>` : ""}
-      <table class="s"><tr>${d.roster.map(r => `<th>${hkEsc(r[1])}<br>${hkEsc(r[0])}</th>`).join("")}</tr><tr>${d.roster.map(r => `<td>${got[r[0]] ? "確認<br>" + hkEsc(String(got[r[0]]).slice(5)) : ""}</td>`).join("")}</tr></table>
-      <script>setTimeout(function(){window.print()},300)<\/script>`);
-    w.document.close();
+    const title = m[5] || hkAutoTitle([...new Set(its.map(i => i.kind))]);
+    hkWriteForm(w, { no, date: m[1], who: m[2], title, items: its, biko: m[4], roster: d.roster, noukiOf: hkNoukiOf });
   }
   function hkToast(msg) { const d = document.createElement("div"); d.className = "hk-toast"; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
   async function hkSetMode(mode) {
@@ -2921,36 +3007,54 @@
   async function hkSend() {
     const st = document.getElementById("hkStatus");
     const who = "本村";
-    const items = [];
-    const iNo = ich2Header.indexOf("製造番号");
+    const items = [], seen = new Set();
     for (const tr of document.querySelectorAll("#hkBody tbody tr")) {
       const no = tr.querySelector(".hk-no").value.trim();
-      const nv = ich2TypedDate(tr.querySelector(".hk-newv").value);
-      if (!no && !nv) continue;
       const kind = tr.querySelector(".hk-kind").value;
+      const raw = tr.querySelector(".hk-newv").value;
+      if (!no && !raw.trim()) continue;
+      if (!no) { st.textContent = "製造番号を入れてください"; return; }
       const r = hkLookup(no);
       if (!r) { st.textContent = "製造番号「" + no + "」が一覧にありません"; return; }
-      if (!nv) { st.textContent = no + " の新しい日付を入れてください"; return; }
+      if (seen.has(no + "|" + kind)) { st.textContent = no + " の「" + kind + "」が2回入っています"; return; }
+      seen.add(no + "|" + kind);
+      let nv = "";
+      if (!HK_NONEW.includes(kind)) {
+        nv = kind === "製作部署" ? raw.trim() : ich2TypedDate(raw);
+        if (!nv) { st.textContent = no + " の新しい" + (kind === "製作部署" ? "製作部署" : "日付") + "を入れてください"; return; }
+      }
       const g = c => { const i = ich2Header.indexOf(c); return i === -1 ? "" : (r[i] || ""); };
-      items.push({ seizou: no, genba: g("現場名"), hinmei: g("品名"), sunpou: g("寸法"), kind, oldVal: formatDateOnly(g(kind)) || "", newVal: nv });
+      const c = HK_COL[kind];
+      const oldVal = c ? (kind === "製作部署" ? String(g(c)) : (formatDateOnly(g(c)) || "")) : "";
+      items.push({ seizou: no, genba: g("現場名"), hinmei: g("品名"), sunpou: g("寸法"), kind, oldVal, newVal: nv });
     }
-    if (!items.length) { st.textContent = "変更内容を入れてください"; return; }
-    if (!confirm(items.length + "件を回覧します。一覧の納期・完成日も新しい日付に書き換わります。よろしいですか?")) return;
+    const title = (document.getElementById("hkTitle").value || "").trim();
+    if (!items.length && !title) { st.textContent = "変更内容か文面を入れてください"; return; }
+    const biko = document.getElementById("hkBiko").value.trim();
+    const w = window.open("", "_blank");   // 用紙の窓は、押した直後に開く(ブロックされないように)
+    if (w) w.document.write("<p style='font-family:sans-serif'>用紙を作っています...</p>");
+    const nRewrite = items.filter(it => HK_COL[it.kind]).length;
+    if (!confirm((items.length ? items.length + "行の" : "") + "変更連絡の用紙を作ります。" + (nRewrite ? "一覧の内容も新しく書き換わります。" : "") + "よろしいですか?")) { if (w) w.close(); return; }
     // 先に画面へ反映して、送信は裏で行う(待たせない)。失敗したら元に戻す
-    const olds = items.map(it => { const r = hkLookup(it.seizou); const c = ich2Header.indexOf(it.kind); return { r, c, old: r && c !== -1 ? r[c] : undefined }; });
+    const olds = items.map(it => { const r = hkLookup(it.seizou); const c = ich2Header.indexOf(HK_COL[it.kind] || "_none_"); return { r, c, old: r && c !== -1 ? r[c] : undefined }; });
     items.forEach((it, k) => { const o = olds[k]; if (o.r && o.c !== -1) o.r[o.c] = it.newVal; });
     ich2RenderAll();
     document.getElementById("hkOverlay").hidden = true;
-    hkToast("回覧を送信しています...");
+    hkToast("変更連絡を作っています...");
     try {
-      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "henkouCreate", sakuseisha: who, items, biko: document.getElementById("hkBiko").value.trim() }) });
+      const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "henkouCreate", sakuseisha: who, items, biko, title }) });
       const data = await res.json();
       if (data.result !== "success") throw new Error(data.message || "失敗しました");
-      hkToast("回覧しました(連絡番号 " + data.no + ")。一覧の日付も書き換えました");
+      hkToast("変更連絡を作りました(連絡番号 " + data.no + ")" + (nRewrite ? "。一覧も書き換えました" : ""));
+      if (!hkRoster.length) { const d = await hkFetchAll(); if (d) hkRoster = d.roster; }
+      const f = { no: data.no, date: new Date().toISOString().slice(0, 10), who, title, items, biko, roster: hkRoster, noukiOf: hkNoukiOf };
+      if (w) hkWriteForm(w, f);
+      else alert("ポップアップがブロックされたため、用紙は「連絡」画面の「変更回覧」の「印刷」から出してください。");
     } catch (e) {
+      if (w) w.close();
       items.forEach((it, k) => { const o = olds[k]; if (o.r && o.c !== -1) o.r[o.c] = o.old === undefined ? "" : o.old; });
       ich2RenderAll();
-      alert("回覧の送信に失敗したため、一覧の日付を元に戻しました: " + e.message);
+      alert("変更連絡の作成に失敗したため、一覧の内容を元に戻しました: " + e.message);
     }
   }
   async function hkOpenNew() {
@@ -2976,6 +3080,13 @@
     body.addEventListener("input", e => { const tr = e.target.closest("tr[data-i]"); if (tr && e.target.classList.contains("hk-no")) hkRefreshRow(tr); });
     body.addEventListener("change", e => { const tr = e.target.closest("tr[data-i]"); if (tr) hkRefreshRow(tr); });
     body.addEventListener("click", e => { const b = e.target.closest("[data-print]"); if (b) hkPrint(b.dataset.print); });
+    body.addEventListener("input", e => { if (e.target.id === "hkTitle") hkTitleDirty = true; });
+    body.addEventListener("click", e => {
+      if (e.target.id !== "hkAddRow") return;
+      const tb = body.querySelector("tbody"), i = tb.querySelectorAll("tr").length;
+      tb.insertAdjacentHTML("beforeend", hkRowHtml(i, ""));
+      hkRefreshRow(tb.lastElementChild);
+    });
   })();
 
   // ============ 製造番号ごとの一括編集モーダル ============
