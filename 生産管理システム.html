@@ -2938,14 +2938,16 @@
     const order = [], by = {};
     f.items.forEach(it => { if (!by[it.seizou]) { by[it.seizou] = { seizou: it.seizou, genba: it.genba, hinmei: it.hinmei, sunpou: it.sunpou, k: {} }; order.push(it.seizou); } by[it.seizou].k[it.kind] = it; });
     const extra = [];
-    ["検査日", "完成日"].forEach(k => { if (kinds.includes(k)) extra.push({ h: k, k, t: "new" }, { h: "旧" + k, k, t: "old" }); });
+    const hasK = kinds.includes("検査日"), hasC = kinds.includes("完成日");
+    if (hasK && hasC) extra.push({ h: "検査日", k: "検査日", t: "new", chg: 1 }, { h: "旧検査日", k: "検査日", t: "old" }, { h: "完成日", k: "完成日", t: "new", chg: 1 }, { h: "旧完成日", k: "完成日", t: "old" });
+    else extra.push({ h: "検査/完成日", k: hasC ? "完成日" : "検査日", t: "new", chg: hasK || hasC }, { h: "旧検査/完成日", k: hasC ? "完成日" : "検査日", t: "old" });   // 検査日・完成日の欄は、作業ストップなどでも出す(空欄は手で書く)
     if (kinds.includes("製作部署")) extra.push({ h: "製作部署（旧→新）", k: "製作部署", t: "bu" });
     if (kinds.includes("納期")) extra.push({ h: "旧納期", k: "納期", t: "old" });
     const baseW = [12, 13, 17, 13, 19], ew = Math.min(14, 26 / Math.max(extra.length, 1)), k = (100 - ew * extra.length) / 74;
     const cols = baseW.map(w => w * k).concat(extra.map(() => ew));
     const colgroup = "<colgroup>" + cols.map(w => `<col style="width:${w.toFixed(2)}%">`).join("") + "</colgroup>";
     const head = ["製造番号", "納期", "現場名", "品名", "寸法"].map(h => `<th class="g${h === "納期" && kinds.includes("納期") ? " r" : ""}">${h}</th>`).join("")
-      + extra.map(c => `<th${c.t === "new" || c.t === "bu" ? ' class="r"' : ""}>${hkEsc(c.h)}</th>`).join("");
+      + extra.map(c => `<th class="g${(c.t === "new" && c.chg) || c.t === "bu" ? " r" : ""}">${hkEsc(c.h)}</th>`).join("");
     const colN = 5 + extra.length;
     const rowsH = order.map(no => {
       const p = by[no];
