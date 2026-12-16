@@ -4217,21 +4217,21 @@
     let n = 0;
     const row = r => {
       n++; const c = COL[r.dept] || COL["他"], cc = r.isSk ? c : c;
-      return "<tr><td class='c nn'>" + n + "</td><td class='b c' style='font-size:" + fit(r.no, W[1], 10.5) + "pt'>" + e(r.no) + "</td><td class='b c' style='font-size:" + fit(r.nou, W[2], 10.5) + "pt'>" + e(r.nou) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.site, W[3], 11) + "pt'>" + e(r.site) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.item, W[4], 10) + "pt'>" + e(r.item) + "</td><td class='b c'" + (r.isSk ? " style='background:" + c + ";font-size:" + fit(r.size, W[5], 10) + "pt'" : " style='font-size:" + fit(r.size, W[5], 10) + "pt'") + ">" + e(r.size) + "</td><td class='c sm'>" + e(r.ku) + "</td>" + gcells(r.sched, r.sub) + "<td class='c' style='font-size:" + fit(r.biko, bikoW, 10) + "pt'>" + e(r.biko) + "</td></tr>";
+      return "<tr><td class='c nn'>" + n + "</td><td class='b c' style='font-size:" + fit(r.no, W[1], 10.5) + "pt'>" + e(r.no) + "</td><td class='b c' style='font-size:" + fit(r.nou, W[2], 10.5) + "pt'>" + e(r.nou) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.site, W[3], 11) + "pt'>" + e(r.site) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.item, W[4], 10) + "pt'>" + e(r.item) + "</td><td class='b c'" + " style='background:" + c + ";font-size:" + fit(r.size, W[5], 10) + "pt'" + ">" + e(r.size) + "</td><td class='c sm'>" + e(r.ku) + "</td>" + gcells(r.sched, r.sub) + "<td class='c' style='font-size:" + fit(r.biko, bikoW, 10) + "pt'>" + e(r.biko) + "</td></tr>";
     };
     const blank = () => { n++; return "<tr><td class='c nn'>" + n + "</td><td></td><td></td><td></td><td></td><td></td><td></td>" + gcells("", "") + "<td></td></tr>"; };
     const body = list.map(row).join("") + Array.from({ length: Math.max(0, total - list.length) }, blank).join("");
-    const stamp = mode === "req" ? "<div class='stamp'>冨樫様（副工場長は金井様）<br>確認、記入お願いします。　本村</div>" : "";
+    const stampOf = who => mode === "req" ? "<div class='stamp'>" + who + "様　確認、記入お願いします。　本村</div>" : "";
     const box = "<div class='ap'><div class='y'>№： DA-07-02</div><div class='l2'><span>承　認</span><span>作　成</span></div><div class='bx'><span></span><span></span></div></div>";
     const bx = (d, l) => "<span class='lg' style='background:" + COL[d] + "'>" + l + "</span>";
-    const page = "<section><div class='hd'>"
+    const pageOf = who => "<section><div class='hd'>"
       + "<div class='cp'>コピー番号　</div>"
       + "<div class='ttl'>製造工程表<span>(着手日 " + (chaku.getMonth() + 1) + "月" + chaku.getDate() + "日)</span></div>"
       + "<div class='lgs'>" + bx("第一", "第一工場") + bx("SUS", "SUS工場") + bx("プラント", "食品プラント") + bx("他", "他") + "</div>"
       + "<div class='dt'>令和　" + rw + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日 №" + wkNo(mon) + "</div>"
       + box
       + "<div class='bar'><div class='bl'><span>受検</span><span>塗装期間</span><span>完成</span></div><div class='bb'><i class='st'>☆</i><i class='gr'></i><i class='dk'></i></div><div class='bm'>◎　印　　適用外製缶完成</div></div>"
-      + "<div class='nt'>★印は材料手配図です、着手日までに正式図面が<br>　出図できない場合は次週に延ばします。</div>" + stamp
+      + "<div class='nt'>★印は材料手配図です、着手日までに正式図面が<br>　出図できない場合は次週に延ばします。</div>" + stampOf(who)
       + "</div><table class='t'>" + cg + "<thead><tr class='mr'><td colspan='7'></td>" + mo + "<td></td></tr>" + th + "</thead><tbody>" + lrow + body + "</tbody></table><div class='ft'>（株）島倉鉄工所草加工場</div></section>";
     const title = (String(kd.getMonth() + 1).padStart(2, "0") + String(kd.getDate()).padStart(2, "0")) + (mode === "req" ? "工程表記入用" : "工程表");
     const css = `@page{size:A3 portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -4257,7 +4257,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
 .t td.blk{background:#404040}.t td.gry{background:#bfbfbf}
 .t tbody tr:first-child td{border-top:.6mm solid #000}.t tbody td:first-child{border-left:.6mm solid #000}.t tbody td:last-child{border-right:.6mm solid #000}.t thead th:first-child{border-left:.6mm solid #000}.t thead th:last-child{border-right:.6mm solid #000}
 .ft{position:absolute;right:8mm;bottom:5mm;font-size:8pt}`;
-    return "<!doctype html><meta charset='utf-8'><title>" + title + "</title><style>" + css + "</style>" + (mode === "req" ? page + page : page);
+    return "<!doctype html><meta charset='utf-8'><title>" + title + "</title><style>" + css + "</style>" + (mode === "req" ? pageOf("冨樫") + pageOf("金井") : pageOf(""));
   }
   function wkPrint(mode) {
     if (!wkState.rows) { alert("一覧を読み込み中です。少し待ってからもう一度押してください。"); return; }
