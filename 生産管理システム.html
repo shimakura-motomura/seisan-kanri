@@ -4126,7 +4126,8 @@
   }
   function wkSkRows() {   // 今週の島倉分(一覧から自動)
     const mon = wkState.mon, end = ktAdd(mon, 6);
-    return (wkState.rows || []).filter(r => r.kan >= mon && r.kan <= end).sort((a, b) => a.kan - b.kan || a.no.localeCompare(b.no, "ja", { numeric: true }));
+    const nm = d => ["第一", "ｺｲﾙ", "SUS", "プラント"].includes(d) ? d : "他";   // 工藤・杉原などは「他」(緑)
+    return (wkState.rows || []).map(r => Object.assign({}, r, { dept: nm(r.dept) })).filter(r => r.kan >= mon && r.kan <= end).sort((a, b) => a.kan - b.kan || a.no.localeCompare(b.no, "ja", { numeric: true }));
   }
   function wkPrevRows() {   // 先週(いま見ている週より前で、いちばん新しい保存済みの週)の行
     const ks = Object.keys(wkState.saved || {}).filter(k => k < wkKey(wkState.mon)).sort();
