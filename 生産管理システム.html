@@ -155,12 +155,13 @@
   #skResultMsg { margin: 0; flex: 1 1 auto; font-size: 12px; }
 
   /* ---- 製作手配画面: 右に工程表・カレンダー、入力は小さめの文字 ---- */
-  #skForm .sk-panel { width: min(1720px, 100%); max-height: none; display: grid; grid-template-columns: minmax(600px, 720px) minmax(0, 1fr); grid-template-areas: "head head" "body side" "foot side"; grid-template-rows: auto auto 1fr; align-items: start; }
+  #skForm .sk-panel { width: min(1800px, 100%); max-height: none; min-height: calc(100vh - 48px); display: grid; grid-template-columns: minmax(560px, 680px) minmax(0, 1fr) 236px; grid-template-areas: "head head head" "body mid cal" "foot mid cal"; grid-template-rows: auto 1fr auto; }
   #skForm .sk-panel .ich2-edit-head { grid-area: head; padding: 6px 12px; gap: 10px; }
   #skForm .sk-panel .ich2-edit-head .no { font-size: 16px; }
   #skForm .sk-panel .ich2-edit-head .sub { font-size: 11px; }
   #skForm .sk-panel .ich2-edit-body { grid-area: body; gap: 7px; padding: 8px 12px; }
-  #skForm .sk-panel .ich2-edit-foot { grid-area: foot; padding: 7px 12px; align-self: start; }
+  #skForm .sk-panel .ich2-edit-foot { grid-area: foot; padding: 7px 12px; align-self: end; }
+  #skForm .sk-tosou { grid-template-columns: 1fr; }
   #skForm .ich2-edit-sec-h { margin-bottom: 3px; }
   #skForm .ich2-edit-sec-h b { font-size: 11px; }
   #skForm .ich2-edit-sec-h span { font-size: 10px; }
@@ -176,18 +177,21 @@
   #skForm #f_tokkiShiyou { height: 26px !important; font-size: 12px !important; padding: 3px 6px !important; }
   #skForm .sk-na { gap: 10px; font-size: 11px; }
   #skForm .ich2-edit-save, #skForm .ich2-edit-cancel { padding: 6px 18px; font-size: 12px; }
-  .sk-side { grid-area: side; position: sticky; top: 0; align-self: start; height: calc(100vh - 48px); display: flex; flex-direction: column; border-left: 1px solid var(--color-divider); background: #fafaf8; padding: 8px 12px; box-sizing: border-box; min-width: 0; }
-  .sks-info { font-size: 12px; line-height: 1.6; padding: 6px 10px; background: #fff; border: 1px solid var(--color-divider); margin-bottom: 6px; flex: none; }
+  .sk-mid, .sk-calcol { position: sticky; top: 0; align-self: start; height: calc(100vh - 92px); display: flex; flex-direction: column; border-left: 1px solid var(--color-divider); padding: 8px 12px; box-sizing: border-box; min-width: 0; }
+  .sk-mid { grid-area: mid; } .sk-calcol { grid-area: cal; padding: 8px 8px; }
+  .sks-info { font-size: 12px; line-height: 1.6; padding: 6px 10px; border: 1px solid var(--color-divider); margin-bottom: 6px; flex: none; }
   .sks-info .ok { color: #0F6E56; font-weight: 700; } .sks-info .ng { color: #b00020; font-weight: 700; } .sks-info .wn { color: #c25e00; font-weight: 700; }
   .sks-h { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 2px 0 4px; flex: none; }
-  .sks-h button { border: 1px solid var(--color-neutral-400); background: #fff; cursor: pointer; font-size: 11px; padding: 1px 8px; }
+  .sks-lg { font-size: 10px; color: #666; line-height: 1.6; margin-bottom: 4px; flex: none; }
+  .sks-lg i { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin-left: 4px; } .sks-lg i.k { background: #d4351c; border-radius: 50%; } .sks-lg i.n { border: 2px solid #1f5fbf; box-sizing: border-box; } .sks-lg i.u { border-bottom: 2px solid #333; height: 8px; }
   .sks-h .lg { font-size: 10px; color: #666; }
   .sks-h .lg i { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin-left: 4px; }
   .sks-h .lg i.k { background: #d4351c; border-radius: 50%; } .sks-h .lg i.n { border: 2px solid #1f5fbf; box-sizing: border-box; } .sks-h .lg i.u { border-bottom: 2px solid #333; height: 8px; }
-  .sks-cal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 12px; background: #fff; border: 1px solid var(--color-divider); padding: 6px 8px; margin-bottom: 8px; flex: none; }
-  .sks-cal h4 { margin: 0 0 2px; font-size: 11px; font-weight: 700; }
-  .sks-cal table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 10px; }
-  .sks-cal th, .sks-cal td { text-align: center; padding: 0; height: 16px; }
+  .sks-cal { flex: 1 1 auto; overflow-y: auto; position: relative; border: 1px solid var(--color-divider); padding: 6px 8px; cursor: grab; user-select: none; }
+  .sks-cal > div { margin-bottom: 10px; }
+  .sks-cal h4 { margin: 0 0 2px; font-size: 12px; font-weight: 700; }
+  .sks-cal table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 11px; }
+  .sks-cal th, .sks-cal td { text-align: center; padding: 0; height: 18px; }
   .sks-cal th { font-weight: 700; color: #555; border-bottom: 1px solid #ddd; }
   .sks-cal .sat { color: #1f5fbf; } .sks-cal .sun, .sks-cal .hd { color: #d4351c; }
   .sks-cal td.lv { background: rgba(120,120,120,.18); }
@@ -195,10 +199,10 @@
   .sks-cal td.has { text-decoration: underline; text-underline-offset: 2px; font-weight: 700; }
   .sks-cal td.nou { box-shadow: inset 0 0 0 2px #1f5fbf; }
   .sks-cal td.kan { background: #d4351c; color: #fff; border-radius: 50%; font-weight: 700; }
-  .sks-wk { flex: 1 1 auto; overflow-y: auto; background: #fff; border: 1px solid var(--color-divider); position: relative; font-size: 11px; }
+  .sks-wk { flex: 1 1 auto; overflow-y: auto; border: 1px solid var(--color-divider); position: relative; font-size: 11px; cursor: default; }
   .sks-w { display: grid; grid-template-columns: 84px 64px 44px minmax(0, 1fr); border-bottom: 1px solid #e6e3df; align-items: start; }
   .sks-w > div { padding: 3px 6px; min-height: 20px; box-sizing: border-box; }
-  .sks-w.hd { position: sticky; top: 0; background: #ece9e4; font-weight: 700; z-index: 1; }
+  .sks-w.hd { position: sticky; top: 0; background: #e6e3de; font-weight: 700; z-index: 1; }
   .sks-w .c { text-align: center; }
   .sks-w.now { background: #f1f6ff; }
   .sks-w.lv { background: rgba(120,120,120,.16); color: #555; }
@@ -209,7 +213,7 @@
   .sks-chip.d1 { background: #f8d0d8; } .sks-chip.dS { background: #fff2a8; } .sks-chip.dC { background: #cfeff5; }
   .sks-chip.me { background: #fff; outline: 2px dashed #d4351c; font-weight: 700; }
   .sks-chip i { font-style: normal; color: #444; margin-left: 2px; }
-  @media (max-width: 1279px) { #skForm .sk-panel { display: flex; flex-direction: column; width: min(980px, 100%); } .sk-side { display: none; } }
+  @media (max-width: 1279px) { #skForm .sk-panel { display: flex; flex-direction: column; width: min(980px, 100%); min-height: 0; } .sk-mid, .sk-calcol { display: none; } #skForm .sk-tosou { grid-template-columns: 1fr; } }
 
   .tosouSection { margin: 20px 0 16px; padding-top: 16px; border-top: 1px solid #eee; }
   .sectionLabel { display: block; font-size: 13px; color: var(--color-accent); font-weight: 500; margin-bottom: 8px; }
@@ -869,8 +873,10 @@
   .kt-grid i.wk { border-left: 1px dotted #ebe8e4; }
   .kt-main { display: flex; gap: 14px; align-items: flex-start; }
   .kt-left { flex: 3 1 0; min-width: 0; }
-  .kt-cal { flex: 1 1 0; min-width: 300px; max-height: calc(100vh - 190px); overflow: auto; border: 1px solid var(--color-divider); background: #fff; padding: 8px 10px; box-sizing: border-box; }
-  .kt-cal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
+  .kt-cal { flex: 0 0 236px; min-width: 0; max-height: calc(100vh - 190px); overflow-y: auto; border: 1px solid var(--color-divider); background: transparent; padding: 8px 10px; box-sizing: border-box; cursor: grab; user-select: none; }
+  .kt-cal > .kt-cal-grid { display: block; } .kt-cal-grid > div { margin-bottom: 10px; }
+  .kt-cal-lg { position: sticky; top: -8px; z-index: 1; margin: -8px -10px 6px; padding: 6px 10px; background: var(--color-bg); }
+  .kt-cal-grid { display: block; }
   .kt-cal h4 { margin: 0 0 3px; font-size: 12px; font-weight: 700; }
   .kt-cal table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 11px; }
   .kt-cal th, .kt-cal td { text-align: center; padding: 0; height: 18px; }
@@ -878,7 +884,7 @@
   .kt-cal .sat { color: #1f5fbf; } .kt-cal .sun, .kt-cal .hd { color: #d4351c; }
   .kt-cal td.lv { background: rgba(120,120,120,.16); }
   .kt-cal td.td { outline: 2px solid #d4351c; outline-offset: -2px; font-weight: 700; }
-  .kt-cal-lg { font-size: 11px; color: #555; margin-top: 8px; line-height: 1.6; }
+  .kt-cal-lg { font-size: 11px; color: #555; line-height: 1.6; }
   .kt-hol { position: absolute; top: 0; bottom: 0; background: rgba(120,120,120,.16); }
   .kt-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid #d4351c; z-index: 1; }
   .kt-seg { position: absolute; top: 7px; height: 12px; z-index: 1; }
@@ -1107,12 +1113,15 @@
         <button type="button" class="ich2-edit-cancel" id="skCancelBtn">キャンセル</button>
         <button type="button" class="ich2-edit-save" id="skRegisterBtn">登録する</button>
       </div>
-      <div class="sk-side" id="skSide">
+      <div class="sk-mid" id="skSide">
         <div class="sks-info" id="sksInfo"></div>
-        <div class="sks-h"><b>カレンダー</b><button type="button" id="sksPrev">◀</button><span id="sksCalLabel"></span><button type="button" id="sksNext">▶</button><span class="lg"><i class="k"></i>検完 <i class="n"></i>納期 <i class="u"></i>下線=他の製品の検完あり</span></div>
-        <div class="sks-cal" id="sksCal"></div>
         <div class="sks-h"><b>工程表</b><span class="lg">週ごとの件数(一覧の検完から自動)。☆検査 消=消防 ◎=適用外。検査は原則木曜、消防・適用外の完成は原則水曜</span></div>
         <div class="sks-wk" id="sksWk"></div>
+      </div>
+      <div class="sk-calcol">
+        <div class="sks-h"><b>カレンダー</b></div>
+        <div class="sks-lg"><i class="k"></i>検完 <i class="n"></i>納期 <i class="u"></i>他の製品の検完あり<br>押したまま上下に動かすと、先の月が見られます</div>
+        <div class="sks-cal" id="sksCal"></div>
       </div>
     </div></div>
 
@@ -3838,7 +3847,7 @@
 
   // ================= 製作手配画面の右側: カレンダーと工程表(見るだけ。検完は左で入力する) =================
   const SKS_WD = ["日", "月", "火", "水", "木", "金", "土"];
-  let sksData = null, sksOpened = false, sksSig = "", sksStart = null, sksKanKey = "";
+  let sksData = null, sksOpened = false, sksSig = "", sksCalKey = "";
   const sksMd = d => (d.getMonth() + 1) + "/" + d.getDate();
   const sksKey = d => d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
   function sksMon(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
@@ -3871,8 +3880,8 @@
   function sksTick() {
     const form = document.getElementById("skForm");
     if (!form || form.style.display === "none" || !form.style.display) { sksOpened = false; return; }
-    if (!sksOpened) { sksOpened = true; sksStart = null; sksKanKey = ""; sksSig = ""; sksLoad(); }
-    const st = sksState(), sig = [st.no, st.kan ? sksKey(st.kan) : "", st.nou ? sksKey(st.nou) : "", st.ku, sksStart ? sksKey(sksStart) : "", sksData ? sksData.rows.length : -1].join("|");
+    if (!sksOpened) { sksOpened = true; sksCalKey = ""; sksSig = ""; sksLoad(); }
+    const st = sksState(), sig = [st.no, st.kan ? sksKey(st.kan) : "", st.nou ? sksKey(st.nou) : "", st.ku, sksData ? sksData.rows.length : -1].join("|");
     if (sig === sksSig) return;
     sksSig = sig; sksRender(st);
   }
@@ -3900,13 +3909,13 @@
     if (sksData && sksData.err) info += "<br><span class=\"ng\">一覧を読み込めませんでした(件数は出ません)</span>";
     else if (!sksData) info += "<br>一覧を読み込み中...";
     document.getElementById("sksInfo").innerHTML = info;
-    // --- カレンダー(4か月) ---
-    const baseD = st.kan || st.nou || td, kk = st.kan ? sksKey(st.kan) : "";
-    if (!sksStart || (kk && kk !== sksKanKey && st.kan)) { sksStart = new Date(baseD.getFullYear(), baseD.getMonth(), 1); sksKanKey = kk; }
+    // --- カレンダー(縦一列。今月の前月から3年分。押したまま上下に動かして先まで見られる) ---
+    const calTarget = st.kan || st.nou || td, tkey = st.kan ? "k" + sksKey(st.kan) : st.nou ? "n" + sksKey(st.nou) : "now";
+    const c0 = new Date(td.getFullYear(), td.getMonth() - 1, 1);
     let h = "";
-    for (let i = 0; i < 4; i++) {
-      const f = new Date(sksStart.getFullYear(), sksStart.getMonth() + i, 1), y = f.getFullYear(), mo = f.getMonth(), hd = ktJpHolidays(y), dim = new Date(y, mo + 1, 0).getDate();
-      h += "<div><h4>" + (i === 0 || mo === 0 ? y + "年" : "") + (mo + 1) + "月</h4><table><tr><th class=\"sun\">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class=\"sat\">土</th></tr><tr>";
+    for (let i = 0; i < 38; i++) {
+      const f = new Date(c0.getFullYear(), c0.getMonth() + i, 1), y = f.getFullYear(), mo = f.getMonth(), hd = ktJpHolidays(y), dim = new Date(y, mo + 1, 0).getDate();
+      h += "<div data-m=\"" + y + "-" + mo + "\"><h4>" + y + "年" + (mo + 1) + "月</h4><table><tr><th class=\"sun\">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class=\"sat\">土</th></tr><tr>";
       for (let b = 0; b < f.getDay(); b++) h += "<td></td>";
       for (let d = 1; d <= dim; d++) {
         const dt = new Date(y, mo, d), w = dt.getDay(), hn = hd[(mo + 1) + "/" + d], key = sksKey(dt), n = byDay[key] || 0;
@@ -3916,8 +3925,10 @@
       }
       h += "</tr></table></div>";
     }
-    document.getElementById("sksCal").innerHTML = h;
-    document.getElementById("sksCalLabel").textContent = sksStart.getFullYear() + "/" + (sksStart.getMonth() + 1) + "月～";
+    const calBox = document.getElementById("sksCal"), keepC = calBox.scrollTop;
+    calBox.innerHTML = h;
+    if (tkey !== sksCalKey) { const el = calBox.querySelector("[data-m=\"" + calTarget.getFullYear() + "-" + calTarget.getMonth() + "\"]"); calBox.scrollTop = el ? Math.max(0, el.offsetTop - 6) : 0; sksCalKey = tkey; }
+    else calBox.scrollTop = keepC;
     // --- 工程表(週ごと) ---
     const thisMon = sksMon(td), first = ktAdd(thisMon, -14);
     let last = ktAdd(thisMon, 26 * 7);
@@ -3941,8 +3952,15 @@
     else box.scrollTop = keep;
   }
   let sksScrolled = "";
-  document.getElementById("sksPrev").addEventListener("click", () => { sksStart = new Date(sksStart.getFullYear(), sksStart.getMonth() - 1, 1); sksSig = ""; sksTick(); });
-  document.getElementById("sksNext").addEventListener("click", () => { sksStart = new Date(sksStart.getFullYear(), sksStart.getMonth() + 1, 1); sksSig = ""; sksTick(); });
+  // 押したまま上下に動かすと、年表がめくれる(新規画面・生産計画で共通)
+  function dragScrollY(el) {
+    if (!el || el.dataset.drag) return; el.dataset.drag = "1";
+    let on = false, y0 = 0, s0 = 0;
+    el.addEventListener("mousedown", e => { if (e.button !== 0) return; on = true; y0 = e.clientY; s0 = el.scrollTop; });
+    window.addEventListener("mousemove", e => { if (!on) return; el.scrollTop = s0 - (e.clientY - y0); e.preventDefault(); });
+    window.addEventListener("mouseup", () => { on = false; });
+  }
+  dragScrollY(document.getElementById("sksCal")); dragScrollY(document.getElementById("ktCal"));
   setInterval(() => { if (!sksOpened && document.getElementById("skForm").style.display !== "block") return; if (document.getElementById("skForm").style.display !== "block") sksScrolled = ""; sksTick(); }, 400);
 
   function fileToBase64(file) {
@@ -7180,15 +7198,16 @@
       let x = new Date(y, mo - 1, d + 1); while (m[key(x.getMonth() + 1, x.getDate())]) x = ktAdd(x, 1); if (x.getFullYear() === y) put(x.getMonth() + 1, x.getDate(), "振替休日"); });
     return (ktHdCache[y] = m);
   }
+  let ktCalFrom = 0;
   function ktCalRender() {
     const box = document.getElementById("ktCal"); if (!box || !ktState.from) return;
     const f = ktState.from, td = new Date(); td.setHours(0, 0, 0, 0);
-    const lv = ktHolidays(f.getFullYear() - 1, f.getFullYear() + 2);
+    const lv = ktHolidays(f.getFullYear() - 1, f.getFullYear() + 3);
     let h = '<div class="kt-cal-grid">';
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 36; i++) {
       const y = new Date(f.getFullYear(), f.getMonth() + i, 1).getFullYear(), mo = new Date(f.getFullYear(), f.getMonth() + i, 1).getMonth();
       const hd = ktJpHolidays(y), first = new Date(y, mo, 1).getDay(), dim = new Date(y, mo + 1, 0).getDate();
-      h += '<div><h4>' + (i === 0 || mo === 0 ? y + "年" : "") + (mo + 1) + '月</h4><table><tr><th class="sun">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th></tr><tr>';
+      h += '<div><h4>' + y + "年" + (mo + 1) + '月</h4><table><tr><th class="sun">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th></tr><tr>';
       for (let b = 0; b < first; b++) h += "<td></td>";
       for (let d = 1; d <= dim; d++) {
         const dt = new Date(y, mo, d), w = dt.getDay(), hn = hd[(mo + 1) + "/" + d];
@@ -7198,7 +7217,9 @@
       }
       h += "</tr></table></div>";
     }
-    box.innerHTML = h + '</div><div class="kt-cal-lg"><span class="sat">土曜</span>は青、<span class="sun">日曜・祝日</span>は赤。灰色は長い休み(生産計画で1週間余分にみる期間)。祝日は数字にマウスをのせると名前が出ます。</div>';
+    const keepK = box.scrollTop, fk = +f;
+    box.innerHTML = '<div class="kt-cal-lg"><span class="sat">土曜</span>は青、<span class="sun">日曜・祝日</span>は赤。灰色は長い休み(生産計画で1週間余分にみる期間)。押したまま上下に動かすと、先の月が見られます。</div>' + h + '</div>';
+    box.scrollTop = (ktCalFrom === fk) ? keepK : 0; ktCalFrom = fk;
   }
   // 長い休み(生産計画で1週間余分にみる): 年末年始 12/29～1/4、GW 4/29～5/5、夏休み 8/11～8/16
   function ktHolidays(y1, y2) {
