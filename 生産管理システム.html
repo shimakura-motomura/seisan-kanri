@@ -2061,7 +2061,7 @@
         <thead><tr><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th><th>検完</th><th>備考</th></tr></thead>
         <tbody id="wkTbody"></tbody>
       </table></div>
-      <div class="wk-note">島倉分は、一覧の検完から自動で載ります(見るだけ)。梶原分・プラント分は、このあと作ります。</div>
+      <div class="wk-note">島倉分は、一覧の検完から自動で載ります(見るだけ)。備考は、一覧の塗装仕様(酸洗・研磨・エポ・FRP・メッキ)と「新規製作」から自動で作ります。梶原分・プラント分と、備考の手書き追加は、このあと作ります。</div>
     </div>
   </div>
 
@@ -3986,19 +3986,32 @@
     for (let i = 0; i < 60; i++, m = ktAdd(m, 7)) { if (wkOff(m)) continue; if (wkChaku(m) > td) return m; }
     return wkMon(td);
   }
+  // 備考の自動作成: 塗装仕様(酸洗・研磨・エポ・FRP・メッキ)を短い名前で。外装・その他は出さない。一覧の備考に「新規製作」があれば付ける
+  function wkBiko(ts, bk) {
+    const has = v => { const t = String(v || "").normalize("NFKC").trim(); return t !== "" && !/^[-ー―*＊]+$/.test(t); };
+    const out = [];
+    if (/新規製作/.test(String(bk || ""))) out.push("新規製作");
+    if (has(ts[0])) out.push("酸洗");
+    if (has(ts[1])) out.push("研磨");
+    if (has(ts[2])) { const m = String(ts[2]).normalize("NFKC").match(/エポ\s*(\d+(?:\.\d+)?)/); out.push("ｴﾎﾟ" + (m ? m[1] : "")); }
+    if (has(ts[3])) out.push("FRP");
+    if (has(ts[4])) out.push("メッキ");
+    return out.join("・");
+  }
   const wkState = { mon: null, rows: null, err: "" };
   async function wkReload() {
     try {
       const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
       const H = (rows[0] || []).map(h => String(h).trim() === "受・完" ? "検完" : String(h).trim()), ix = n => H.indexOf(n);
       const iNo = ix("製造番号"), iNk = ix("納期"), iSite = ix("現場名"), iItem = ix("品名"), iSize = ix("寸法"), iJk = ix("検完"), iKu = ix("区"), iSei = ix("製"), iBk = ix("備考"), iShk = ix("出荷日");
+      const iTs = ["酸洗", "研磨", "エポ", "FRP", "メッキ"].map(n => ix(n));
       const g = (r, i) => i === -1 ? "" : String(r[i] == null ? "" : r[i]).trim();
       const out = [];
       rows.slice(1).forEach(r => {
         const no = g(r, iNo), site = g(r, iSite); if (!no || !site) return;
         if (ich2IsShipped(r[iShk])) return;
         const kan = ktDate(r[iJk]); if (!kan) return;
-        out.push({ no, nou: ktDate(r[iNk]), site, item: g(r, iItem), size: g(r, iSize), ku: g(r, iKu), dept: ktDept(r[iSei]), biko: g(r, iBk), kan });
+        out.push({ no, nou: ktDate(r[iNk]), site, item: g(r, iItem), size: g(r, iSize), ku: g(r, iKu), dept: ktDept(r[iSei]), biko: wkBiko(iTs.map(i => g(r, i)), g(r, iBk)), kan });
       });
       wkState.rows = out; wkState.err = "";
     } catch (e) { wkState.rows = []; wkState.err = "一覧を読み込めませんでした"; }
