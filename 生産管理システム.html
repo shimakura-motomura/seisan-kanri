@@ -2929,15 +2929,21 @@
     boxes.push({ top: "戻り（業務課）", sub: "", ret: true });
     return boxes;
   }
-  function hkBoxHtml(b) { return `<div class="bx${b.ret ? " rt" : ""}"><div class="t">${hkEsc(b.top)}</div>${b.ret ? "" : `<div class="t">${hkEsc(b.sub)}</div>`}<div class="st"></div></div>`; }
+  const HK_ARR_R = '<svg class="ah" viewBox="0 0 40 28"><polygon points="1,8 24,8 24,1 39,14 24,27 24,20 1,20" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="miter"/></svg>';
+  const HK_ARR_L = '<svg class="ah" viewBox="0 0 40 28" style="transform:scaleX(-1)"><polygon points="1,8 24,8 24,1 39,14 24,27 24,20 1,20" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="miter"/></svg>';
+  const HK_ARR_D = '<svg class="av" viewBox="0 0 28 40"><polygon points="8,1 20,1 20,24 27,24 14,39 1,24 8,24" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="miter"/></svg>';
+  function hkBoxHtml(b) { return b.ret ? `<div class="bx rt"><div class="t one">${hkEsc(b.top)}</div></div>` : `<div class="bx"><div class="t">${hkEsc(b.top)}</div><div class="t">${hkEsc(b.sub)}</div><div class="st"></div></div>`; }
   function hkFormHtml(f) {
     const kinds = [...new Set(f.items.map(i => i.kind))];
     const order = [], by = {};
     f.items.forEach(it => { if (!by[it.seizou]) { by[it.seizou] = { seizou: it.seizou, genba: it.genba, hinmei: it.hinmei, sunpou: it.sunpou, k: {} }; order.push(it.seizou); } by[it.seizou].k[it.kind] = it; });
     const extra = [];
-    ["検査日", "完成日"].forEach(k => { if (kinds.includes(k)) extra.push({ h: k, k, t: "new" }, { h: "変更前" + k, k, t: "old" }); });
+    ["検査日", "完成日"].forEach(k => { if (kinds.includes(k)) extra.push({ h: k, k, t: "new" }, { h: "旧" + k, k, t: "old" }); });
     if (kinds.includes("製作部署")) extra.push({ h: "製作部署（旧→新）", k: "製作部署", t: "bu" });
-    if (kinds.includes("納期")) extra.push({ h: "変更前納期", k: "納期", t: "old" });
+    if (kinds.includes("納期")) extra.push({ h: "旧納期", k: "納期", t: "old" });
+    const baseW = [12, 13, 17, 13, 19], ew = Math.min(14, 26 / Math.max(extra.length, 1)), k = (100 - ew * extra.length) / 74;
+    const cols = baseW.map(w => w * k).concat(extra.map(() => ew));
+    const colgroup = "<colgroup>" + cols.map(w => `<col style="width:${w.toFixed(2)}%">`).join("") + "</colgroup>";
     const head = ["製造番号", "納期", "現場名", "品名", "寸法"].map(h => `<th${h === "納期" && kinds.includes("納期") ? ' class="r"' : ""}>${h}</th>`).join("")
       + extra.map(c => `<th${c.t === "new" || c.t === "bu" ? ' class="r"' : ""}>${hkEsc(c.h)}</th>`).join("");
     const colN = 5 + extra.length;
@@ -2950,35 +2956,39 @@
         if (c.t === "old") return `<td>${hkEsc(hkShort(it.oldVal))}</td>`;
         return `<td class="r">${hkEsc((it.oldVal || "") + "→" + (it.newVal || ""))}</td>`;
       }).join("");
-      return `<tr><td>${hkEsc(no)}</td><td${p.k["納期"] ? ' class="r"' : ""}>${hkEsc(nk)}</td><td>${hkEsc(p.genba)}</td><td>${hkEsc(p.hinmei)}</td><td>${hkEsc(p.sunpou)}</td>${ex}</tr>`;
+      return `<tr><td>${hkEsc(no)}</td><td${p.k["納期"] ? ' class="r"' : ""}>${hkEsc(nk)}</td><td>${hkEsc(p.genba)}</td><td class="sm">${hkEsc(p.hinmei)}</td><td>${hkEsc(p.sunpou)}</td>${ex}</tr>`;
     });
-    while (rowsH.length < 5 && order.length) rowsH.push("<tr>" + "<td></td>".repeat(colN) + "</tr>");
-    const table = order.length ? `<table class="m"><thead><tr>${head}</tr></thead><tbody>${rowsH.join("")}</tbody></table>` : "";
+    while (rowsH.length < 3 && order.length) rowsH.push("<tr>" + "<td></td>".repeat(colN) + "</tr>");
+    const table = order.length ? `<table class="m">${colgroup}<thead><tr>${head}</tr></thead><tbody>${rowsH.join("")}</tbody></table>` : "";
     const boxes = hkBoxes(f.roster), rows = [];
     for (let i = 0; i < boxes.length; i += 5) rows.push(boxes.slice(i, i + 5));
     const flow = rows.map((row, ri) => {
       const rev = ri % 2 === 1;
       let cells = row.map(hkBoxHtml); if (rev) cells = cells.reverse();
-      const line = `<div class="fl ${rev ? "rv" : ""}">${cells.join(`<div class="ar">${rev ? "◀" : "▶"}</div>`)}</div>`;
-      return line + (ri < rows.length - 1 ? `<div class="dn ${rev ? "l" : "r2"}">▼</div>` : "");
+      const line = `<div class="fl${rev ? " rv" : ""}">${cells.join(`<div class="ar">${rev ? HK_ARR_L : HK_ARR_R}</div>`)}</div>`;
+      return line + (ri < rows.length - 1 ? `<div class="dn ${rev ? "l" : "r2"}">${HK_ARR_D}</div>` : "");
     }).join("");
     const dm = String(f.date || "").match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
     const dstr = dm ? dm[1] + "/" + (+dm[2]) + "/" + (+dm[3]) : "";
-    return `<!doctype html><meta charset="utf-8"><title>変更連絡 ${hkEsc(f.no || "")}</title>
-      <style>@page{size:A4 landscape;margin:12mm}body{font-family:"Yu Gothic","Meiryo",sans-serif;font-size:12px;margin:0;padding-right:1mm;color:#000}
-      .d{text-align:right;font-size:14px}.a{font-size:15px;text-decoration:underline;margin:2mm 0 3mm}.ti{font-size:19px;margin:0 0 3mm;min-height:1em}
-      table.m{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:2mm}table.m th,table.m td{border:1px solid #000;padding:1.2mm 1.5mm;text-align:center;font-size:12px;height:5mm;overflow:hidden;word-break:break-all}
-      table.m th{font-weight:400;font-size:11px}.r{color:#d00000;font-weight:700}.bk{font-size:13px;margin:0 0 2mm}.kr{font-size:15px;margin:1mm 0 3mm}
-      .fl{display:flex;align-items:center;gap:0}.fl.rv{justify-content:flex-end}.ar{width:11mm;text-align:center;font-size:15px}
-      .bx{width:42mm;border:1px solid #000;flex:none}.bx .t{border-bottom:1px solid #000;text-align:center;font-size:11px;padding:1mm 0;min-height:4mm}.bx .st{height:17mm}
-      .bx.rt{width:36mm}.dn{font-size:14px;height:5mm;line-height:5mm}.dn.r2{text-align:right;padding-right:17mm}.dn.l{text-align:left;padding-left:17mm}</style>
+    return `<!doctype html><meta charset="utf-8"><title>変更連絡</title>
+      <style>@page{size:A4 landscape;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:11pt;color:#000;margin:0;padding:17mm 19mm 0 19mm}
+      .d{text-align:right;font-size:13pt;margin-right:1mm}.a{font-size:13pt;text-decoration:underline;margin:4mm 0 9mm}.ti{font-size:13pt;margin:0 0 3mm;min-height:7mm}
+      table.m{border-collapse:collapse;width:251mm;table-layout:fixed;margin:0 0 0 7mm;border:0.45mm solid #000}
+      table.m th,table.m td{border:0.25mm solid #000;text-align:center;font-size:10.5pt;height:6.6mm;padding:0 1mm;overflow:hidden;word-break:break-all;font-weight:500}
+      table.m th{font-weight:500;font-size:10pt;height:13mm}table.m th.r{font-size:12.5pt}table.m td.sm{font-size:7.5pt}.r{color:#d00000}
+      .bk{font-size:11pt;margin:1mm 0 0 7mm}.kr{font-size:13pt;margin:1.5mm 0 4mm}
+      .flow{margin-left:27mm}.fl{display:flex;align-items:center}.fl.rv{justify-content:flex-end;width:206mm}.ar{width:14mm;display:flex;justify-content:center}.ah{width:9mm;height:6.5mm}
+      .bx{width:30mm;border:0.35mm solid #000;flex:none}.bx .t{border-bottom:0.3mm solid #000;text-align:center;font-size:9pt;line-height:4.6mm;height:5mm;white-space:nowrap;overflow:hidden}
+      .bx .st{height:24mm}.bx.rt{width:31mm;height:6.5mm}.bx.rt .t{border:0;height:5.8mm;line-height:5.8mm;font-size:9.5pt}
+      .dn{height:12mm;display:flex;align-items:center;width:206mm}.dn.r2{justify-content:flex-end;padding-right:12.5mm}.dn.l{padding-left:12.5mm}.av{width:6.5mm;height:9mm}</style>
       <div class="d">${hkEsc(dstr)}　業務課　${hkEsc(f.who || "本村")}</div>
       <div class="a">関係者各位</div>
       <div class="ti">${hkEsc(f.title || "")}</div>
       ${table}
       ${f.biko ? `<div class="bk">※${hkEsc(f.biko)}</div>` : ""}
       <div class="kr">回覧おねがいします。</div>
-      ${flow}`;
+      <div class="flow">${flow}</div>`;
   }
   function hkWriteForm(f) {   // 注文書・納品書と同じ方式(窓を開かず、そのまま印刷の画面を出す)
     const fr = document.createElement("iframe");
