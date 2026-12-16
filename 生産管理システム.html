@@ -2076,8 +2076,8 @@
         <button type="button" id="wkNow">いま作る週</button>
         <span id="wkCount" class="wk-cnt"></span>
         <span class="wk-sp"></span>
-        <button type="button" class="wk-pr" disabled title="このあと作ります">印刷（記入用）</button>
-        <button type="button" class="wk-pr" disabled title="このあと作ります">印刷（承認用）</button>
+        <button type="button" class="wk-pr" id="wkPrReq" title="工場長・副工場長に渡す2枚(島倉分だけ・手書き用の空欄つき)">印刷（記入用）</button>
+        <button type="button" class="wk-pr" id="wkPrApv" title="全部を載せた、承認・配布用の1枚">印刷（承認用）</button>
       </div>
       <div class="wk-info" id="wkSheetInfo"></div>
       <div class="wk-legend"><span><i class="wk-d1"></i>第一・ｺｲﾙ</span><span><i class="wk-dC"></i>プラント</span><span><i class="wk-dS"></i>SUS</span><span><i class="wk-do"></i>他</span><span>☆受検 ◎適用外製缶完成(検査は原則木曜、消防・適用外の完成は原則水曜)</span></div>
@@ -4042,7 +4042,7 @@
     try {
       const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
       const H = (rows[0] || []).map(h => String(h).trim() === "受・完" ? "検完" : String(h).trim()), ix = n => H.indexOf(n);
-      const iNo = ix("製造番号"), iNk = ix("納期"), iSite = ix("現場名"), iItem = ix("品名"), iSize = ix("寸法"), iJk = ix("検完"), iKu = ix("区"), iSei = ix("製"), iBk = ix("備考"), iShk = ix("出荷日");
+      const iNo = ix("製造番号"), iNk = ix("納期"), iSite = ix("現場名"), iItem = ix("品名"), iSize = ix("寸法"), iJk = ix("検完"), iKu = ix("区"), iSei = ix("製"), iBk = ix("備考"), iShk = ix("出荷日"), iMat = ix("材質");
       const iTs = ["酸洗", "研磨", "エポ", "FRP", "メッキ"].map(n => ix(n));
       const g = (r, i) => i === -1 ? "" : String(r[i] == null ? "" : r[i]).trim();
       const out = [];
@@ -4050,7 +4050,7 @@
         const no = g(r, iNo), site = g(r, iSite); if (!no || !site) return;
         if (ich2IsShipped(r[iShk])) return;
         const kan = ktDate(r[iJk]); if (!kan) return;
-        out.push({ no, nou: ktDate(r[iNk]), site, item: g(r, iItem), size: g(r, iSize), ku: g(r, iKu), dept: ktDept(r[iSei]), biko: wkBiko(iTs.map(i => g(r, i)), g(r, iBk)), kan });
+        out.push({ no, nou: ktDate(r[iNk]), site, item: g(r, iItem), size: g(r, iSize), ku: g(r, iKu), dept: ktDept(r[iSei]), biko: wkBiko(iTs.map(i => g(r, i)), g(r, iBk)), mat: g(r, iMat), kan });
       });
       wkState.rows = out; wkState.err = "";
     } catch (e) { wkState.rows = []; wkState.err = "一覧を読み込めませんでした"; }
@@ -4105,6 +4105,8 @@
       wkState.sel = new Set(); wkState.anchor = -1; if (n) wkState.dirty = true; wkRender();
     });
     document.getElementById("wkSave").addEventListener("click", wkSave);
+    document.getElementById("wkPrReq").addEventListener("click", () => wkPrint("req"));
+    document.getElementById("wkPrApv").addEventListener("click", () => wkPrint("apv"));
     document.getElementById("wkLBody").addEventListener("click", e => {
       const tr = e.target.closest("tr[data-i]"); if (!tr) return;
       const i = +tr.dataset.i, p = wkPrevRows();
@@ -4173,6 +4175,59 @@
       const [x] = m.splice(from, 1); m.splice(to, 0, x); from = -1; wkState.dirty = true; wkRender();
     });
   }
+  // ---- 印刷 ----
+  function wkNo(mon) {   // 通し番号(休み週は数えない)。0107の週 = 2492
+    let m = new Date(2027, 0, 4), n = 2492;
+    const dir = mon > m ? 7 : -7;
+    for (let i = 0; i < 400 && wkMd(m) + m.getFullYear() !== wkMd(mon) + mon.getFullYear(); i++) { m = ktAdd(m, dir); if (!wkOff(m)) n += dir > 0 ? 1 : -1; }
+    return n;
+  }
+  function wkPrintHtml(mode) {
+    const mon = wkState.mon, kd = wkKanDay(mon), chaku = wkChaku(mon), saku = wkSakusei(chaku), rw = saku.getFullYear() - 2018;
+    const KUN = { "外": "適用外", "一": "一圧", "二": "二圧", "小": "小型", "消": "消防" };
+    const sk = wkSkRows().map(r => ({ dept: r.dept, no: r.no, nou: r.nou ? wkMd(r.nou) : "", site: r.site, item: r.item, size: r.size, ku: KUN[r.ku] || r.ku, biko: wkAutoBiko(r), sub: r.mat || "", sched: wkSkSched(r) }));
+    const mine = wkState.mine.filter(r => r.no || r.site || r.item).map(r => ({ dept: r.dept, no: r.no, nou: r.nou, site: r.site, item: r.item, size: r.size, ku: r.ku, biko: r.biko, sub: r.sub, sched: r.sched || "" }));
+    const days = wkDays(), kdk = wkMd(kd);
+    const COL = { "第一": "#f8c8d4", "ｺｲﾙ": "#f8c8d4", "SUS": "#fff27a", "プラント": "#9fe8f2", "他": "#b8f08c" };
+    const AV = 156;   // 表に使える高さ(mm)
+    const full = Math.floor(AV / 5.6);
+    let list, blanks = 0;
+    if (mode === "req") { list = sk; blanks = Math.max(6, full - sk.length); } else list = sk.concat(mine);
+    const nRows = list.length + blanks, rowH = Math.max(3.3, Math.min(5.6, AV / Math.max(nRows, 1))), fs = Math.min(8.5, rowH * 1.9);
+    const W = [7, 20, 12, 44, 32, 36, 11, 16], GW = 4.2, bikoW = 281 - W.reduce((a, b) => a + b, 0) - GW * 19;
+    const cg = "<colgroup>" + W.map(w => '<col style="width:' + w + 'mm">').join("") + days.map(() => '<col style="width:' + GW + 'mm">').join("") + '<col style="width:' + bikoW.toFixed(1) + 'mm"></colgroup>';
+    const th = "<tr class='h'><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th><th>材質・担当</th>" + days.map(d => "<th class='g" + (wkIsHol(d) ? " hol" : "") + (wkMd(d) === kdk ? " kan" : "") + "'>" + (d.getDate() === 1 || d === days[0] ? "<small>" + (d.getMonth() + 1) + "月</small>" : "<small>&nbsp;</small>") + d.getDate() + "</th>").join("") + "<th>備考</th></tr>";
+    const gc = sched => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return "<td class='g" + (wkIsHol(d) ? " hol" : "") + (k === kdk ? " kan" : "") + (m === "■" ? " blk" : "") + "'>" + (m === "■" ? "" : m) + "</td>"; }).join(""); };
+    const e = hkEsc;
+    let n = 0;
+    const row = r => { n++; const c = COL[r.dept] || COL["他"]; return "<tr><td class='c' style='background:" + c + "'>" + n + "</td><td>" + e(r.no) + "</td><td class='c'>" + e(wkNouShow(r.nou)) + "</td><td style='background:" + c + "'>" + e(r.site) + "</td><td>" + e(r.item) + "</td><td>" + e(r.size) + "</td><td class='c'>" + e(r.ku) + "</td><td>" + e(r.sub) + "</td>" + gc(r.sched) + "<td>" + e(r.biko) + "</td></tr>"; };
+    const blank = () => { n++; return "<tr><td class='c'>" + (n > 0 ? "" : "") + "</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>" + gc("") + "<td></td></tr>"; };
+    const body = list.map(row).join("") + Array.from({ length: blanks }, blank).join("");
+    const stamp = mode === "req" ? "<div class='stamp'>冨樫様（副工場長は金井様）<br>確認、記入お願いします。　本村</div>" : "";
+    const box = mode === "apv" ? "<table class='ap'><tr><td>承　認</td><td>作　成</td></tr><tr><td></td><td></td></tr></table>" : "";
+    const leg = ["第一", "SUS", "プラント", "他"].map(d => "<span><i style='background:" + COL[d] + "'></i>" + (d === "第一" ? "第一工場" : d === "SUS" ? "SUS工場" : d === "プラント" ? "食品プラント" : "他") + "</span>").join("");
+    const page = "<section><div class='top'><div><div class='ttl'>製造工程表" + (mode === "req" ? "<small>（記入用）</small>" : "") + "</div><div class='sub'>(着手日 " + (chaku.getMonth() + 1) + "月" + chaku.getDate() + "日)　　検完の週 " + wkMd(mon) + "〜" + wkMd(ktAdd(mon, 6)) + "</div><div class='leg'>" + leg + "<span>☆受検</span><span>◎適用外製缶完成</span><span>消 消防検査</span><span>■ 塗装期間・完成など</span></div></div>" + stamp + "<div class='rt'><div class='dt'>令和" + rw + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日　№" + wkNo(mon) + "</div><div class='dn'>№：DA-07-02</div>" + box + "</div></div><table class='t' style='font-size:" + fs.toFixed(1) + "pt'>" + cg + "<thead>" + th + "</thead><tbody>" + body + "</tbody></table></section>";
+    const title = (String(kd.getMonth() + 1).padStart(2, "0") + String(kd.getDate()).padStart(2, "0")) + (mode === "req" ? "工程表記入用" : "工程表");
+    const css = `@page{size:A4 landscape;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;color:#000}
+section{width:297mm;height:209mm;padding:7mm 8mm 0 8mm;page-break-after:always;overflow:hidden;position:relative}section:last-child{page-break-after:auto}
+.top{display:flex;justify-content:space-between;align-items:flex-start;height:25mm}
+.ttl{font-size:15pt;font-weight:700;letter-spacing:2mm}.ttl small{font-size:9pt;letter-spacing:0;margin-left:3mm;font-weight:500}.sub{font-size:9pt;margin-top:1mm}
+.leg{font-size:7.5pt;margin-top:2mm;display:flex;gap:3mm;flex-wrap:wrap}.leg i{display:inline-block;width:5mm;height:3mm;border:.2mm solid #000;margin-right:1mm;vertical-align:-.4mm}
+.rt{text-align:right}.dt{font-size:10pt}.dn{font-size:8pt;margin-top:.5mm}
+.ap{border-collapse:collapse;margin:1.5mm 0 0 auto}.ap td{border:.3mm solid #000;width:17mm;height:5mm;text-align:center;font-size:8pt;padding:0}.ap tr:last-child td{height:11mm}
+.stamp{position:absolute;left:172mm;top:6mm;border:.6mm solid #d40000;color:#d40000;border-radius:2mm;padding:2mm 4mm;font-size:10.5pt;font-weight:700;line-height:1.5;text-align:center;transform:rotate(-2deg)}
+table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
+.t th{border:.25mm solid #000;font-size:7pt;font-weight:700;padding:0;height:7mm;background:#f2f2f2;line-height:1.1}.t th small{display:block;font-size:5.5pt;font-weight:400;line-height:1}
+.t td{border:.2mm solid #000;padding:0 .8mm;height:${rowH.toFixed(2)}mm;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.t td.c{text-align:center}.t td.g{padding:0;text-align:center;font-weight:700}.hol{background:#e4e4e4}.kan{border-left:.45mm solid #000!important;border-right:.45mm solid #000!important}.t th.kan{background:#ffe9a8}.blk{background:#000!important}`;
+    return "<!doctype html><meta charset='utf-8'><title>" + title + "</title><style>" + css + "</style>" + (mode === "req" ? page + page : page);
+  }
+  function wkPrint(mode) {
+    if (!wkState.rows) { alert("一覧を読み込み中です。少し待ってからもう一度押してください。"); return; }
+    if (wkState.dirty && !confirm("保存していない変更があります。画面の内容のまま印刷しますか？")) return;
+    pfPrintDoc(wkPrintHtml(mode));
+  }
   function wkSkRows() {   // 今週の島倉分(一覧から自動)
     const mon = wkState.mon, end = ktAdd(mon, 6);
     const nm = d => ["第一", "ｺｲﾙ", "SUS", "プラント"].includes(d) ? d : "他";   // 工藤・杉原などは「他」(緑)
@@ -4186,7 +4241,7 @@
   function wkAutoBiko(r) { const x = String(wkState.extra[r.no] || "").trim(); return r.biko + (x ? (r.biko ? "・" : "") + x : ""); }
   async function wkSave() {
     const sk = wkSkRows(), key = wkKey(wkState.mon), rows = [];
-    sk.forEach((r, i) => rows.push([i + 1, "島倉", r.dept, r.no, r.nou ? wkMd(r.nou) : "", r.site, r.item, r.size, r.ku, r.biko, "", String(wkState.extra[r.no] || "").trim(), wkSkSched(r)]));
+    sk.forEach((r, i) => rows.push([i + 1, "島倉", r.dept, r.no, r.nou ? wkMd(r.nou) : "", r.site, r.item, r.size, r.ku, r.biko, r.mat || "", String(wkState.extra[r.no] || "").trim(), wkSkSched(r)]));
     wkState.mine.forEach((r, i) => { if (!(r.no || r.site || r.item)) return; rows.push([rows.length + 1, "他", r.dept, r.no, r.nou, r.site, r.item, r.size, r.ku, r.biko, r.sub, "", r.sched || ""]); });
     const btn = document.getElementById("wkSave"), msg = document.getElementById("wkSaveMsg");
     btn.disabled = true; msg.textContent = "保存中...(終わるまで、画面を閉じたり更新したりしないでください)"; wkState.saving = true;
@@ -4221,14 +4276,14 @@
       : '<tr class="empty"><td colspan="5">' + (wkState.saved ? "先週の工程表はありません" : "読み込み中...") + "</td></tr>";
     // 右: 今週
     const days = wkDays(), kdk = wkMd(wkKanDay(mon));
-    const W = [24, 44, 78, 46, 132, 108, 118, 46], GW = 17, W2 = [92, 70, 30];
+    const W = [24, 44, 78, 46, 132, 108, 118, 46], GW = 17, W2 = [130, 70, 30];
     document.getElementById("wkCg").innerHTML = W.concat(days.map(() => GW), W2).map(w => '<col style="width:' + w + 'px">').join("");
     document.getElementById("wkTr").style.minWidth = (W.concat(W2).reduce((a, b) => a + b, 0) + GW * 19) + "px";
     document.getElementById("wkThead").innerHTML = "<tr><th>№</th><th>色</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th>" + days.map(d => '<th class="g' + (wkIsHol(d) ? " h" : "") + (wkMd(d) === kdk ? " k" : "") + '" title="' + wkMdw(d) + '"><span class="mo">' + (d.getDate() === 1 || d === days[0] ? (d.getMonth() + 1) + "月" : "&nbsp;") + "</span>" + d.getDate() + "</th>").join("") + "<th>備考</th><th>下段</th><th></th></tr>";
     const gcells = (sched, i) => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return '<td class="g' + (wkIsHol(d) ? " h" : "") + (k === kdk ? " k" : "") + (m === "■" ? " m4" : "") + '"' + (i == null ? "" : ' data-i="' + i + '" data-d="' + k + '"') + ">" + (m === "■" ? "" : m) + "</td>"; }).join(""); };
     const ro = v => '<span class="wk-ro" title="' + hkEsc(v) + '">' + hkEsc(v) + "</span>";
     let h = sk.map((r, i) =>
-      '<tr class="sk"><td class="n ' + wkCls(r.dept) + '">' + (i + 1) + "</td><td>" + ro(r.dept) + "</td><td>" + ro(r.no) + "</td><td>" + ro(r.nou ? wkMd(r.nou) : "") + "</td><td>" + ro(r.site) + "</td><td>" + ro(r.item) + "</td><td>" + ro(r.size) + "</td><td>" + ro(KUN[r.ku] || r.ku) + "</td>" + gcells(wkSkSched(r), null) + '<td colspan="2"><div class="wk-bk">' + (r.biko ? "<span>" + hkEsc(r.biko) + "</span>" : "") + '<input type="text" data-i="' + i + '" data-f="extra" data-no="' + hkEsc(r.no) + '" placeholder="書き足し" value="' + hkEsc(wkState.extra[r.no] || "") + '"></div></td><td></td></tr>').join("");
+      '<tr class="sk"><td class="n ' + wkCls(r.dept) + '">' + (i + 1) + "</td><td>" + ro(r.dept) + "</td><td>" + ro(r.no) + "</td><td>" + ro(r.nou ? wkMd(r.nou) : "") + "</td><td>" + ro(r.site) + "</td><td>" + ro(r.item) + "</td><td>" + ro(r.size) + "</td><td>" + ro(KUN[r.ku] || r.ku) + "</td>" + gcells(wkSkSched(r), null) + '<td><div class="wk-bk">' + (r.biko ? "<span>" + hkEsc(r.biko) + "</span>" : "") + '<input type="text" data-i="' + i + '" data-f="extra" data-no="' + hkEsc(r.no) + '" placeholder="書き足し" value="' + hkEsc(wkState.extra[r.no] || "") + '"></div></td><td>' + ro(r.mat || "") + "</td><td></td></tr>").join("");
     const inp = (i, f, v) => '<input type="text" data-i="' + i + '" data-f="' + f + '" value="' + hkEsc(v) + '">';
     h += wkState.mine.map((r, i) =>
       '<tr data-mi="' + i + '"><td class="n wk-hd ' + wkCls(r.dept) + '" draggable="true" data-drag="' + i + '" title="つかんで上下にドラッグすると、行を入れ替えられます">' + (sk.length + i + 1) + '</td><td><select data-i="' + i + '" data-f="dept">' + wkDEPTS.map(d => '<option' + (d === r.dept ? " selected" : "") + ">" + d + "</option>").join("") + "</select></td><td>" + inp(i, "no", r.no) + "</td><td>" + inp(i, "nou", r.nou) + "</td><td>" + inp(i, "site", r.site) + "</td><td>" + inp(i, "item", r.item) + "</td><td>" + inp(i, "size", r.size) + "</td><td>" + inp(i, "ku", r.ku) + "</td>" + gcells(r.sched, i) + "<td>" + inp(i, "biko", r.biko) + "</td><td>" + inp(i, "sub", r.sub) + '</td><td class="wk-op"><button type="button" data-act="del" data-i="' + i + '">×</button></td></tr>').join("");
