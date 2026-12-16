@@ -154,6 +154,63 @@
   .sk-na label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
   #skResultMsg { margin: 0; flex: 1 1 auto; font-size: 12px; }
 
+  /* ---- 製作手配画面: 右に工程表・カレンダー、入力は小さめの文字 ---- */
+  #skForm .sk-panel { width: min(1720px, 100%); max-height: none; display: grid; grid-template-columns: minmax(600px, 720px) minmax(0, 1fr); grid-template-areas: "head head" "body side" "foot side"; grid-template-rows: auto auto 1fr; align-items: start; }
+  #skForm .sk-panel .ich2-edit-head { grid-area: head; padding: 6px 12px; gap: 10px; }
+  #skForm .sk-panel .ich2-edit-head .no { font-size: 16px; }
+  #skForm .sk-panel .ich2-edit-head .sub { font-size: 11px; }
+  #skForm .sk-panel .ich2-edit-body { grid-area: body; gap: 7px; padding: 8px 12px; }
+  #skForm .sk-panel .ich2-edit-foot { grid-area: foot; padding: 7px 12px; align-self: start; }
+  #skForm .ich2-edit-sec-h { margin-bottom: 3px; }
+  #skForm .ich2-edit-sec-h b { font-size: 11px; }
+  #skForm .ich2-edit-sec-h span { font-size: 10px; }
+  #skForm .ich2-edit-grid { gap: 4px 8px; }
+  #skForm .ich2-edit-field label { font-size: 10px; height: 13px; line-height: 13px; margin-bottom: 1px; }
+  #skForm .ich2-edit-field input[type="text"] { height: 24px; font-size: 12px; padding: 0 6px; }
+  #skForm .sk-grid5 select { height: 24px; font-size: 12px; padding: 0 4px; }
+  #skForm .sk-tosou { padding: 6px 8px; gap: 3px 10px; }
+  #skForm .skt-title { font-size: 11px; line-height: 24px; }
+  #skForm .skt-row { margin-bottom: 2px; }
+  #skForm .skt-row input { height: 24px; font-size: 11px; }
+  #skForm .skt-row button { height: 24px; }
+  #skForm #f_tokkiShiyou { height: 26px !important; font-size: 12px !important; padding: 3px 6px !important; }
+  #skForm .sk-na { gap: 10px; font-size: 11px; }
+  #skForm .ich2-edit-save, #skForm .ich2-edit-cancel { padding: 6px 18px; font-size: 12px; }
+  .sk-side { grid-area: side; position: sticky; top: 0; align-self: start; height: calc(100vh - 48px); display: flex; flex-direction: column; border-left: 1px solid var(--color-divider); background: #fafaf8; padding: 8px 12px; box-sizing: border-box; min-width: 0; }
+  .sks-info { font-size: 12px; line-height: 1.6; padding: 6px 10px; background: #fff; border: 1px solid var(--color-divider); margin-bottom: 6px; flex: none; }
+  .sks-info .ok { color: #0F6E56; font-weight: 700; } .sks-info .ng { color: #b00020; font-weight: 700; } .sks-info .wn { color: #c25e00; font-weight: 700; }
+  .sks-h { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 2px 0 4px; flex: none; }
+  .sks-h button { border: 1px solid var(--color-neutral-400); background: #fff; cursor: pointer; font-size: 11px; padding: 1px 8px; }
+  .sks-h .lg { font-size: 10px; color: #666; }
+  .sks-h .lg i { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin-left: 4px; }
+  .sks-h .lg i.k { background: #d4351c; border-radius: 50%; } .sks-h .lg i.n { border: 2px solid #1f5fbf; box-sizing: border-box; } .sks-h .lg i.u { border-bottom: 2px solid #333; height: 8px; }
+  .sks-cal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 12px; background: #fff; border: 1px solid var(--color-divider); padding: 6px 8px; margin-bottom: 8px; flex: none; }
+  .sks-cal h4 { margin: 0 0 2px; font-size: 11px; font-weight: 700; }
+  .sks-cal table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 10px; }
+  .sks-cal th, .sks-cal td { text-align: center; padding: 0; height: 16px; }
+  .sks-cal th { font-weight: 700; color: #555; border-bottom: 1px solid #ddd; }
+  .sks-cal .sat { color: #1f5fbf; } .sks-cal .sun, .sks-cal .hd { color: #d4351c; }
+  .sks-cal td.lv { background: rgba(120,120,120,.18); }
+  .sks-cal td.td { outline: 1px solid #d4351c; outline-offset: -1px; font-weight: 700; }
+  .sks-cal td.has { text-decoration: underline; text-underline-offset: 2px; font-weight: 700; }
+  .sks-cal td.nou { box-shadow: inset 0 0 0 2px #1f5fbf; }
+  .sks-cal td.kan { background: #d4351c; color: #fff; border-radius: 50%; font-weight: 700; }
+  .sks-wk { flex: 1 1 auto; overflow-y: auto; background: #fff; border: 1px solid var(--color-divider); position: relative; font-size: 11px; }
+  .sks-w { display: grid; grid-template-columns: 84px 64px 44px minmax(0, 1fr); border-bottom: 1px solid #e6e3df; align-items: start; }
+  .sks-w > div { padding: 3px 6px; min-height: 20px; box-sizing: border-box; }
+  .sks-w.hd { position: sticky; top: 0; background: #ece9e4; font-weight: 700; z-index: 1; }
+  .sks-w .c { text-align: center; }
+  .sks-w.now { background: #f1f6ff; }
+  .sks-w.lv { background: rgba(120,120,120,.16); color: #555; }
+  .sks-w.sel { outline: 3px solid #d4351c; outline-offset: -3px; background: #fff6f4; }
+  .sks-w .tg { display: inline-block; font-size: 9px; padding: 0 4px; border-radius: 2px; background: #666; color: #fff; margin-left: 3px; }
+  .sks-w .tg.n { background: #1f5fbf; } .sks-w .tg.t { background: #d4351c; }
+  .sks-chip { display: inline-block; margin: 1px 4px 1px 0; padding: 0 5px; border-radius: 2px; white-space: nowrap; background: #d6efc7; }
+  .sks-chip.d1 { background: #f8d0d8; } .sks-chip.dS { background: #fff2a8; } .sks-chip.dC { background: #cfeff5; }
+  .sks-chip.me { background: #fff; outline: 2px dashed #d4351c; font-weight: 700; }
+  .sks-chip i { font-style: normal; color: #444; margin-left: 2px; }
+  @media (max-width: 1279px) { #skForm .sk-panel { display: flex; flex-direction: column; width: min(980px, 100%); } .sk-side { display: none; } }
+
   .tosouSection { margin: 20px 0 16px; padding-top: 16px; border-top: 1px solid #eee; }
   .sectionLabel { display: block; font-size: 13px; color: var(--color-accent); font-weight: 500; margin-bottom: 8px; }
   .tosouAddRow { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
@@ -1049,6 +1106,13 @@
         <button type="button" class="ich2-edit-cancel" id="skSkipBtn" style="display:none;">この図面をとばす</button>
         <button type="button" class="ich2-edit-cancel" id="skCancelBtn">キャンセル</button>
         <button type="button" class="ich2-edit-save" id="skRegisterBtn">登録する</button>
+      </div>
+      <div class="sk-side" id="skSide">
+        <div class="sks-info" id="sksInfo"></div>
+        <div class="sks-h"><b>カレンダー</b><button type="button" id="sksPrev">◀</button><span id="sksCalLabel"></span><button type="button" id="sksNext">▶</button><span class="lg"><i class="k"></i>検完 <i class="n"></i>納期 <i class="u"></i>下線=他の製品の検完あり</span></div>
+        <div class="sks-cal" id="sksCal"></div>
+        <div class="sks-h"><b>工程表</b><span class="lg">週ごとの件数(一覧の検完から自動)。☆検査 消=消防 ◎=適用外。検査は原則木曜、消防・適用外の完成は原則水曜</span></div>
+        <div class="sks-wk" id="sksWk"></div>
       </div>
     </div></div>
 
@@ -3770,6 +3834,116 @@
     document.getElementById("skForm").style.display = "none";
     document.getElementById("ocrStatus").style.display = "none";
   }
+
+
+  // ================= 製作手配画面の右側: カレンダーと工程表(見るだけ。検完は左で入力する) =================
+  const SKS_WD = ["日", "月", "火", "水", "木", "金", "土"];
+  let sksData = null, sksOpened = false, sksSig = "", sksStart = null, sksKanKey = "";
+  const sksMd = d => (d.getMonth() + 1) + "/" + d.getDate();
+  const sksKey = d => d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
+  function sksMon(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  function sksParse(v) {
+    const s = ich2NormalizeDateInput(String(v || "").trim()), m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+    if (!m) return null;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return d.getMonth() === +m[2] - 1 ? d : null;
+  }
+  async function sksLoad() {
+    try {
+      const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
+      const H = (rows[0] || []).map(h => String(h).trim() === "受・完" ? "検完" : String(h).trim()), ix = n => H.indexOf(n);
+      const iNo = ix("製造番号"), iSite = ix("現場名"), iJk = ix("検完"), iKu = ix("区"), iSei = ix("製"), iKan = ix("完成日"), iShk = ix("出荷日");
+      const out = [];
+      rows.slice(1).forEach(r => {
+        const no = String(r[iNo] || "").trim(); if (!no || !String(r[iSite] || "").trim()) return;
+        if (ich2IsShipped(r[iShk]) || ich2DatePassed(r[iKan])) return;
+        const end = ktDate(r[iJk]); if (!end) return;
+        out.push({ no, site: String(r[iSite] || "").trim(), end, ku: iKu === -1 ? "" : String(r[iKu] || "").trim(), dept: ktDept(r[iSei]) });
+      });
+      sksData = { rows: out };
+    } catch (e) { sksData = { rows: [], err: true }; }
+    sksSig = ""; sksTick();
+  }
+  function sksState() {
+    const g = id => (document.getElementById(id) || {}).value || "";
+    return { no: g("f_seizouBangou").trim(), kan: sksParse(g("f_jukenKansei")), nou: sksParse(g("f_nouki")), ku: g("f_kubun") };
+  }
+  function sksTick() {
+    const form = document.getElementById("skForm");
+    if (!form || form.style.display === "none" || !form.style.display) { sksOpened = false; return; }
+    if (!sksOpened) { sksOpened = true; sksStart = null; sksKanKey = ""; sksSig = ""; sksLoad(); }
+    const st = sksState(), sig = [st.no, st.kan ? sksKey(st.kan) : "", st.nou ? sksKey(st.nou) : "", st.ku, sksStart ? sksKey(sksStart) : "", sksData ? sksData.rows.length : -1].join("|");
+    if (sig === sksSig) return;
+    sksSig = sig; sksRender(st);
+  }
+  function sksRender(st) {
+    const rows = ((sksData && sksData.rows) || []).filter(r => !st.no || r.no !== st.no);
+    const td = new Date(); td.setHours(0, 0, 0, 0);
+    const nMine = (() => { try { const a = skExpandNumbers(st.no); return a && a.length ? a.length : 1; } catch (e) { return 1; } })();
+    const byDay = {}, byWeek = {};
+    rows.forEach(r => { const k = sksKey(r.end), w = sksKey(sksMon(r.end)); byDay[k] = (byDay[k] || 0) + 1; (byWeek[w] = byWeek[w] || []).push(r); });
+    const lvList = ktHolidays(td.getFullYear() - 1, td.getFullYear() + 2);
+    const inLv = d => lvList.find(x => d >= x.a && d <= x.b);
+    // --- 案内の欄 ---
+    let info = "";
+    const wkN = { 外: "水", 消: "水", 一: "木", 二: "木", 小: "木" };
+    if (st.kan) {
+      const mon = sksMon(st.kan), thu = ktAdd(mon, 3), start = ktAdd(mon, -14), cnt = (byWeek[sksKey(mon)] || []).length;
+      info = "<span class=\"ok\">検完 " + sksMd(st.kan) + "(" + SKS_WD[st.kan.getDay()] + ")</span>　着手日 " + sksMd(start) + "(月)　その週の件数 " + cnt + "件 → この製品を入れると <b>" + (cnt + nMine) + "件</b>";
+      const wn = [];
+      if (st.ku && wkN[st.ku] && SKS_WD[st.kan.getDay()] !== wkN[st.ku]) wn.push((st.ku === "消" ? "消防" : st.ku === "外" ? "適用外の完成" : "検査製品") + "は原則" + wkN[st.ku] + "曜です(入力は" + SKS_WD[st.kan.getDay()] + "曜)");
+      if (inLv(thu)) wn.push("この週は休み週(" + inLv(thu).n + ")です");
+      if (st.nou && st.kan > st.nou) wn.push("検完が納期(" + sksMd(st.nou) + ")より後です");
+      if (td > st.kan) wn.push("検完が過ぎた日です");
+      if (wn.length) info += "<br><span class=\"wn\">⚠ " + wn.map(hkEsc).join(" ／ ") + "</span>";
+    } else info = "検完を入れると、その週が下の工程表で赤く囲まれます。検査製品は原則<b>木曜</b>、消防・適用外の完成は原則<b>水曜</b>です。" + (st.nou ? "　納期 " + sksMd(st.nou) + "(" + SKS_WD[st.nou.getDay()] + ")" : "");
+    if (sksData && sksData.err) info += "<br><span class=\"ng\">一覧を読み込めませんでした(件数は出ません)</span>";
+    else if (!sksData) info += "<br>一覧を読み込み中...";
+    document.getElementById("sksInfo").innerHTML = info;
+    // --- カレンダー(4か月) ---
+    const baseD = st.kan || st.nou || td, kk = st.kan ? sksKey(st.kan) : "";
+    if (!sksStart || (kk && kk !== sksKanKey && st.kan)) { sksStart = new Date(baseD.getFullYear(), baseD.getMonth(), 1); sksKanKey = kk; }
+    let h = "";
+    for (let i = 0; i < 4; i++) {
+      const f = new Date(sksStart.getFullYear(), sksStart.getMonth() + i, 1), y = f.getFullYear(), mo = f.getMonth(), hd = ktJpHolidays(y), dim = new Date(y, mo + 1, 0).getDate();
+      h += "<div><h4>" + (i === 0 || mo === 0 ? y + "年" : "") + (mo + 1) + "月</h4><table><tr><th class=\"sun\">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class=\"sat\">土</th></tr><tr>";
+      for (let b = 0; b < f.getDay(); b++) h += "<td></td>";
+      for (let d = 1; d <= dim; d++) {
+        const dt = new Date(y, mo, d), w = dt.getDay(), hn = hd[(mo + 1) + "/" + d], key = sksKey(dt), n = byDay[key] || 0;
+        const cls = [hn ? "hd" : w === 0 ? "sun" : w === 6 ? "sat" : "", inLv(dt) ? "lv" : "", +dt === +td ? "td" : "", n ? "has" : "", st.nou && +dt === +st.nou ? "nou" : "", st.kan && +dt === +st.kan ? "kan" : ""].filter(Boolean).join(" ");
+        h += "<td" + (cls ? " class=\"" + cls + "\"" : "") + (hn || n ? " title=\"" + hkEsc((hn || "") + (hn && n ? " / " : "") + (n ? "検完" + n + "件" : "")) + "\"" : "") + ">" + d + "</td>";
+        if (w === 6 && d < dim) h += "</tr><tr>";
+      }
+      h += "</tr></table></div>";
+    }
+    document.getElementById("sksCal").innerHTML = h;
+    document.getElementById("sksCalLabel").textContent = sksStart.getFullYear() + "/" + (sksStart.getMonth() + 1) + "月～";
+    // --- 工程表(週ごと) ---
+    const thisMon = sksMon(td), first = ktAdd(thisMon, -14);
+    let last = ktAdd(thisMon, 26 * 7);
+    Object.keys(byWeek).forEach(k => { const d = ktDate(k); if (d && d > last) last = d; });
+    if (st.kan && ktAdd(sksMon(st.kan), 14) > last) last = ktAdd(sksMon(st.kan), 14);
+    const selKey = st.kan ? sksKey(sksMon(st.kan)) : "", nouKey = st.nou ? sksKey(sksMon(st.nou)) : "";
+    let w = '<div class="sks-w hd"><div>検完（木）</div><div>着手（月）</div><div class="c">件数</div><div>製品</div></div>';
+    for (let m = new Date(first); m <= last; m = ktAdd(m, 7)) {
+      const k = sksKey(m), list = (byWeek[k] || []).slice().sort((a, b) => a.end - b.end || a.no.localeCompare(b.no, "ja", { numeric: true })), thu = ktAdd(m, 3), lv = inLv(thu);
+      const isSel = k === selKey, n = list.length + (isSel ? nMine : 0);
+      let chips = list.map(r => { const mk = /[一二小]/.test(r.ku) ? "☆" : r.ku === "消" ? "消" : r.ku === "外" ? "◎" : ""; return '<span class="sks-chip d' + (r.dept === "第一" ? "1" : r.dept === "SUS" ? "S" : r.dept === "ｺｲﾙ" ? "C" : "o") + '" title="' + hkEsc(r.site) + '">' + hkEsc(mk + r.no) + " " + hkEsc(r.site.slice(0, 7)) + "<i>" + SKS_WD[r.end.getDay()] + "</i></span>"; }).join("");
+      if (isSel) chips += '<span class="sks-chip me">この製品 ' + hkEsc(st.no) + "<i>" + SKS_WD[st.kan.getDay()] + "</i></span>";
+      const tags = (+m === +thisMon ? '<span class="tg t">今週</span>' : "") + (lv ? '<span class="tg">' + hkEsc(lv.n) + "休み</span>" : "") + (k === nouKey ? '<span class="tg n">納期</span>' : "");
+      w += '<div class="sks-w' + (+m === +thisMon ? " now" : "") + (lv ? " lv" : "") + (isSel ? " sel" : "") + '" data-k="' + k + '"><div>' + sksMd(thu) + "(木)" + tags + "</div><div>" + sksMd(ktAdd(m, -14)) + "(月)</div><div class=\"c\">" + (n || "") + "</div><div>" + chips + "</div></div>";
+    }
+    const box = document.getElementById("sksWk"), keep = box.scrollTop;
+    box.innerHTML = w;
+    const selEl = box.querySelector(".sks-w.sel"), nowEl = box.querySelector(".sks-w.now");
+    if (selEl && sksScrolled !== selKey) { box.scrollTop = Math.max(0, selEl.offsetTop - box.clientHeight / 3); sksScrolled = selKey; }
+    else if (!selEl && !sksScrolled) { box.scrollTop = Math.max(0, (nowEl ? nowEl.offsetTop : 0) - 28); sksScrolled = "now"; }
+    else box.scrollTop = keep;
+  }
+  let sksScrolled = "";
+  document.getElementById("sksPrev").addEventListener("click", () => { sksStart = new Date(sksStart.getFullYear(), sksStart.getMonth() - 1, 1); sksSig = ""; sksTick(); });
+  document.getElementById("sksNext").addEventListener("click", () => { sksStart = new Date(sksStart.getFullYear(), sksStart.getMonth() + 1, 1); sksSig = ""; sksTick(); });
+  setInterval(() => { if (!sksOpened && document.getElementById("skForm").style.display !== "block") return; if (document.getElementById("skForm").style.display !== "block") sksScrolled = ""; sksTick(); }, 400);
 
   function fileToBase64(file) {
     return new Promise((resolve, reject) => {
