@@ -3034,7 +3034,6 @@
     const w = window.open("", "_blank");   // 用紙の窓は、押した直後に開く(ブロックされないように)
     if (w) w.document.write("<p style='font-family:sans-serif'>用紙を作っています...</p>");
     const nRewrite = items.filter(it => HK_COL[it.kind]).length;
-    if (!confirm((items.length ? items.length + "行の" : "") + "変更連絡の用紙を作ります。" + (nRewrite ? "一覧の内容も新しく書き換わります。" : "") + "よろしいですか?")) { if (w) w.close(); return; }
     // 先に画面へ反映して、送信は裏で行う(待たせない)。失敗したら元に戻す
     const olds = items.map(it => { const r = hkLookup(it.seizou); const c = ich2Header.indexOf(HK_COL[it.kind] || "_none_"); return { r, c, old: r && c !== -1 ? r[c] : undefined }; });
     items.forEach((it, k) => { const o = olds[k]; if (o.r && o.c !== -1) o.r[o.c] = it.newVal; });
