@@ -2070,7 +2070,7 @@
         <button type="button" class="wk-pr" disabled title="このあと作ります">印刷（承認用）</button>
       </div>
       <div class="wk-info" id="wkSheetInfo"></div>
-      <div class="wk-legend"><span><i class="wk-d1"></i>第一</span><span><i class="wk-dC"></i>ｺｲﾙ</span><span><i class="wk-dS"></i>SUS</span><span><i class="wk-do"></i>他</span><span>☆受検 ◎適用外製缶完成(検査は原則木曜、消防・適用外の完成は原則水曜)</span></div>
+      <div class="wk-legend"><span><i class="wk-d1"></i>第一・ｺｲﾙ</span><span><i class="wk-dC"></i>プラント</span><span><i class="wk-dS"></i>SUS</span><span><i class="wk-do"></i>他</span><span>☆受検 ◎適用外製缶完成(検査は原則木曜、消防・適用外の完成は原則水曜)</span></div>
       <div class="wk-main">
         <div class="wk-left">
           <div class="wk-ph"><b>先週</b> <span id="wkPrevTitle" class="wk-cnt"></span><span class="wk-sp"></span><button type="button" id="wkAll">他を全部選ぶ</button><button type="button" id="wkCarry" class="wk-go">今週に入れる ▶</button></div>
@@ -4048,8 +4048,8 @@
   }
   const wkKey = mon => { const d = wkKanDay(mon); return d.getFullYear() + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0"); };
   const wkNouShow = v => { const m = String(v || "").match(/^\d{4}\/(\d{1,2})\/(\d{1,2})$/); return m ? m[1] + "/" + m[2] : String(v || ""); };
-  const wkDEPTS = ["第一", "SUS", "ｺｲﾙ", "他"];
-  const wkCls = d => d === "第一" ? "wk-d1" : d === "SUS" ? "wk-dS" : d === "ｺｲﾙ" ? "wk-dC" : "wk-do";
+  const wkDEPTS = ["第一", "SUS", "プラント", "他"];
+  const wkCls = d => (d === "第一" || d === "ｺｲﾙ") ? "wk-d1" : d === "SUS" ? "wk-dS" : d === "プラント" ? "wk-dC" : "wk-do";
   function wkGo(m) {
     if (wkState.dirty && !confirm("保存していない変更があります。このまま週を移動しますか？")) return;
     wkState.mon = m; wkState.dirty = false; wkRender();
@@ -4060,7 +4060,7 @@
       (rows || []).slice(1).forEach(r => {
         const w = String(r[0] || "").trim(); if (!w) return;
         const g = i => String(r[i] == null ? "" : r[i]).trim();
-        (out[w] = out[w] || []).push({ n: parseInt(g(1), 10) || 0, kind: g(2), dept: g(3), no: g(4), nou: g(5), site: g(6), item: g(7), size: g(8), ku: g(9), biko: g(10), sub: g(11), extra: g(12) });
+        (out[w] = out[w] || []).push({ n: parseInt(g(1), 10) || 0, kind: g(2), dept: (g(2) !== "島倉" && g(3) === "ｺｲﾙ") ? "プラント" : g(3), no: g(4), nou: g(5), site: g(6), item: g(7), size: g(8), ku: g(9), biko: g(10), sub: g(11), extra: g(12) });
       });
       Object.keys(out).forEach(k => out[k].sort((a, b) => a.n - b.n));
       return out;
