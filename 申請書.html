@@ -185,8 +185,8 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 .list td.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cfm-bg{position:fixed;inset:0;background:#fff;z-index:300;display:none;flex-direction:column}.cfm-bg.on{display:flex}
 .cfm-top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #d8dde3}.cfm-foot{display:flex;align-items:center;gap:12px;justify-content:flex-end;padding:8px 12px;border-top:1px solid #d8dde3;font-size:13px}
-.cfm-main{flex:1;display:grid;grid-template-columns:420px 1fr 280px;min-height:0}.cfm-main.dxfbig{grid-template-columns:420px 1fr 1fr}
-.cfm-q{overflow:auto;border-right:1px solid #d8dde3;padding:4px}.cfm-q .cfm li{flex-wrap:wrap}
+.cfm-main{flex:1;display:grid;grid-template-columns:440px 1fr 280px;min-height:0}.cfm-main.dxfbig{grid-template-columns:440px 1fr 1fr}
+.cfm-q{overflow:auto;border-right:1px solid #d8dde3;padding:4px}.cfm-q .cfm li{flex-wrap:wrap}.cfm-q .cfmq li{padding:3px 6px;line-height:1.45;align-items:center}.cfmq li b.k4,.cfmq li b.k1{flex:0 0 38px;padding:1px 2px;font-size:10.5px}.cfmq .why{color:#7a8794;cursor:help;font-size:12px}.cfmq li b.k4{display:none}.cfm-q .cfm:not(.cfmq) li{flex-wrap:nowrap;padding:3px 6px;line-height:1.45}.cfm-q .cfm:not(.cfmq) li>span{flex:1 1 auto;min-width:0}.cfm-q .cfm:not(.cfmq) li b{flex:0 0 44px}
 .cfm-pane{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid #d8dde3}.cfm-ph{display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:13px;font-weight:700;background:#f3f5f7}.cfm-ph .pnav{margin-left:auto;font-weight:400}
 .cfm-view{flex:1;overflow:hidden;position:relative;background:#fafafa;cursor:grab}.cfm-view .dxfsvg{width:100%;height:100%;display:block;background:#fff}
 .dxfsvg .ink{fill:none;stroke:#333;stroke-width:1}.dxfsvg .ink line,.dxfsvg .ink polyline,.dxfsvg .ink circle,.dxfsvg .ink polygon{vector-effect:non-scaling-stroke}.dxfsvg .ink text{fill:#222;stroke:none;font-family:sans-serif}.dxfsvg .ink polygon.fill{fill:#333}
@@ -1390,17 +1390,19 @@ function cxQuestions(){
   const same = (kind, a, b) => a != null && b != null && (kind === 'n' ? Math.abs(a - b) < 0.051 : a === b);
   const num = (k, label, unit, kind = 'n') => { const v = d[k]; if(blank(v)) return;
     const b = pv(k, kind), a = pdfNorm(kind, v);
-    Q.push({id:'q_' + k, label, q:`${label}は <b>${esc(v)}${unit}</b> に見えます。合っていますか？`, why:got[k], cur:String(v), pdfSame:same(kind, a, b), pdfOther:b != null && !same(kind, a, b) ? String(pr(k)) : null, input:true, apply:x => { d[k] = x; }}); };
+    Q.push({id:'q_' + k, label, q:`${label}は <b>${esc(v)}${unit}</b> ですか？`, why:got[k], cur:String(v), pdfSame:same(kind, a, b), pdfOther:b != null && !same(kind, a, b) ? String(pr(k)) : null, input:true, apply:x => { d[k] = x; }}); };
   if(d.cx_sf_std){ const v = d.cx_sf_face || '', b = pv('cx_sf_face', 's');
-    Q.push({id:'q_face', label:'本体フランジの座', q:`本体フランジ（${esc(d.cx_sf_std)} ${esc(d.cx_sf_A || '')}A）は <b>${v === 'RF' ? '平面座（RF）' : v === 'FF' ? '全面座（FF）' : '座が読めず'}</b> に見えます。合っていますか？`, why:got.cx_sf_face, cur:v, pdfSame:b != null && b === v, pdfOther:b != null && b !== v ? b : null,
+    Q.push({id:'q_face', label:'本体フランジの座', q:`本体フランジ（${esc(d.cx_sf_std)} ${esc(d.cx_sf_A || '')}A）の座は？`, why:got.cx_sf_face, cur:v, pdfSame:b != null && b === v, pdfOther:b != null && b !== v ? b : null,
       choices:[['RF','平面座（RF）'],['FF','全面座（FF）']], apply:x => { d.cx_sf_face = x; }}); }
-  num('cx_cv_t', 'ふた板の厚さ', 'mm'); num('cx_ts_t', '管板の厚さ', 'mm');
-  num('len_hi', '被加熱側の胴の長さ（明細書）', 'mm', 's'); num('len_src', '熱源側の胴の長さ（明細書）', 'mm', 's');
-  num('cx_co_mat', 'コイルの管の材料', '', 'm');
+  num('cx_cv_t', 'ふた板厚さ', 'mm'); num('cx_ts_t', '管板厚さ', 'mm');
+  num('len_hi', '被加熱側 胴の長さ（明細書）', 'mm', 's'); num('len_src', '熱源側 胴の長さ（明細書）', 'mm', 's');
+  num('cx_co_mat', 'コイル管の材料', '', 'm');
   (d.cx_noz || []).filter(z => /圧力計|温度計|空気抜|エアー抜/.test(z.name) && !/水高/.test(z.name)).forEach(z => {
-    Q.push({id:'q_side_' + z.no, label:`${z.no} の側`, q:`${esc(z.no)}（${esc(z.name)}）は <b>${esc(z.side)}側</b> の胴に付いているように見えます。合っていますか？`, cur:z.side, choices:[['被加熱','被加熱側'],['熱源','熱源側']], apply:x => { z.side = x; }}); });
+    Q.push({id:'q_side_' + z.no, label:`${z.no} の側`, q:`${esc(z.no)}（${esc(z.name)}）はどちら側？`, cur:z.side, choices:[['被加熱','被加熱側'],['熱源','熱源側']], apply:x => { z.side = x; }}); });
   (d.cx_noz || []).filter(z => /掃除口|検査口/.test(z.name)).forEach(z => { const pz = pnoz.find(y => String(y.no).replace(/\s/g, '') === z.no), b = pz && pz.qty != null ? nf(pz.qty) : null, a = nf(z.qty || 1);
-    Q.push({id:'q_qty_' + z.no, label:`${z.no} の個数`, q:`${esc(z.no)}（${esc(z.name)}・${esc(z.A)}A）の個数は <b>${a ?? 1}個</b>（取付：${esc(z.part)}）に見えます。合っていますか？`, cur:String(a ?? 1), pdfSame:b != null && b === a, pdfOther:b != null && b !== a ? String(b) : null, input:true, apply:x => { z.qty = x; }}); });
+    const pw = ((d.cx_dxf || {}).warn || []).find(w => w.startsWith(z.no + '（') && /取付/.test(w));
+    Q.push({id:'q_part_' + z.no, label:`${z.no} の取付`, q:`${esc(z.no)}（${esc(z.name)}）はどこについている？`, why:pw ? pw.replace(/\s*図面で確かめてください。?/g, '') : '', cur:z.part || '胴', choices:[['胴','胴'],['鏡','鏡']], apply:x => { z.part = x; }});
+    Q.push({id:'q_qty_' + z.no, label:`${z.no} の個数`, q:`${esc(z.no)}（${esc(z.name)}・${esc(z.A)}A）は <b>${a ?? 1}個</b> ですか？`, cur:String(a ?? 1), pdfSame:b != null && b === a, pdfOther:b != null && b !== a ? String(b) : null, input:true, apply:x => { z.qty = x; }}); });
   return Q;
 }
 function cxQuestionsHtml(){
@@ -1411,9 +1413,9 @@ function cxQuestionsHtml(){
     let ctl;
     if(x.pdfSame) ctl = `<span class="st ok">PDFでも同じ</span>`;
     else if(x.choices) ctl = x.choices.map(([v, l]) => btn(v, (String(v) === String(x.cur) ? 'はい：' : '') + l)).join(' ');
-    else ctl = `${btn(x.cur, 'はい、' + x.cur)}${x.pdfOther != null ? ' ' + btn(x.pdfOther, 'PDFの ' + x.pdfOther) : ''} <input class="ansin" data-ansin="${x.id}" placeholder="違う → 値を入れる" style="width:150px">`;
-    return `<li class="${ok ? 'done' : ''}" data-row="${x.id}"><b class="k${x.pdfOther != null ? 1 : 4}">${x.pdfOther != null ? 'PDFと違う' : '質問'}</b><span>${x.q}${x.pdfOther != null ? `（図面PDFでは <b>${esc(x.pdfOther)}</b> に見えます）` : ''}${x.why ? `<br><small style="color:#666">DXFの根拠：${esc(x.why)}</small>` : ''}</span><span style="flex:0 0 auto;margin-left:auto">${ctl}</span></li>`; };
-  return `<ul class="cfm">${Q.map(row).join('')}</ul>`;
+    else ctl = `${btn(x.cur, 'はい、' + x.cur)}${x.pdfOther != null ? ' ' + btn(x.pdfOther, 'PDFの ' + x.pdfOther) : ''} <input class="ansin" data-ansin="${x.id}" placeholder="違う→値" style="width:96px">`;
+    return `<li class="${ok ? 'done' : ''}" data-row="${x.id}"${x.why ? ` title="DXFの根拠：${esc(x.why)}"` : ''}><b class="k${x.pdfOther != null ? 1 : 4}">${x.pdfOther != null ? 'PDFと違う' : '質問'}</b><span style="flex:1 1 170px">${x.q}${x.pdfOther != null ? `（図面PDFでは <b>${esc(x.pdfOther)}</b> に見えます）` : ''}${x.why ? ` <span class="why" title="DXFの根拠：${esc(x.why)}">ⓘ</span>` : ''}</span><span style="flex:0 0 auto;margin-left:auto">${ctl}</span></li>`; };
+  return `<ul class="cfm cfmq">${Q.map(row).join('')}</ul>`;
 }
 function cxQuestionsLeft(){ const Q = cxQuestions(), ans = CUR.cx_ans || {}; return Q.filter(x => !(x.pdfSame || (ans[x.id] != null && String(ans[x.id]) === String(x.cur)))).length; }
 function cxAnswer(id, v){ const x = (cxQuestions()).find(q => q.id === id); if(!x || blank(v)) return; x.apply(String(v)); (CUR.cx_ans = CUR.cx_ans || {})[id] = String(v); save(); renderStep(); if(document.querySelector('#cfmBg.on')){ cfmQRender(); cfmHighlight(false); } }
@@ -1708,7 +1710,7 @@ function panZoom(view, kind){
 
 /* 確認すること：つじつま確認（赤）・図面を読んだときの注意（黄）・計算の注意（青）。1つずつチェックしないと「確認した」にできない */
 const KIME_RE = /ボルト材料が図面に書いてない|^ふた板は SUS.*(の埋込み|板貼り)|ネック厚さは、ノズル表の「Sch|^熱源が高温水なので|継目無（-S）か溶接（-A）かが図面にない|^ふた板の材料が仕様欄にないので/;
-const cfmMsgHtml = x => x.items ? `<span>図面に書いていないので、決まりどおりにしたこと（読んで、図面に別の指定がなければチェック）<ul class="kime">${x.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></span>` : `<span>${esc(x.msg)}</span>`;
+const cfmMsgHtml = x => x.items ? `<span>図面に書いていないので、決まりどおりにしたこと（読んで、図面に別の指定がなければチェック）<ul class="kime">${x.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></span>` : `<span>${esc(String(x.msg).replace(/\s*図面で確かめてください。?\s*$/, ''))}</span>`;
 function cxConfirmList(R){
   const L = [];
   (R.chk || []).forEach(c => L.push({lv:1, tag:'つじつま', msg:c.msg, k:c.k}));
@@ -1717,7 +1719,7 @@ function cxConfirmList(R){
   // 質問で聞く所（本体フランジの座、圧力計口などの側）の注意は、質問と重なるので出さない
   // 決め事（図面に書いていないので決まりどおりにしたこと）は1行にまとめて、チェックは1回（2026-12-14）。図面から読んで判断したことは1行ずつ
   const kime = [];
-  ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので/.test(w)).forEach(w => {
+  ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので|の取付け位置（胴か鏡か）を図面で確かめてください|は鏡に付いていると図面から判断しました/.test(w)).forEach(w => {
     if(KIME_RE.test(w)) kime.push(w.replace(/\s*図面で確かめてください。?/g, '').trim()); else L.push({lv:2, tag:'図面', msg:w}); });
   if(kime.length) L.push({lv:5, tag:'決め事', msg:'図面に書いていないので、決まりどおりにしたこと：' + kime.join(' ／ '), items:kime});
   (R.err || []).forEach(w => L.push({lv:3, tag:'計算', msg:w}));
