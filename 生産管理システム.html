@@ -674,10 +674,10 @@
   #rkHk[hidden] { display: none; }
   .hk-toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); background: var(--color-text); color: var(--color-bg); padding: 10px 20px; z-index: 9999; font-size: 14px; font-weight: 700; }
   .hk-tab.is-on { background: var(--color-bg); color: var(--color-text); font-weight: 700; }
-  .hk-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .hk-table th, .hk-table td { border: 1px solid var(--color-neutral-400); padding: 4px 6px; text-align: left; vertical-align: middle; }
-  .hk-table th { background: var(--color-neutral-200); font-weight: 700; font-size: 12px; }
-  .hk-table input[type="text"], .hk-table select { width: 100%; box-sizing: border-box; height: 30px; font: inherit; font-size: 13px; padding: 0 6px; border: 1px solid var(--color-neutral-400); background: #fff; }
+  .hk-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .hk-table th, .hk-table td { border: 1px solid var(--color-neutral-400); padding: 2px 5px; text-align: left; vertical-align: middle; }
+  .hk-table th { background: var(--color-neutral-200); font-weight: 700; font-size: 11px; }
+  .hk-table input[type="text"], .hk-table select { width: 100%; box-sizing: border-box; height: 24px; font: inherit; font-size: 12px; padding: 0 6px; border: 1px solid var(--color-neutral-400); background: #fff; }
   .hk-new { color: #c0392b; font-weight: 900; }
   .hk-card { border: 2px solid var(--color-text); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
   .hk-card-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -691,18 +691,18 @@
   #hkSendBtn[hidden], #hkHint[hidden] { display: none; }
   .hk-mini { font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; }
   .ich2-edit-panel { background: var(--color-bg); width: min(980px, 100%); max-height: 95vh; display: flex; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,0.35); font-size: 12px; }
-  .ich2-edit-head { display: flex; align-items: baseline; gap: 14px; padding: 12px 20px; background: var(--color-text); color: var(--color-bg); flex: none; }
+  .ich2-edit-head { display: flex; align-items: baseline; gap: 10px; padding: 7px 14px; background: var(--color-text); color: var(--color-bg); flex: none; }
   .ich2-edit-head { cursor: move; user-select: none; }
   .ich2-edit-head .ttl { font-size: 10px; letter-spacing: 0.1em; color: var(--color-neutral-400); }
-  .ich2-edit-head .no { font-family: var(--font-heading); font-weight: 800; font-size: 20px; }
-  .ich2-edit-head .sub { font-size: 13px; color: var(--color-neutral-300); flex: 1 1 auto; }
-  .ich2-edit-body { padding: 14px 20px; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; }
-  .ich2-edit-sec-h { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-  .ich2-edit-sec-h b { font-size: 12px; font-weight: 800; }
-  .ich2-edit-sec-h span { font-size: 11px; color: var(--color-neutral-700); }
+  .ich2-edit-head .no { font-family: var(--font-heading); font-weight: 800; font-size: 16px; }
+  .ich2-edit-head .sub { font-size: 11px; color: var(--color-neutral-300); flex: 1 1 auto; }
+  .ich2-edit-body { padding: 8px 14px; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
+  .ich2-edit-sec-h { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+  .ich2-edit-sec-h b { font-size: 11px; font-weight: 800; }
+  .ich2-edit-sec-h span { font-size: 10px; color: var(--color-neutral-700); }
   .ich2-edit-sec-h i { flex: 1 1 auto; height: 1px; background: var(--color-divider); }
-  .ich2-edit-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 12px; }
-  .ich2-edit-grid.g7 { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .ich2-edit-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 8px; }
+  .ich2-edit-grid.g7 { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
   .ich2-edit-grid.tosou { grid-template-columns: 1fr 1fr 1fr 1fr 1fr 2fr 1.3fr; }
   .ich2-edit-grid.gdate { grid-template-columns: 1.25fr 1.25fr 1.25fr 1.25fr 2.5fr 2.5fr 1.25fr; gap: 8px; }
   .ich2-edit-grid.gdate input[type="text"] { font-size: 12px; padding: 0 5px; }
@@ -714,23 +714,24 @@
   .skk-fj .fj-t { display: inline; }
   .skk-fj .fj-f label { white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .skk-fj .fj-f input { background: #fff3e0; border-color: #e08a1e; }
-  .ich2-edit-field label { display: block; font-size: 11px; line-height: 16px; height: 16px; color: var(--color-neutral-700); margin-bottom: 2px; }
+  .ich2-edit-field label { display: block; font-size: 10px; line-height: 13px; height: 13px; color: var(--color-neutral-700); margin-bottom: 1px; }
+  .ich2-edit-field select { width: 100%; box-sizing: border-box; height: 24px; padding: 0 4px; font: inherit; font-size: 12px; border: 1px solid var(--color-neutral-400); background: #fff; border-radius: 0; }
   .ich2-edit-grid.tosou .ich2-edit-field label { font-weight: 700; color: var(--color-text); }
-  .ich2-edit-field input[type="text"], .ich2-edit-field textarea { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; font: inherit; font-size: 13px; border: 1px solid var(--color-neutral-400); background: #fff; border-radius: 0; }
+  .ich2-edit-field input[type="text"], .ich2-edit-field textarea { width: 100%; box-sizing: border-box; height: 24px; padding: 0 6px; font: inherit; font-size: 12px; border: 1px solid var(--color-neutral-400); background: #fff; border-radius: 0; }
   .ich2-edit-field input[type="text"]:focus, .ich2-edit-field textarea:focus { border-color: var(--color-accent); outline: none; }
   .ich2-edit-field input[type="text"]:disabled { background: var(--color-neutral-200); }
-  .ich2-edit-field textarea { resize: vertical; height: 52px; min-height: 34px; padding: 6px 8px; font-family: inherit; }
+  .ich2-edit-field textarea { resize: vertical; height: 40px; min-height: 30px; padding: 3px 6px; font-family: inherit; }
   .ich2-edit-prog { display: flex; align-items: center; gap: 4px; }
   .ich2-edit-prog input[type="text"] { flex: 1 1 auto; min-width: 0; }
   .ich2-edit-prog label.na { display: flex; align-items: center; gap: 1px; font-size: 13px; line-height: 1; color: var(--color-neutral-700); white-space: nowrap; margin: 0; height: auto; cursor: pointer; }
   .ich2-edit-prog label.na input { margin: 0; }
-  .ich2-edit-foot { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 2px solid var(--color-divider); flex: none; }
-  .ich2-edit-save { background: var(--color-accent); color: #fff; border: 0; padding: 9px 28px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; border-radius: 0; }
+  .ich2-edit-foot { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-top: 2px solid var(--color-divider); flex: none; }
+  .ich2-edit-save { background: var(--color-accent); color: #fff; border: 0; padding: 6px 20px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border-radius: 0; }
   .ich2-edit-save:hover { background: var(--color-accent-600); }
   .ich2-edit-save:disabled { opacity: 0.6; cursor: default; }
-  .ich2-edit-del { background: none; border: 1px solid #c0392b; color: #c0392b; padding: 9px 16px; font: inherit; font-size: 13px; cursor: pointer; border-radius: 0; margin-right: auto; }
+  .ich2-edit-del { background: none; border: 1px solid #c0392b; color: #c0392b; padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer; border-radius: 0; margin-right: auto; }
   .ich2-edit-del:hover { background: #c0392b; color: #fff; }
-  .ich2-edit-cancel { background: none; border: 1px solid var(--color-neutral-400); padding: 9px 20px; font: inherit; font-size: 13px; cursor: pointer; border-radius: 0; }
+  .ich2-edit-cancel { background: none; border: 1px solid var(--color-neutral-400); padding: 6px 16px; font: inherit; font-size: 12px; cursor: pointer; border-radius: 0; }
   .ich2-edit-hint { font-size: 11px; color: var(--color-neutral-700); flex: 1 1 auto; }
   .ich2-edit-status { font-size: 12px; color: var(--color-neutral-700); }
 
@@ -1140,7 +1141,7 @@
       </div>
       <div class="sk-calcol">
         <div class="sks-h"><b>カレンダー</b></div>
-        <div class="sks-lg"><i class="k"></i>検完 <i class="n"></i>納期 <i class="u"></i>他の製品の検完あり<br>押したまま上下に動かすと、先の月が見られます</div>
+        <div class="sks-lg">押したまま上下に動かすと、先の月が見られます</div>
         <div class="sks-cal" id="sksCal"></div>
       </div>
     </div></div>
@@ -1364,7 +1365,7 @@
           </div>
           <div class="sk-calcol">
             <div class="sks-h"><b>カレンダー</b></div>
-            <div class="sks-lg"><i class="k"></i>検完 <i class="n"></i>納期 <i class="u"></i>他の製品の検完あり<br>押したまま上下に動かすと、先の月が見られます</div>
+            <div class="sks-lg">押したまま上下に動かすと、先の月が見られます</div>
             <div class="sks-cal" id="ich2sCal"></div>
           </div>
         </div>
@@ -3238,10 +3239,19 @@
     })();
 
     const PH = { "酸洗":"内被 444", "研磨":"内被 444", "エポ":"内(エポ0.4)", "FRP":"外(FRP直)", "メッキ":"脚", "外装":"外熱(耐熱) 外被(錆止)", "その他":"内熱(BP)" };
+    const ICH2_PULL = { "区": [["外", "外(適用外)"], ["一", "一(一圧)"], ["二", "二(二圧)"], ["小", "小(小型圧力容器)"], ["消", "消(消防検査)"]], "製": [["第一", "第一"], ["ｺｲﾙ", "ｺｲﾙ"], ["SUS", "SUS"], ["杉原", "杉原"], ["工藤", "工藤"]] };
     const mkText = ([col, label]) => {
       const idx = ich2Header.indexOf(col);
       const val = idx !== -1 ? (row[idx] || "") : "";
       const id = ich2EditFieldId(col);
+      if (ICH2_PULL[col]) {   // 登録画面でプルダウンのものは、ここでもプルダウン(いまの値が選択肢に無いときは、消えないよう足す)
+        const opts = ICH2_PULL[col].slice(); const cur = String(val).trim();
+        if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, cur]);
+        return '<div class="ich2-edit-field"><label for="'+id+'">'+ich2Esc(label)+'</label><select id="'+id+'" data-col="'+ich2Esc(col)+'"><option value=""></option>' + opts.map(o => '<option value="'+ich2Esc(o[0])+'"'+(o[0] === cur ? " selected" : "")+'>'+ich2Esc(o[1])+'</option>').join("") + '</select></div>';
+      }
+      if (col === "担当者") {
+        return '<div class="ich2-edit-field"><label for="'+id+'">'+ich2Esc(label)+'</label><input type="text" id="'+id+'" data-col="'+ich2Esc(col)+'" list="sk_tantou_list" placeholder="選ぶ/入力" autocomplete="off" value="'+ich2Esc(val)+'"></div>';
+      }
       const ph = PH[col] ? ' placeholder="例 '+ich2Esc(PH[col])+'"' : "";
       return '<div class="ich2-edit-field"><label for="'+id+'">'+ich2Esc(label)+'</label>' +
         '<input type="text" id="'+id+'" data-col="'+ich2Esc(col)+'"'+ph+' value="'+ich2Esc(val)+'"></div>';
@@ -3951,8 +3961,8 @@
       for (let b = 0; b < f.getDay(); b++) h += "<td></td>";
       for (let d = 1; d <= dim; d++) {
         const dt = new Date(y, mo, d), w = dt.getDay(), hn = hd[(mo + 1) + "/" + d], key = sksKey(dt), n = byDay[key] || 0;
-        const cls = [hn ? "hd" : w === 0 ? "sun" : w === 6 ? "sat" : "", inLv(dt) ? "lv" : "", +dt === +td ? "td" : "", n ? "has" : "", st.nou && +dt === +st.nou ? "nou" : "", st.kan && +dt === +st.kan ? "kan" : ""].filter(Boolean).join(" ");
-        h += "<td" + (cls ? " class=\"" + cls + "\"" : "") + (hn || n ? " title=\"" + hkEsc((hn || "") + (hn && n ? " / " : "") + (n ? "検完" + n + "件" : "")) + "\"" : "") + ">" + d + "</td>";
+        const cls = [hn ? "hd" : w === 0 ? "sun" : w === 6 ? "sat" : "", inLv(dt) ? "lv" : "", +dt === +td ? "td" : ""].filter(Boolean).join(" ");
+        h += "<td" + (cls ? " class=\"" + cls + "\"" : "") + (hn ? " title=\"" + hkEsc(hn) + "\"" : "") + ">" + d + "</td>";
         if (w === 6 && d < dim) h += "</tr><tr>";
       }
       h += "</tr></table></div>";
