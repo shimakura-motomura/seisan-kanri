@@ -4353,7 +4353,7 @@
     const need = mode === "req" ? sk.length + 6 : list.length;   // A4横に入るなら A4横、入りきらなければ A3縦
     const hasMark = m => list.some(r => Object.values(wkSchedMap(r.sched)).includes(m));   // 受検(☆)・消検(消)に該当する製品があるか
     const kdWk = wkKanDay(mon), showS = hasMark("☆"), showK = hasMark("消") && kdWk.getDay() === 4, showL = showS || showK;
-    const hdH4 = 31, hdH3 = 44, lh4 = showL ? 9 : 0, lh3 = showL ? 10.5 : 0;   // 見出しを詰めた分、行を多く載せられる
+    const hdH4 = 37, hdH3 = 37, lh4 = showL ? 9 : 0, lh3 = showL ? 10.5 : 0;   // 見出しを詰めた分、行を多く載せられる
     const avail4 = 209 - 5 - hdH4 - 3 - 7.2 - lh4 - 9.8, avail3 = 312 + (50 - hdH3) + (10.5 - lh3);
     const a4 = need <= Math.floor(avail4 / 4.2);
     const total = a4 ? Math.max(28, need) : mode === "req" ? Math.min(52, Math.max(41, sk.length + 20)) : Math.max(41, list.length);
@@ -4400,16 +4400,16 @@
 body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;color:#000}
 section{width:297mm;height:${a4 ? 209 : 419}mm;padding:${a4 ? 5 : 8}mm 8mm 0 8mm;page-break-after:always;overflow:hidden;position:relative}section:last-child{page-break-after:auto}
 .hd{position:relative;height:${a4 ? hdH4 : hdH3}mm;width:281mm}
-.cp{position:absolute;left:0;top:.5mm;width:45mm;border-bottom:.25mm solid #000;font-size:10pt;line-height:1.2}
-.ttl{position:absolute;left:0;top:6.2mm;width:113mm;border-bottom:.25mm solid #000;font-size:22pt;line-height:1.15;white-space:nowrap}.ttl span{font-size:16pt;margin-left:17mm}
-.lgs{position:absolute;left:112mm;top:.5mm;display:flex;gap:8mm}.lg{display:block;width:17mm;height:4.4mm;border:.3mm solid #000;font-size:6pt;text-align:center;line-height:4mm}
-.dt{position:absolute;right:0;top:.5mm;font-size:12pt;white-space:nowrap}
-.ap{position:absolute;right:0;top:5.5mm;width:39mm;border:.5mm solid #000}.ap .y{background:#ffff99;text-align:center;font-size:11pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2{display:flex;font-size:10pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2 span,.ap .bx span{flex:1;text-align:center}.ap .l2 span+span,.ap .bx span+span{border-left:.25mm solid #000}.ap .bx{display:flex;height:12mm}.ap .bx span{display:block}
-.bar{position:absolute;left:138mm;top:13.8mm}.bl{display:flex;font-size:10pt;width:60mm;justify-content:space-between;line-height:5mm}.bl span:nth-child(2){margin-left:4mm}
+.cp{position:absolute;left:0;top:3mm;width:45mm;border-bottom:.25mm solid #000;font-size:10pt;line-height:1.2}
+.ttl{position:absolute;left:0;top:10mm;width:113mm;border-bottom:.25mm solid #000;font-size:22pt;line-height:1.15;white-space:nowrap}.ttl span{font-size:16pt;margin-left:17mm}
+.lgs{position:absolute;left:112mm;top:1mm;display:flex;gap:8mm}.lg{display:block;width:17mm;height:4.4mm;border:.3mm solid #000;font-size:6pt;text-align:center;line-height:4mm}
+.dt{position:absolute;right:0;top:1mm;font-size:12pt;white-space:nowrap}
+.ap{position:absolute;right:0;top:7mm;width:39mm;border:.5mm solid #000}.ap .y{background:#ffff99;text-align:center;font-size:11pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2{display:flex;font-size:10pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2 span,.ap .bx span{flex:1;text-align:center}.ap .l2 span+span,.ap .bx span+span{border-left:.25mm solid #000}.ap .bx{display:flex;height:16mm}.ap .bx span{display:block}
+.bar{position:absolute;left:138mm;top:19mm}.bl{display:flex;font-size:10pt;width:60mm;justify-content:space-between;line-height:5mm}.bl span:nth-child(2){margin-left:4mm}
 .bb{display:flex;height:5.4mm;width:60mm;margin-top:.5mm}.bb i{display:block;height:100%;font-style:normal}.bb .st{width:6mm;border:.3mm solid #000;text-align:center;font-size:12pt;line-height:5mm;background:#fff}.bb .gr{flex:1;background:#bfbfbf}.bb .dk{width:5mm;background:#404040}
 .bm{font-size:10pt;margin-top:1.5mm;margin-left:3mm;white-space:nowrap}
-.nt{position:absolute;left:1mm;top:${a4 ? 16 : 30}mm;font-size:11pt;line-height:1.25;white-space:nowrap}
-.stamp{position:absolute;left:112mm;top:5.6mm;border:.6mm solid #d40000;color:#d40000;border-radius:2mm;padding:.3mm 3mm;font-size:${a4 ? 11 : 12}pt;font-weight:700;line-height:1.35;text-align:center;white-space:nowrap;transform:rotate(-1deg);background:rgba(255,255,255,.6)}
+.nt{position:absolute;left:1mm;top:19.8mm;font-size:11pt;line-height:1.25;white-space:nowrap}
+.stamp{position:absolute;left:112mm;top:7.5mm;border:.7mm solid #d40000;color:#d40000;border-radius:2mm;padding:1mm 3mm;font-size:${a4 ? 11 : 12}pt;font-weight:700;line-height:1.35;text-align:center;white-space:nowrap;transform:rotate(-1deg);background:rgba(255,255,255,.6)}
 table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
 .t .mr td{border:0;height:3mm;font-size:6pt;padding:0;text-align:left;line-height:1;vertical-align:bottom}
 .t th{border:.25mm solid #000;border-top:.6mm solid #000;border-bottom:.6mm solid #000;font-size:11pt;font-weight:400;padding:0;height:7.2mm;line-height:1}.t th.sm{font-size:7pt}.t th.g{font-size:10pt;padding:0}
