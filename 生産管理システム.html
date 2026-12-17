@@ -2092,7 +2092,7 @@
           <div class="wk-note">チェック(行をクリック。Shiftで範囲、Ctrlで1行ずつ)した行が、今週に入ります。島倉分は一覧から自動で載るので、ここでは選びません。</div>
         </div>
         <div class="wk-right">
-          <div class="wk-ph"><b>今週</b> <span id="wkSaveMsg" class="wk-cnt"></span><span class="wk-sp"></span><button type="button" id="wkAdd">＋ 行を追加</button><button type="button" id="wkSave" class="wk-go">保存</button></div>
+          <div class="wk-ph"><b>今週</b> <span id="wkSaveMsg" class="wk-cnt"></span><span class="wk-sp"></span><button type="button" id="wkClear">梶原・プラント分を全部外す</button><button type="button" id="wkAdd">＋ 行を追加</button><button type="button" id="wkSave" class="wk-go">保存</button></div>
           <div class="wk-tblwrap"><table class="wk-tbl wk-tr" id="wkTr">
             <colgroup id="wkCg"></colgroup>
             <thead id="wkThead"></thead>
@@ -4095,6 +4095,12 @@
     document.getElementById("wkNext").addEventListener("click", () => step(1));
     document.getElementById("wkNow").addEventListener("click", () => wkGo(wkNowMon()));
     document.getElementById("wkAdd").addEventListener("click", () => { wkState.mine.push({ dept: "他", no: "", nou: "", site: "", item: "", size: "", ku: "", biko: "", sub: "", sched: "" }); wkState.dirty = true; wkRender(); });
+    document.getElementById("wkClear").addEventListener("click", () => {
+      const n = wkState.mine.length; if (!n) { alert("外す行はありません。"); return; }
+      if (!confirm("今週の梶原・プラント分 " + n + " 行を、全部外しますか？\n(島倉分は一覧から自動で載るので、残ります。「保存」を押すまで、保存はされません)")) return;
+      wkState.mine = []; wkState.dirty = true; wkRender();
+      document.getElementById("wkSaveMsg").textContent = "（保存していません）";
+    });
     document.getElementById("wkAll").addEventListener("click", () => { const p = wkPrevRows(); wkState.sel = new Set(p.map((r, i) => r.kind !== "島倉" ? i : -1).filter(i => i >= 0)); wkRender(); });
     document.getElementById("wkCarry").addEventListener("click", () => {
       const p = wkPrevRows(), idx = [...wkState.sel].sort((a, b) => a - b);
