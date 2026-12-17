@@ -215,6 +215,9 @@ button,input,select,textarea{font-family:inherit}
 .card.resp label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;line-height:1.6}
 .card.resp input{width:20px;height:20px;margin-top:2px;flex:none}
 .card.resp span{color:var(--sub);font-size:13px}
+.dz{display:block;border:2px dashed #b9c6dc;border-radius:12px;background:#f5f8fd;padding:22px 16px;text-align:center;cursor:pointer;color:var(--sub);transition:background .15s,border-color .15s}
+.dz:hover,.dz.over{background:#e8f0fc;border-color:var(--acc)}
+.dz b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -479,7 +482,7 @@ function renderList(){
 
 /* ===================== 案件データ ===================== */
 let CUR = null, STEP = 0;
-const STEPS = ['1 生産管理の情報','2 図面で確認','3 構造計算','4 添付','5 確認・PDF'];
+const STEPS = ['1 基本情報','2 図面確認','3 数値確認','4 添付','5 出力'];
 let NAVSYNC = false;   // 画面を移ったとき、構造計算の画面でも一度だけ計算から明細書の値を入れ直す
 function shuruiFrom(h){
   h = String(h || '').normalize('NFKC');
@@ -549,7 +552,9 @@ const ystartOf = () => !blank(CUR.d_ystart) ? CUR.d_ystart : (blank(CUR.d_shinse
 const welder = () => { const nz = s => String(s || '').replace(/[\s\u3000]/g, ''); const w = WELDERS.find(x => nz(x[0]) === nz(CUR.welder)); return w ? {name:w[0], cls:w[1], no:w[2], exp:w[3]} : null; };
 
 /* ===================== ステップ1：生産管理の情報 ===================== */
+function ensureCx(){ if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[CUR.seiban] || cxBlank())); CUR.cx_init = true; save(); } }
 function step1(){
+  ensureCx();
   const lim = blank(CUR.d_juken) ? '' : addDays(CUR.d_juken, -30);
   const late = lim && today() > lim;
   return `<div class="card"><h2>生産管理から入った情報 <span class="tag auto">自動</span></h2>
@@ -566,7 +571,10 @@ function step1(){
       <label class="fld" style="flex:0 1 200px"><span>型式（寸法の末尾 L＝横型、H＝立型）</span><input data-k="keishiki" class="auto" value="${esc(CUR.keishiki)}"></label>
       <label class="fld" style="flex:0 1 200px"><span>受検希望日（＝検査日）</span><input data-k="d_juken" type="date" class="auto" value="${esc(CUR.d_juken)}"></label>
     </div>
-    <p class="note">${lim ? `協会への提出期限は受検希望日の30日前、<b>${lim}</b> です。${late ? '<span class="st warn">今日はもう期限を過ぎています</span>' : ''}` : ''}</p></div>`;
+    <p class="note">${lim ? `協会への提出期限は受検希望日の30日前、<b>${lim}</b> です。${late ? '<span class="st warn">今日はもう期限を過ぎています</span>' : ''}` : ''}</p></div>
+   ${dxfReportHtml()}<div class="card"><h2>図面（DXF）の読込 <span class="tag ${CUR.cx_dxf_name || CUR.cx_from ? 'okk' : 'need'}">${CUR.cx_from ? '読込ずみ' : '未読込'}</span></h2>
+    <label class="dz" id="dxfDrop"><b>ここにDXFファイルをドラッグ</b>（または、クリックして選ぶ）<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0])"></label>
+    <p class="note" style="margin:6px 0 0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルです。読み込むと、仕様欄・ノズル表などの値が自動で入り、読込ミスが出やすい所の「図面確認」が始まります。${CUR.cx_from ? `（読込ずみ：${esc(CUR.cx_from)}）` : ''}</p></div>`;
 }
 
 /* ===================== 計算エンジン（calc.js） ===================== */
@@ -1631,7 +1639,7 @@ function openCfm(){
   el.querySelector('#dxfFit').onclick = () => { dxfShow(); };
   el.querySelector('#dxfBig').onclick = e => { const m = el.querySelector('.cfm-main'), big = m.classList.toggle('dxfbig'); e.target.textContent = big ? '小さく' : '大きく'; dxfShow(); };
   el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { if(!PDFV.doc) return; PDFV.page = Math.min(PDFV.doc.numPages, Math.max(1, PDFV.page + +b.dataset.pg)); pdfShow(); });
-  el.querySelector('#cfmGo').onclick = () => { if(cfmLeftCount()) return alert('まだ確認していない行があります（左の一覧）'); CUR.cx_checked = true; save(); el.classList.remove('on'); STEP = 2; NAVSYNC = true; renderStep(); toast('図面の確認ができました。次は構造計算（全数値の確認）です'); };
+  el.querySelector('#cfmGo').onclick = () => { if(cfmLeftCount()) return alert('まだ確認していない行があります（左の一覧）'); CUR.cx_checked = true; save(); el.classList.remove('on'); STEP = 2; NAVSYNC = true; renderStep(); toast('図面の確認ができました。次は数値確認です'); };
   cfmQRender(); dxfShow(); pdfOpen();
   panZoom(el.querySelector('#dxfView'), 'svg'); panZoom(el.querySelector('#pdfView'), 'canvas');
 }
@@ -2792,6 +2800,7 @@ function dxfToCx(items){
 function dxfImport(file){
   const rd = new FileReader();
   rd.onload = () => {
+    ensureCx();
     const buf = new Uint8Array(rd.result); let txt;
     try { txt = new TextDecoder('utf-8', {fatal:true}).decode(buf); } catch(e){ txt = new TextDecoder('shift_jis').decode(buf); }
     let res; try { res = dxfToCx(dxfParse(txt)); } catch(e){ alert('図面を読めませんでした：' + e.message); return; }
@@ -2804,7 +2813,7 @@ function dxfImport(file){
     CUR.cx_from = `図面（DXF）${file.name} から自動で読み込み`;
     CUR.cx_ack = {}; CUR.cx_ans = {};
     CUR.cx_dxf = {name:file.name, at:new Date().toLocaleString('ja-JP'), val:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.v])), got:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.why])), pos:Object.fromEntries(Object.entries(res.got).filter(([k, o]) => k[0] !== '_' && o.at).map(([k, o]) => [k, o.at])), warn:res.warn, n:res.noz.length, volWhy:res.got._volWhy ? res.got._volWhy.why : ''};
-    CUR.cx_checked = false; save(); renderStep();
+    CUR.cx_checked = false; save(); STEP = 1; renderStep();
     DXF_TXT[CUR.seiban] = txt; openCfm();
   };
   rd.readAsArrayBuffer(file);
@@ -3045,13 +3054,12 @@ function stepDetail(){
 
 
 function stepZu(){
-  if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[CUR.seiban] || cxBlank())); CUR.cx_init = true; save(); }
+  ensureCx();
   try { cxResultHtml.chkKeys = new Set([...(runCalc(CUR).chk || []), ...pdfCompare(CUR)].map(c => c.k)); } catch(e){}
-  return `${dxfReportHtml()}<div class="card"><h2>図面で確認 <span class="tag ${CUR.cx_checked ? 'okk' : 'need'}">${CUR.cx_checked ? '確認ずみ' : '要確認'}</span></h2>
-    <p class="lead">① DXFを読み込む　→　② 「図面で確認」で、読み込みミスが出やすい所を図面（PDF）と見比べて確かめる　→　③ 決定。決定すると、次の「構造計算」に進みます。</p>
-    <div class="dxfbtn"><label class="btn" style="cursor:pointer">図面（DXF）を読み込む<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0])"></label><span class="note" style="margin:0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルを選ぶと、仕様欄・ノズル表などの値が自動で入ります。</span></div>
-    <div class="dxfbtn"><button class="btn primary" onclick="openCfm()">図面で確認する（PDFとDXFを並べる）</button><span class="note" style="margin:0">${esc(cfmStateText())}</span></div>
-    ${PDF_AI ? '' : '<!--'}<div class="dxfbtn"><label class="btn" style="cursor:pointer">図面PDFで読んだ値を読み込む<input type="file" accept=".json" style="display:none" onchange="if(this.files[0]) pdfImport(this.files[0])"></label><span class="note" style="margin:0">${CUR.cx_pdf ? `読み込み済み：${esc(CUR.cx_pdf.name)}（${esc(CUR.cx_pdf.at)}）。` : '製作図面PDFをAIで読んだ結果（JSON）。'}</span></div>${PDF_AI ? '' : '-->'}
+  return `<div class="card"><h2>図面確認 <span class="tag ${CUR.cx_checked ? 'okk' : 'need'}">${CUR.cx_checked ? '確認ずみ' : '要確認'}</span></h2>
+    <p class="lead">読込ミスが出やすい所を、図面（PDF）と見比べて確かめます。決定すると、次の「数値確認」に進みます。${CUR.cx_from ? '' : '<b>先に「1 基本情報」でDXFを読み込んでください。</b>'}</p>
+    <div class="dxfbtn"><button class="btn primary" onclick="openCfm()">図面確認を始める（PDFとDXFを並べる）</button><span class="note" style="margin:0">${esc(cfmStateText())}</span></div>
+    ${PDF_AI ? '' : '<!--'}<div class="dxfbtn"><label class="btn" style="cursor:pointer">図面PDFで読んだ値を読み込む<input type="file" accept=".json" style="display:none" onchange="if(this.files[0]) pdfImport(this.files[0])"></label></div>${PDF_AI ? '' : '-->'}
     <div id="cxConfirm">${cxConfirmHtml()}</div></div>`;
 }
 
@@ -3137,7 +3145,7 @@ function checks(){
   const ks = kyokaSuggest(); if(!kyokaUsed()) add('製造許可番号', 'warn', ks.why); else add('製造許可一覧表', 'ok', `${KYOKA[kyokaUsed()].label}（一覧表 ${KYOKA[kyokaUsed()].page} の行に○）を自動で作成`);
   if(!CUR.std_checked) add('明細書のそのほかの項目', 'warn', '熱源側の周継手は標準の「裏当て金を使用する片側溶接」。工場の要望で両側溶接にする案件（例 E37572）はステップ3で直す。溶接材料なども確認して「確認した」に✓');
   const R = runCalc(CUR);
-  add('全数値の確認', CUR.cx_resp ? 'ok' : 'warn', CUR.cx_resp ? '確認ずみ（責任は作成者）' : 'ステップ3の下の「全数値を確認しました」にチェックが要ります');
+  add('全数値の確認', CUR.cx_resp ? 'ok' : 'warn', CUR.cx_resp ? '確認ずみ（責任は作成者）' : 'ステップ3「数値確認」の下の「全数値を確認しました」にチェックが要ります');
   add('図面の値', CUR.cx_checked ? 'ok' : 'warn', CUR.cx_checked ? '確認済み' : (CUR.cx_from ? `${CUR.cx_from} のまま。ステップ2・3で図面と見比べる` : 'ステップ2で確認'));
   add('新旧規格', R.stdAuto === 'old' || R.stdAuto === 'new' ? (CUR.cx_std !== 'auto' && CUR.cx_std !== R.stdAuto ? 'warn' : 'ok') : 'warn',
     R.stdAuto === 'old' || R.stdAuto === 'new' ? `図面の水圧試験圧力から${R.stdAuto === 'old' ? '旧規格（1.5倍）' : '新規格（1.3倍）'}。計算は ${R.tblName}${CUR.cx_std !== 'auto' && CUR.cx_std !== R.stdAuto ? '　※手で別の規格に固定している' : ''}` : '図面の水圧試験圧力から規格を判定できない');
@@ -3171,7 +3179,7 @@ function step5(){
       <button class="btn" id="printSheets">申請書だけ印刷</button>
       <button class="btn" id="makeXlsx">申請書・明細書をExcelで保存</button><span class="progress" id="xlsxProg"></span>
       <button class="btn" id="makeCbXlsx">構造計算書をExcelで保存</button><span class="progress" id="cbProg"></span>
-      <span class="progress" id="pdfProg">${!CUR.cx_resp ? '「3 構造計算」の下の「全数値を確認しました」にチェックを入れると、作れます' : libs ? '要確認が残っていても作れます（下書きとして）' : 'PDFを作る部品を読み込めませんでした。インターネット接続を確認してください'}</span>
+      <span class="progress" id="pdfProg">${!CUR.cx_resp ? '「3 数値確認」の下の「全数値を確認しました」にチェックを入れると、作れます' : libs ? '要確認が残っていても作れます（下書きとして）' : 'PDFを作る部品を読み込めませんでした。インターネット接続を確認してください'}</span>
     </p></div>
    <div class="card"><h2>申請書のプレビュー</h2><div class="sheets" id="sheets">${sheetsHtml()}</div></div>
    <div class="card"><h2>製造許可一覧表のプレビュー <span class="tag auto">許可番号から作成</span></h2><div class="sheets" id="kyokaPage">${kyokaPageHtml() || '<p class="lead">製造許可番号を選ぶと、ここに一覧表が出ます（上の事務項目）。</p>'}</div></div>
@@ -3437,6 +3445,9 @@ async function makePdf(){
 }
 
 /* ===================== ウィザードの切り替え ===================== */
+document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z){ e.preventDefault(); z.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z) z.classList.remove('over'); });
+document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z){ e.preventDefault(); z.classList.remove('over'); const f = e.dataTransfer.files[0]; if(f) dxfImport(f); } });
 function renderStep(){
   if(CUR && CUR.cx_init && (STEP !== 2 || NAVSYNC)) syncFromCalc(runCalc(CUR));
   NAVSYNC = false;
@@ -3444,7 +3455,7 @@ function renderStep(){
   $('#wizBody').innerHTML = [step1, stepZu, step2, step4, step5][STEP]();
   $('#wizPrev').disabled = STEP === 0;
   $('#wizNext').textContent = STEP === STEPS.length - 1 ? '一覧に戻る' : '次へ';
-  $('#wizHint').textContent = ['生産管理の値を確認して「次へ」','DXFを読み込み、「図面で確認」で読み込みミスをつぶします','全数値を図面と見比べて確認してください（責任は作成者にあります）','指示どおりに書類を添付してください','事務項目を確認して、PDF一式を作ります'][STEP];
+  $('#wizHint').textContent = ['生産管理の値を確認し、DXFをドラッグで読み込みます','図面と見比べて、読込ミスをつぶします','全数値を確認してください（責任は作成者にあります）','指示どおりに書類を添付してください','事務項目を確認して、PDF一式を出力します'][STEP];
   $('#wizBody').scrollTop = 0;
   bindStep();
 }
