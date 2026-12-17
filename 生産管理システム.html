@@ -195,7 +195,7 @@
   .wk-tr tr.sk td.n.wk-d1 { background: #f8d0d8; } .wk-tr tr.sk td.n.wk-dC { background: #cfeff5; } .wk-tr tr.sk td.n.wk-dS { background: #fff2a8; } .wk-tr tr.sk td.n.wk-do { background: #d6efc7; }
   .wk-tr .wk-ro { font-size: 11px; }
   .wk-tr .wk-op button { font: inherit; font-size: 10px; padding: 0 4px; line-height: 16px; border: 1px solid var(--color-neutral-400); background: var(--color-bg); cursor: pointer; }
-  .wk-main { margin-bottom: 64px; } .wk-ph { min-height: 28px; box-sizing: border-box; } #wkSelbar { gap: 0; padding: 8px 16px; } #wkSelbar .ts3-bargrp, #wkSelbar button, #wkSelbar span { white-space: nowrap; } #wkSelbar .wk-bgL { flex: 0 0 auto; box-sizing: border-box; gap: 8px; } #wkSelbar .wk-bgL .ich2-selbar-clear { margin-left: auto; } #wkSelbar .wk-bgR { flex: 1 1 0; } #wkSelbar .wk-bgL.ts3-bargrp, #wkSelbar .wk-bgR.ts3-bargrp { } #wkSelbar .ts3-bargrp + .ts3-bargrp { margin-left: 0; padding-left: 0; } #wkSelbar .ich2-selbar-primary { padding: 6px 12px; } #wkSelbar .ich2-selbar-clear { padding: 6px 10px; }
+  .wk-main { margin-bottom: 64px; } .wk-ph { height: 32px; box-sizing: border-box; padding-top: 0; padding-bottom: 4px; } .wk-ph select { height: 24px; min-height: 24px !important; padding: 0 4px; } #wkSelbar { gap: 0; padding: 8px 16px; } #wkSelbar .ts3-bargrp, #wkSelbar button, #wkSelbar span { white-space: nowrap; } #wkSelbar .wk-bgL { flex: 0 0 auto; box-sizing: border-box; gap: 8px; } #wkSelbar .wk-bgL .ich2-selbar-clear { margin-left: auto; } #wkSelbar .wk-bgR { flex: 1 1 0; } #wkSelbar .wk-bgL.ts3-bargrp, #wkSelbar .wk-bgR.ts3-bargrp { } #wkSelbar .ts3-bargrp + .ts3-bargrp { margin-left: 0; padding-left: 0; } #wkSelbar .ich2-selbar-primary { padding: 6px 12px; } #wkSelbar .ich2-selbar-clear { padding: 6px 10px; }
   .wk-tr tbody tr.sel, .wk-tl tbody tr.sel { outline: 2px solid #1f5fd1; outline-offset: -2px; }
   .wk-tr tbody tr[data-k] { cursor: pointer; } .wk-tr tr.sel td { background: #b9d4ff; } .wk-tr tr.sel td.g.m4 { background: #404040; } .wk-tr tr.sel td.g.m5 { background: #bfbfbf; }
   .wk-tr td input[type=checkbox] { margin: 0; vertical-align: middle; } .wk-tr td.bk { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2085,7 +2085,6 @@
         <button type="button" id="wkNext">次の週 ▶</button>
         <button type="button" id="wkNow">いま作る週</button>
         <span id="wkCount" class="wk-cnt"></span>
-        <label class="ich2-sort-label">島倉分の並び順<select class="input" id="wkSortSel"><option value="dept">部署順</option><option value="kan">検完順</option><option value="no">製造番号順</option><option value="manual" hidden>つかんだ順</option></select></label>
         
       </div>
       <div class="wk-info" id="wkSheetInfo"></div>
@@ -2101,7 +2100,7 @@
           <div class="wk-note">チェック(行をクリック。Shiftで範囲、Ctrlで1行ずつ)した行が、今週に入ります。島倉分は一覧から自動で載るので、ここでは選びません。</div>
         </div>
         <div class="wk-right">
-          <div class="wk-ph"><b>今週</b> <span id="wkSaveMsg" class="wk-cnt"></span><span class="wk-sp"></span></div>
+          <div class="wk-ph"><b>今週</b> <span id="wkSaveMsg" class="wk-cnt"></span><label class="ich2-sort-label" style="margin-left:14px">島倉分の並び順<select class="input" id="wkSortSel" style="min-height:24px;width:100px"><option value="dept">部署</option><option value="kan">検完</option><option value="no">製造番号</option><option value="manual" hidden>つかんだ順</option></select></label><span class="wk-sp"></span></div>
           <div class="wk-tblwrap"><table class="wk-tbl wk-tr" id="wkTr">
             <colgroup id="wkCg"></colgroup>
             <thead id="wkThead"></thead>
