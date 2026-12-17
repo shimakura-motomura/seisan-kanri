@@ -176,7 +176,7 @@
   .wk-tbl tr.empty td { color: #888; text-align: center; padding: 24px; }
   .wk-note { font-size: 11px; color: #666; margin-top: 8px; }
   .wk-main { display: flex; gap: 12px; align-items: flex-start; }
-  .wk-left { flex: 0 0 400px; min-width: 0; } .wk-right { flex: 1 1 0; min-width: 0; }
+  .wk-left { flex: 0 0 506px; min-width: 0; } .wk-right { flex: 1 1 0; min-width: 0; }
   .wk-ph { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px; font-size: 13px; }
   .wk-ph button { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--color-neutral-400); background: var(--color-bg); cursor: pointer; }
   .wk-ph button:hover:not(:disabled) { background: var(--color-neutral-200); }
@@ -195,10 +195,11 @@
   .wk-tr tr.sk td.n.wk-d1 { background: #f8d0d8; } .wk-tr tr.sk td.n.wk-dC { background: #cfeff5; } .wk-tr tr.sk td.n.wk-dS { background: #fff2a8; } .wk-tr tr.sk td.n.wk-do { background: #d6efc7; }
   .wk-tr .wk-ro { font-size: 11px; }
   .wk-tr .wk-op button { font: inherit; font-size: 10px; padding: 0 4px; line-height: 16px; border: 1px solid var(--color-neutral-400); background: var(--color-bg); cursor: pointer; }
-  .wk-main { margin-bottom: 64px; } .wk-ph { min-height: 28px; box-sizing: border-box; } #wkSelbar { gap: 0; padding: 8px 16px; } #wkSelbar .ts3-bargrp, #wkSelbar button, #wkSelbar span { white-space: nowrap; } #wkSelbar .wk-bgL { flex: 0 0 452px; gap: 8px; } #wkSelbar .wk-bgL .ich2-selbar-clear { margin-left: auto; } #wkSelbar .wk-bgR { flex: 1 1 0; margin-left: 12px; } #wkSelbar .wk-bgL.ts3-bargrp, #wkSelbar .wk-bgR.ts3-bargrp { } #wkSelbar .ts3-bargrp + .ts3-bargrp { margin-left: 12px; padding-left: 12px; } #wkSelbar .ich2-selbar-primary { padding: 6px 12px; } #wkSelbar .ich2-selbar-clear { padding: 6px 10px; }
+  .wk-main { margin-bottom: 64px; } .wk-ph { min-height: 28px; box-sizing: border-box; } #wkSelbar { gap: 0; padding: 8px 16px; } #wkSelbar .ts3-bargrp, #wkSelbar button, #wkSelbar span { white-space: nowrap; } #wkSelbar .wk-bgL { flex: 0 0 auto; box-sizing: border-box; gap: 8px; } #wkSelbar .wk-bgL .ich2-selbar-clear { margin-left: auto; } #wkSelbar .wk-bgR { flex: 1 1 0; } #wkSelbar .wk-bgL.ts3-bargrp, #wkSelbar .wk-bgR.ts3-bargrp { } #wkSelbar .ts3-bargrp + .ts3-bargrp { margin-left: 0; padding-left: 0; } #wkSelbar .ich2-selbar-primary { padding: 6px 12px; } #wkSelbar .ich2-selbar-clear { padding: 6px 10px; }
   .wk-tr tbody tr[data-k] { cursor: pointer; } .wk-tr tr.sel td { background: #fff3c4; } .wk-tr tr.sel td.g.m4 { background: #404040; } .wk-tr tr.sel td.g.m5 { background: #bfbfbf; }
   .wk-tr td input[type=checkbox] { margin: 0; vertical-align: middle; } .wk-tr td.bk { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .wk-edb { gap: 8px; padding: 12px 16px; } .wk-edb label { display: grid; grid-template-columns: 76px 1fr; align-items: center; font-size: 12px; } .wk-edb input, .wk-edb select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--color-neutral-400); background: #fff; min-width: 0; } .wk-edb input:disabled, .wk-edb select:disabled { background: #eee; color: #666; }
+  .wk-tl tbody td.wk-d1 { background: #f8d0d8; } .wk-tl tbody td.wk-dC { background: #cfeff5; } .wk-tl tbody td.wk-dS { background: #fff2a8; } .wk-tl tbody td.wk-do { background: #d6efc7; } .wk-tl tbody tr.auto td.wk-d1, .wk-tl tbody tr.auto td.wk-dC, .wk-tl tbody tr.auto td.wk-dS, .wk-tl tbody tr.auto td.wk-do { opacity: .55; }
   .wk-tr tbody td.wk-d1 { background: #f8d0d8; } .wk-tr tbody td.wk-dC { background: #cfeff5; } .wk-tr tbody td.wk-dS { background: #fff2a8; } .wk-tr tbody td.wk-do { background: #d6efc7; }
   .wk-tr td.wk-hd { cursor: grab; } .wk-tr tr.dragging { opacity: .4; } .wk-tr tr.dragover td { box-shadow: inset 0 2px #1f5fbf; }
   #wkMenu { display: none; position: fixed; z-index: 9999; background: #fff; border: 1px solid #888; box-shadow: 0 3px 10px rgba(0,0,0,.25); padding: 2px; }
@@ -2088,8 +2089,8 @@
         <div class="wk-left">
           <div class="wk-ph"><b>先週</b> <span id="wkPrevTitle" class="wk-cnt"></span></div>
           <div class="wk-tblwrap"><table class="wk-tbl wk-tl">
-            <colgroup><col style="width:24px"><col style="width:30px"><col style="width:78px"><col style="width:130px"><col style="width:110px"></colgroup>
-            <thead><tr><th></th><th>№</th><th>製造番号</th><th>工事名</th><th>品名</th></tr></thead>
+            <colgroup><col style="width:24px"><col style="width:30px"><col style="width:80px"><col style="width:150px"><col style="width:130px"><col style="width:90px"></colgroup>
+            <thead><tr><th></th><th>№</th><th>製造番号</th><th>工事名</th><th>品名</th><th>寸法</th></tr></thead>
             <tbody id="wkLBody"></tbody>
           </table></div>
           <div class="wk-note">チェック(行をクリック。Shiftで範囲、Ctrlで1行ずつ)した行が、今週に入ります。島倉分は一覧から自動で載るので、ここでは選びません。</div>
@@ -4388,8 +4389,16 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     wkState.saving = false; btn.disabled = false;
   }
   window.addEventListener("beforeunload", e => { if (wkState.saving || wkState.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  function wkAlignBar() {   // フッターの左右の仕切りを、表の左右の仕切りに合わせる
+    const L = document.querySelector("#screen-wkhyo .wk-left"), R = document.querySelector("#screen-wkhyo .wk-right"), bar = document.getElementById("wkSelbar"), gl = bar && bar.querySelector(".wk-bgL"), gr = bar && bar.querySelector(".wk-bgR");
+    if (!L || !R || !gl || !L.offsetWidth) return;
+    const a = L.getBoundingClientRect(), b = R.getBoundingClientRect(), mid = (a.right + b.left) / 2;
+    bar.style.paddingLeft = a.left + "px"; gl.style.width = (mid - a.left) + "px"; gl.style.paddingRight = "12px"; gr.style.paddingLeft = "12px"; gr.style.borderLeft = "1px solid var(--color-neutral-600)";
+  }
+  window.addEventListener("resize", () => wkAlignBar());
   function wkRender() {
     const mon = wkState.mon; if (!mon) return;
+    setTimeout(wkAlignBar, 0);
     const kanDay = wkKanDay(mon), chaku = wkChaku(mon), saku = wkSakusei(chaku), reiwa = saku.getFullYear() - 2018, key = wkKey(mon);
     document.getElementById("wkTitle").textContent = String(kanDay.getMonth() + 1).padStart(2, "0") + String(kanDay.getDate()).padStart(2, "0") + "　検完 " + wkMdw(kanDay) + " の週";
     document.getElementById("wkSheetInfo").innerHTML = "着手日 <b>" + wkMdw(chaku) + "</b>　／　作成日 令和" + reiwa + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日(" + WK_WD[saku.getDay()] + ")　／　検完の週 " + wkMd(mon) + "(月)〜" + wkMd(ktAdd(mon, 6)) + "(日)" + (wkState.err ? '　<span class="off">' + wkState.err + "</span>" : "");
@@ -4407,8 +4416,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const p = wkPrevRows(), pk = wkPrevKey();
     document.getElementById("wkPrevTitle").textContent = pk ? pk.slice(5).replace("/", "") + "の工程表(" + p.length + "行)" : "(保存された先週の工程表がありません)";
     document.getElementById("wkLBody").innerHTML = p.length ? p.map((r, i) =>
-      '<tr data-i="' + i + '" class="' + (r.kind === "島倉" ? "auto" : (wkState.sel.has(i) ? "sel" : "")) + '"><td>' + (r.kind === "島倉" ? "" : '<input type="checkbox" tabindex="-1" ' + (wkState.sel.has(i) ? "checked" : "") + ">") + '</td><td class="n ' + wkCls(r.dept) + '">' + r.n + "</td><td>" + hkEsc(r.no) + '</td><td title="' + hkEsc(r.site) + '">' + hkEsc(r.site) + '</td><td title="' + hkEsc(r.item) + '">' + hkEsc(r.item) + "</td></tr>").join("")
-      : '<tr class="empty"><td colspan="5">' + (wkState.saved ? "先週の工程表はありません" : "読み込み中...") + "</td></tr>";
+      '<tr data-i="' + i + '" class="' + (r.kind === "島倉" ? "auto" : (wkState.sel.has(i) ? "sel" : "")) + '"><td>' + (r.kind === "島倉" ? "" : '<input type="checkbox" tabindex="-1" ' + (wkState.sel.has(i) ? "checked" : "") + ">") + '</td><td class="n">' + r.n + "</td><td>" + hkEsc(r.no) + '</td><td class="' + wkCls(r.dept) + '" title="' + hkEsc(r.site) + '">' + hkEsc(r.site) + '</td><td class="' + wkCls(r.dept) + '" title="' + hkEsc(r.item) + '">' + hkEsc(r.item) + '</td><td class="' + wkCls(r.dept) + '" title="' + hkEsc(r.size) + '">' + hkEsc(r.size) + "</td></tr>").join("")
+      : '<tr class="empty"><td colspan="6">' + (wkState.saved ? "先週の工程表はありません" : "読み込み中...") + "</td></tr>";
     // 右: 今週
     const days = wkDays(), kdk = wkMd(wkKanDay(mon));
     const W = [24, 30, 92, 56, 160, 124, 140, 50], GW = 17;
