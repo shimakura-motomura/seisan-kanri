@@ -4476,7 +4476,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const mon = wkState.mon; if (!mon) return;
     setTimeout(wkAlignBar, 0);
     const kanDay = wkKanDay(mon), chaku = wkChaku(mon), saku = wkSakusei(chaku), reiwa = saku.getFullYear() - 2018, key = wkKey(mon);
-    document.getElementById("wkTitle").textContent = String(kanDay.getMonth() + 1).padStart(2, "0") + String(kanDay.getDate()).padStart(2, "0") + "　検完 " + wkMdw(kanDay) + " の週";
+    document.getElementById("wkTitle").textContent = kanDay.getFullYear() + "/" + (kanDay.getMonth() + 1) + "/" + kanDay.getDate();
     document.getElementById("wkSheetInfo").innerHTML = "着手日 <b>" + wkMdw(chaku) + "</b>　／　作成日 令和" + reiwa + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日(" + WK_WD[saku.getDay()] + ")　／　検完の週 " + wkMd(mon) + "(月)〜" + wkMd(ktAdd(mon, 6)) + "(日)" + (wkState.err ? '　<span class="off">' + wkState.err + "</span>" : "");
     if (wkState.saved && wkState.key !== key) {   // 週が変わった(または読み直し): 保存済みの内容を編集用に取り込む
       wkState.key = key; wkState.sel = new Set(); wkState.anchor = -1; wkState.rsel = new Set(); wkState.bikoOv = {}; wkState.legacy = {}; wkState.skOff = new Set(); wkState.skOrder = null; wkState.skMode = "dept"; wkState.skAdd = new Set();
@@ -4501,7 +4501,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const W = [24, 30, 92, 56, 160, 124, 140, 50], GW = 17;
     document.getElementById("wkCg").innerHTML = W.concat(days.map(() => GW), [180]).map(w => '<col style="width:' + w + 'px">').join("");
     document.getElementById("wkTr").style.minWidth = (W.reduce((a, b) => a + b, 0) + GW * 19 + 180) + "px";
-    document.getElementById("wkThead").innerHTML = "<tr><th></th><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th>" + days.map(d => '<th class="g' + (wkIsHol(d) ? " h" : "") + (wkMd(d) === kdk ? " k" : "") + '" title="' + wkMdw(d) + '"><span class="mo">' + (d.getDate() === 1 || d === days[0] ? (d.getMonth() + 1) + "月" : "&nbsp;") + "</span>" + d.getDate() + "</th>").join("") + "<th>備考</th></tr>" + '<tr class="vl"><th colspan="9"></th>' + days.map((d, i) => '<th class="g">' + (i === 9 ? "受<br>検" : i === 8 ? "消<br>検" : "") + "</th>").join("") + "<th></th></tr>";
+    document.getElementById("wkThead").innerHTML = "<tr><th></th><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th>" + days.map(d => '<th class="g' + (wkIsHol(d) ? " h" : "") + (wkMd(d) === kdk ? " k" : "") + '" title="' + wkMdw(d) + '"><span class="mo">' + (d.getDate() === 1 || d === days[0] ? (d.getMonth() + 1) + "月" : "&nbsp;") + "</span>" + d.getDate() + "</th>").join("") + "<th>備考</th></tr>" + '<tr class="vl"><th colspan="8"></th>' + days.map((d, i) => '<th class="g">' + (i === 9 ? "受<br>検" : i === 8 ? "消<br>検" : "") + "</th>").join("") + "<th></th></tr>";
     const gcells = (sched, i) => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return '<td class="g' + (wkIsHol(d) ? " h" : "") + (k === kdk ? " k" : "") + (m === "■" ? " m4" : m === "灰" ? " m5" : "") + '"' + (i == null ? "" : ' data-i="' + i + '" data-d="' + k + '"') + ">" + (m === "■" || m === "灰" ? "" : m) + "</td>"; }).join(""); };
     const ro = v => '<span class="wk-ro" title="' + hkEsc(v) + '">' + hkEsc(v) + "</span>";
     const valid = new Set(sk.map((_, i) => "s" + i).concat(wkState.mine.map((_, i) => "m" + i)));
