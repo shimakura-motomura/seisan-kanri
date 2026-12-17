@@ -4361,7 +4361,12 @@
     const rowH = a4 ? Math.min(5.4, avail4 / total) : Math.min(6.3, avail3 / total), fz = Math.min(1, rowH / 6.3 * 1.2);
     const W = [6.4, 19.3, 18.4, 56.6, 22.2, 33, 9.5], GW = 5.14, bikoW = 281 - W.reduce((a, b) => a + b, 0) - GW * 19;
     // 文字の大きさ: 枠に入る大きさに自動で小さくする
-    const fit = (t, wmm, base) => { let u = 0; String(t || "").split("").forEach(ch => { u += /[ -~]/.test(ch) ? 0.62 : /[｡-ﾟ]/.test(ch) ? 0.55 : 1.04; }); return Math.max(4.5, Math.min(base, (wmm - 2.4) / (Math.max(u, 1) * 0.3528))).toFixed(1); };
+    const cvx = document.createElement("canvas").getContext("2d"); cvx.font = '700 100px "ＭＳ Ｐゴシック","MS PGothic","MS Gothic","Noto Sans JP",sans-serif';
+    const fit = (t, wmm, base) => {   // 実際の字体で文字の幅をはかり、枠(左右の余白つき)に入る大きさにする。入る場合は元の大きさのまま
+      const em = cvx.measureText(String(t || "")).width / 100;   // 1pt あたりの幅の倍率
+      const sz = (wmm - 2.6) / (Math.max(em, 0.3) * 0.3528) * 0.96;
+      return Math.max(4.5, Math.min(base, sz)).toFixed(1);
+    };
     const cg = "<colgroup>" + W.map(w => '<col style="width:' + w + 'mm">').join("") + days.map(() => '<col style="width:' + GW + 'mm">').join("") + '<col style="width:' + bikoW.toFixed(1) + 'mm"></colgroup>';
     const hcol = d => { const key = d.getMonth() + 1 + "/" + d.getDate(); const longH = ktHolidays(d.getFullYear() - 1, d.getFullYear() + 1).some(x => d >= x.a && d <= x.b); const red = d.getDay() === 0 || ktJpHolidays(d.getFullYear())[key] || longH; return red ? "#ff0000" : d.getDay() === 6 ? "#0090ff" : "#000"; };
     const mo = days.map((d, i) => "<td class='mo' colspan='1'>" + (i === 0 || d.getDate() === 1 ? (d.getMonth() + 1) + "月" : "") + "</td>").join("");
