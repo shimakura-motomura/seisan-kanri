@@ -572,9 +572,9 @@ function step1(){
       <label class="fld" style="flex:0 1 200px"><span>受検希望日（＝検査日）</span><input data-k="d_juken" type="date" class="auto" value="${esc(CUR.d_juken)}"></label>
     </div>
     <p class="note">${lim ? `協会への提出期限は受検希望日の30日前、<b>${lim}</b> です。${late ? '<span class="st warn">今日はもう期限を過ぎています</span>' : ''}` : ''}</p></div>
-   ${dxfReportHtml()}<div class="card"><h2>図面（DXF）の読込 <span class="tag ${CUR.cx_dxf_name || CUR.cx_from ? 'okk' : 'need'}">${CUR.cx_from ? '読込ずみ' : '未読込'}</span></h2>
+   ${dxfReportHtml()}<div class="card"><h2>図面（DXF）の読込 <span class="tag ${CUR.cx_dxf ? 'okk' : 'need'}">${CUR.cx_dxf ? '読込ずみ' : '未読込'}</span></h2>
     <label class="dz" id="dxfDrop"><b>ここにDXFファイルをドラッグ</b>（または、クリックして選ぶ）<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0])"></label>
-    <p class="note" style="margin:6px 0 0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルです。読み込むと、仕様欄・ノズル表などの値が自動で入り、読込ミスが出やすい所の「図面確認」が始まります。${CUR.cx_from ? `（読込ずみ：${esc(CUR.cx_from)}）` : ''}</p></div>`;
+    <p class="note" style="margin:6px 0 0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルです。読み込むと、仕様欄・ノズル表などの値が自動で入り、読込ミスが出やすい所の「図面確認」が始まります。${CUR.cx_dxf ? `（読込ずみ：${esc(CUR.cx_dxf.name)}）` : ''}</p></div>`;
 }
 
 /* ===================== 計算エンジン（calc.js） ===================== */
@@ -3057,7 +3057,7 @@ function stepZu(){
   ensureCx();
   try { cxResultHtml.chkKeys = new Set([...(runCalc(CUR).chk || []), ...pdfCompare(CUR)].map(c => c.k)); } catch(e){}
   return `<div class="card"><h2>図面確認 <span class="tag ${CUR.cx_checked ? 'okk' : 'need'}">${CUR.cx_checked ? '確認ずみ' : '要確認'}</span></h2>
-    <p class="lead">読込ミスが出やすい所を、図面（PDF）と見比べて確かめます。決定すると、次の「数値確認」に進みます。${CUR.cx_from ? '' : '<b>先に「1 基本情報」でDXFを読み込んでください。</b>'}</p>
+    <p class="lead">読込ミスが出やすい所を、図面（PDF）と見比べて確かめます。決定すると、次の「数値確認」に進みます。${CUR.cx_dxf ? '' : '<b>先に「1 基本情報」でDXFを読み込んでください。</b>'}</p>
     <div class="dxfbtn"><button class="btn primary" onclick="openCfm()">図面確認を始める（PDFとDXFを並べる）</button><span class="note" style="margin:0">${esc(cfmStateText())}</span></div>
     ${PDF_AI ? '' : '<!--'}<div class="dxfbtn"><label class="btn" style="cursor:pointer">図面PDFで読んだ値を読み込む<input type="file" accept=".json" style="display:none" onchange="if(this.files[0]) pdfImport(this.files[0])"></label></div>${PDF_AI ? '' : '-->'}
     <div id="cxConfirm">${cxConfirmHtml()}</div></div>`;
