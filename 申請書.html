@@ -405,13 +405,13 @@ async function mirrorLoad(){
   try {
     const rows = await skSheet('製作手配一覧'); if(!rows) throw new Error('「製作手配一覧」シートがありません');
     const H = rows[0].map(h => String(h).trim()), ix = n => H.indexOf(n);
-    const i = {sb:ix('製造番号'), genba:ix('現場名'), koji:ix('工事名（正式）'), hin:ix('品名'), sun:ix('寸法'), mat:ix('材質'), zu:ix('図'), ship:ix('出荷日'), kensa:Math.max(ix('検査日'), ix('受検日'), ix('受検希望日')), noki:ix('納期')};
+    const i = {sb:ix('製造番号'), genba:ix('現場名'), koji:ix('工事名（正式）'), hin:ix('品名'), sun:ix('寸法'), mat:ix('材質'), zu:ix('図'), ship:ix('出荷日'), kensa:Math.max(ix('検査日'), ix('受検日'), ix('受検希望日')), noki:ix('納期'), ku:ix('区')};
     if(i.sb < 0) throw new Error('製作手配一覧に「製造番号」の列がありません');
     const g = (r, k) => i[k] >= 0 ? String(r[i[k]] ?? '').trim() : '';
     const list = rows.slice(1).filter(r => g(r, 'sb')).map(r => ({
       seiban:g(r, 'sb'), koji:g(r, 'koji') || g(r, 'genba'), genba:g(r, 'genba'), kojiSei:!!g(r, 'koji'), hinmei:g(r, 'hin'), sunpo:g(r, 'sun'), mat:g(r, 'mat'),
       kensa:skYmd(g(r, 'kensa')), noki:skYmd(g(r, 'noki')), zumen:g(r, 'zu'), fileId:skFileId(g(r, 'zu')), shipped:!!g(r, 'ship'),
-      kubun:SK_TYPES.test(g(r, 'hin').normalize('NFKC')) ? '一圧' : '', zuban:''}));   // 品名は略称・半角カナのことがある（ｽﾄﾚｰｼﾞﾀﾝｸ）ので、全角にそろえてから見る
+      kubun:({'外':'適用外','一':'一圧','二':'二圧','小':'小型','消':'消防'})[g(r, 'ku').charAt(0)] || '', zuban:''}));   // 品名は略称・半角カナのことがある（ｽﾄﾚｰｼﾞﾀﾝｸ）ので、全角にそろえてから見る
     const keep = CASES.filter(c => !c.fromSheet && !list.some(x => x.seiban === c.seiban)).map(c => Object.assign(c, {sample:true}));   // 開発用の見本（公開版にはない）
     list.forEach(c => c.fromSheet = true);
     CASES.length = 0; list.forEach(c => CASES.push(c)); keep.forEach(c => CASES.push(c));
