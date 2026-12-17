@@ -218,6 +218,12 @@ button,input,select,textarea{font-family:inherit}
 .dz{display:block;border:2px dashed #b9c6dc;border-radius:12px;background:#f5f8fd;padding:22px 16px;text-align:center;cursor:pointer;color:var(--sub);transition:background .15s,border-color .15s}
 .dz:hover,.dz.over{background:#e8f0fc;border-color:var(--acc)}
 .dz b{color:var(--ink)}
+.svwarn{background:#fff3e0;border:1px solid #f0c27a;border-radius:8px;padding:8px 12px;margin:8px 0;color:#7a4a00}
+table.grid th{white-space:nowrap;padding:6px 4px;font-size:12px}
+table.grid td{padding:3px 2px}
+.grid input,.grid select{padding:5px 4px;font-size:13px;min-width:0}
+.grid select{padding-right:0}
+.st.ng{background:#fde8e6;color:#b42318;font-weight:700;border:1px solid #f1b3ad}
 </style>
 </head>
 <body>
@@ -405,7 +411,7 @@ async function mirrorLoad(){
   try {
     const rows = await skSheet('製作手配一覧'); if(!rows) throw new Error('「製作手配一覧」シートがありません');
     const H = rows[0].map(h => String(h).trim()), ix = n => H.indexOf(n);
-    const i = {sb:ix('製造番号'), genba:ix('現場名'), koji:ix('工事名（正式）'), hin:ix('品名'), sun:ix('寸法'), mat:ix('材質'), zu:ix('図'), ship:ix('出荷日'), kensa:Math.max(ix('検査日'), ix('受検日'), ix('受検希望日')), noki:ix('納期'), ku:ix('区')};
+    const i = {sb:ix('製造番号'), genba:ix('現場名'), koji:ix('工事名（正式）'), hin:ix('品名'), sun:ix('寸法'), mat:ix('材質'), zu:ix('図'), ship:ix('出荷日'), kensa:Math.max(ix('検査日'), ix('検完'), ix('受検日'), ix('受検希望日')), noki:ix('納期'), ku:ix('区')};
     if(i.sb < 0) throw new Error('製作手配一覧に「製造番号」の列がありません');
     const g = (r, k) => i[k] >= 0 ? String(r[i[k]] ?? '').trim() : '';
     const list = rows.slice(1).filter(r => g(r, 'sb')).map(r => ({
@@ -483,6 +489,7 @@ function renderList(){
 /* ===================== 案件データ ===================== */
 let CUR = null, STEP = 0;
 const STEPS = ['1 基本情報','2 図面確認','3 数値確認','4 添付','5 出力'];
+let LASTSTEP = -1;   // 同じ画面の中で描き直すときは、スクロールの位置を保つ
 let NAVSYNC = false;   // 画面を移ったとき、構造計算の画面でも一度だけ計算から明細書の値を入れ直す
 function shuruiFrom(h){
   h = String(h || '').normalize('NFKC');
@@ -509,6 +516,7 @@ function newCase(c){
   return d;
 }
 function openCase(seiban){
+  LASTSTEP = -1;
   const c = CASES.find(x => x.seiban === seiban);
   if(!S.cases[seiban]) S.cases[seiban] = newCase(c);
   CUR = S.cases[seiban]; CUR._sample = !!c.sample; if(c.fileId) CUR.fileId = c.fileId;
@@ -1328,17 +1336,18 @@ function step2(){
       <div class="fields" style="margin-top:8px">${cxIn('cx_co_mat','コイル 材料','140px',{list:'dl-cxmat'})}${cxIn('cx_co_Do','管外径','90px')}${cxIn('cx_co_t','管厚さ','90px')}${cxIn('cx_co_R','曲げ半径R','100px')}${cxIn('cx_co_L','外圧の設計長さL（mm）空欄＝50×Do','250px')}${cxIn('cx_co_t1','外圧の仮定板厚t1（空欄＝1.5）','220px')}${cxIn('cx_T','設計温度（高温水のとき）','190px')}</div>
     </details>
     <details open><summary>ノズル表（図面のとおり）</summary>
-      ${cxArr('cx_noz',[['no','No','70px'],['name','名称',''],['A','口径A','70px'],['side','側','90px',['被加熱','熱源']],['part','取付','70px',['胴','鏡']],['mat','ノズルネック','130px',null,'dl-cxmat'],['t','厚さ','64px'],['conn','接続','100px',['JIS10KF','JIS16KF','JIS20KF','ソケット']],['fmat','フランジ材料','100px'],['blind','閉止','70px',['','閉止']],['te','強め材 厚さ','80px'],['pw','強め材 幅','80px'],['pmat','強め材 材料','110px',null,'dl-cxmat']])}
+      ${cxArr('cx_noz',[['no','No','54px'],['name','名称','112px'],['A','口径A','54px'],['side','側','76px',['被加熱','熱源']],['part','取付','56px',['胴','鏡']],['mat','ノズルネック','118px',null,'dl-cxmat'],['t','厚さ','52px'],['conn','接続','96px',['JIS10KF','JIS16KF','JIS20KF','ソケット']],['fmat','フランジ材料','90px'],['blind','閉止','62px',['','閉止']],['te','強め厚','54px'],['pw','強め幅','54px'],['pmat','強め材料','78px',null,'dl-cxmat']])}
       ${neckNoteHtml()}
       <p class="note">強め材：ノズルまわりの当て板。幅は片側（外径＝管外径＋幅×2）。穴の補強の tr は継手効率を入れない（η＝1。管理検査課 2026-12-10 回答）。</p>
     </details>
     <details><summary>本体フランジ</summary>
-      ${cxArr('cx_bf',[['side','側','90px',['被加熱','熱源']],['name','名称',''],['A','呼び径A','80px'],['std','規格','100px',['JIS10K','JIS16K','JIS20K','規格外']],['type','種類','130px'],['mat','材料','100px']])}
-      ${(CUR.cx_bf || []).some(f => f.std === '規格外') ? `<p style="margin:10px 0 4px"><b>規格外フランジの寸法</b>（ルーズ形ハブ付・差込み形。単位 mm）</p>
-      ${cxArr('cx_bf',[['side','側','80px',['被加熱','熱源']],['A_o','外径A','70px'],['B','内径B','70px'],['C','ボルト円C','80px'],['g0','ハブ先端g0','80px'],['g1','ハブ背面g1','80px'],['h','ハブ長さh','80px'],['t','厚さt','64px'],['Rf','座高さ','64px'],['seat','座の外径','76px'],['gID','ガスケット内径','90px'],['gOD','ガスケット外径','90px'],['m','係数m','60px'],['y','締付圧y','64px'],['M','ボルトM','64px'],['n','本数','56px'],['bmat','ボルト材料','110px',null,'dl-cxmat']])}
+      ${cxArr('cx_bf',[['side','側','90px',['被加熱','熱源']],['name','名称','150px'],['A','呼び径A','80px'],['std','規格','100px',['JIS10K','JIS16K','JIS20K','規格外']],['type','種類','130px'],['mat','材料','100px']])}
+      ${(CUR.cx_bf || []).some(f => f.std === '規格外') ? `<p style="margin:10px 0 4px"><b>規格外フランジの寸法</b>（ルーズ形ハブ付・差込み形。単位 mm。円C＝ボルト円、g0＝ハブ先端、g1＝ハブ背面、h＝ハブ長さ、t＝厚さ、座高＝座の高さ、座径＝座の外径、ガ内径／ガ外径＝ガスケット、m＝係数、y＝締付圧、M＝ボルト径、本＝ボルト本数）</p>
+      ${cxArr('cx_bf',[['side','側','60px',['被加熱','熱源']],['A_o','外径A','58px'],['B','内径B','58px'],['C','円C','60px'],['g0','g0','54px'],['g1','g1','54px'],['h','h','54px'],['t','t','48px'],['Rf','座高','52px'],['seat','座径','60px'],['gID','ガ内径','64px'],['gOD','ガ外径','64px'],['m','m','44px'],['y','y','48px'],['M','M','48px'],['n','本','44px'],['bmat','ボルト材','86px',null,'dl-cxmat']])}
       <p class="note">ガスケット：ジョイントシート（1120）は m＝2、y＝11、厚さ3。行の追加・削除は上の表で行ってください。</p>` : ''}
     </details>
-    <details><summary>安全弁（逃し弁）</summary>
+    ${nf(CUR.cx_sv_size) != null && (blank(CUR.cx_sv_model) || nf(CUR.cx_sv_S) == null) ? '<p class="svwarn"><b>安全弁：弁のメーカー・型式と流出面積Sが未入力です。</b>下の「安全弁（逃し弁）」に入力してください（弁は客先が選定。カタログは営業から入手し、4 添付に付けます）。</p>' : ''}
+    <details${nf(CUR.cx_sv_size) != null && (blank(CUR.cx_sv_model) || nf(CUR.cx_sv_S) == null) ? ' open' : ''}><summary>安全弁（逃し弁）</summary>
       <div class="fields" style="margin-top:8px">${cxIn('cx_sv_kind','種類','150px',{opts:['ばね式安全弁','逃がし弁']})}${cxIn('cx_sv_form','形式','110px',{opts:['揚程式','全量式']})}${cxIn('cx_sv_note','熱源側の書き方','160px',{opts:['64条','一次側','減圧弁']})}${cxIn('cx_sv_model','型式・メーカー','180px')}${cxIn('cx_sv_size','呼び径 A','90px')}${cxIn('cx_sv_kW','交換熱量 kW','120px')}${cxIn('cx_sv_Tw','温水出口温度 ℃','120px')}${cxIn('cx_sv_S','弁の吹出し面積 mm²','150px')}${cxIn('cx_sv_alpha','吹出し係数α','110px')}${cxIn('cx_sv_kappa','修正係数κ（空欄＝Δt100℃以上で0.75）','260px')}${cxIn('cx_sv_gamma','比重量γ','90px')}${cxIn('cx_sv_h1','蒸気のエンタルピ h1','150px')}</div>
     </details>
     <details><summary>水圧試験の部材（材料から許容応力を自動で引く）</summary>
@@ -1748,7 +1757,7 @@ function cxConfirmList(R){
   ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので|の取付け位置（胴か鏡か）を図面で確かめてください|は鏡に付いていると図面から判断しました/.test(w)).forEach(w => {
     if(KIME_RE.test(w)) kime.push(w.replace(/\s*図面で確かめてください。?/g, '').trim()); else L.push({lv:2, tag:'図面', msg:w}); });
   if(kime.length) L.push({lv:5, tag:'決め事', msg:'図面に書いていないので、決まりどおりにしたこと：' + kime.join(' ／ '), items:kime});
-  (R.err || []).forEach(w => L.push({lv:3, tag:'計算', msg:w}));
+  (R.err || []).filter(w => !/^安全弁：弁のメーカー・型式と流出面積S/.test(w)).forEach(w => L.push({lv:3, tag:'計算', msg:w}));   // 安全弁の型式・Sは図面と見比べる項目ではないので、図面確認には出さない（数値確認の計算結果に出る）
   L.forEach(x => { let h = 0; for(const ch of x.tag + x.msg) h = (h * 31 + ch.charCodeAt(0)) | 0; x.id = 'a' + (h >>> 0).toString(36); });
   return L;
 }
@@ -1767,7 +1776,7 @@ function cxResultHtml(){
   const R = runCalc(CUR); syncFromCalc(R); save();
   cxResultHtml.chkKeys = new Set([...(R.chk || []), ...pdfCompare(CUR)].map(c => c.k));
   const stdTxt = {old:'旧規格（水圧1.5倍）', new:'新規格（水圧1.3倍）', x:'判定できない（1.5倍でも1.3倍でもない）'}[R.stdAuto] || '図面の水圧試験圧力が未入力';
-  const it = R.items.map(x => `<tr><td>${esc(x.grp)}</td><td>${esc(x.name)}</td><td class="r">${x.tc == null ? '-' : +Number(x.tc).toFixed(2)}</td><td class="r">${x.t == null ? '-' : esc(x.t)}</td><td>${x.ok == null ? '' : `<span class="st ${x.ok ? 'ok' : 'warn'}">${x.ok ? 'OK' : 'NG'}</span>`}</td></tr>`).join('');
+  const it = R.items.map(x => `<tr><td>${esc(x.grp)}</td><td>${esc(x.name)}</td><td class="r">${x.tc == null ? '-' : +Number(x.tc).toFixed(2)}</td><td class="r">${x.t == null ? '-' : esc(x.t)}</td><td>${x.ok == null ? '' : `<span class="st ${x.ok ? 'ok' : 'ng'}">${x.ok ? 'OK' : 'NG'}</span>`}</td></tr>`).join('');
   const hy = ['hi','src'].map(s => { const h = R.hyd[s]; if(!h) return ''; const same = h.drawing != null && Math.abs(h.adopt - h.drawing) < 0.005;
     return `<tr><td>水圧</td><td>${s==='hi'?'被加熱':'熱源'}側 試験圧力</td><td class="r">${h.adopt}</td><td class="r">図面 ${h.drawing ?? '-'}</td><td><span class="st ${same ? 'ok' : 'warn'}">${same ? '一致' : '不一致'}</span></td></tr>`; }).join('');
   const vo = ['hi','src'].map(s => { const v = R.vol[s]; return `<tr><td>容量</td><td>${s==='hi'?'被加熱':'熱源'}側 内容積 m³</td><td class="r">${v.total ?? '-'}</td><td></td><td>${v.miss.length ? `<span class="st warn">未入力 ${v.miss.length}</span>` : ''}</td></tr>`; }).join('');
@@ -2798,6 +2807,8 @@ function dxfToCx(items){
 }
 // 画面から呼ぶ：DXFファイルを読んで入力欄に入れる
 function dxfImport(file){
+  const miss = [['受検希望日（検査日）', CUR.d_juken], ['種類', CUR.shurui], ['型式', CUR.keishiki]].filter(x => blank(x[1])).map(x => x[0]);
+  if(miss.length){ alert('基本情報に未記入があります：' + miss.join('、') + '\n先に入れてから、DXFを読み込んでください。'); return; }
   const rd = new FileReader();
   rd.onload = () => {
     ensureCx();
@@ -3452,11 +3463,12 @@ function renderStep(){
   if(CUR && CUR.cx_init && (STEP !== 2 || NAVSYNC)) syncFromCalc(runCalc(CUR));
   NAVSYNC = false;
   $('#steps').innerHTML = STEPS.map((s, i) => `<button data-step="${i}" class="${i===STEP?'on':''}${i<STEP?' done':''}">${s}</button>`).join('');
+  const keepTop = LASTSTEP === STEP ? $('#wizBody').scrollTop : 0;
   $('#wizBody').innerHTML = [step1, stepZu, step2, step4, step5][STEP]();
   $('#wizPrev').disabled = STEP === 0;
   $('#wizNext').textContent = STEP === STEPS.length - 1 ? '一覧に戻る' : '次へ';
   $('#wizHint').textContent = ['生産管理の値を確認し、DXFをドラッグで読み込みます','図面と見比べて、読込ミスをつぶします','全数値を確認してください（責任は作成者にあります）','指示どおりに書類を添付してください','事務項目を確認して、PDF一式を出力します'][STEP];
-  $('#wizBody').scrollTop = 0;
+  $('#wizBody').scrollTop = keepTop; LASTSTEP = STEP;
   bindStep();
 }
 function bindStep(){
