@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ja">
 <head>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>申請書</title>
@@ -15,7 +17,7 @@
   --info:#45607f;--info-bg:#e9eef4;--hyp:#6347ad;--hyp-bg:#eee9fa;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;font-size:14px;line-height:1.55}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;font-size:14px;line-height:1.55}
 button{font:inherit;cursor:pointer}
 button:disabled{cursor:not-allowed;opacity:.5}
 input,select,textarea{font:inherit;color:inherit}
@@ -198,6 +200,21 @@ input[data-arr="cx_vol"][data-f="L"][value=""]{background:#fff3b0}
 .cfm{list-style:none;margin:6px 0;padding:0}.cfm li{display:flex;gap:8px;align-items:flex-start;padding:5px 6px;border-bottom:1px solid #e3e6ea;font-size:13px}
 .cfm li b{flex:0 0 74px;font-size:11px;padding:1px 4px;text-align:center;border-radius:2px}.cfm li b.k1{background:#b42318;color:#fff}.cfm li b.k2{background:#fff2d6;color:#9a5b00}.cfm li b.k3{background:#e8eef5;color:#1f3a5f}
 .cfm li.done{color:#888}.cfm li input{margin-top:3px}.cfm li b.k4{background:#1f3a5f;color:#fff}.cfm li b.k5{background:#e6f0fa;color:#1f3a5f}.cfm ul.kime{margin:4px 0 0 18px;padding:0}.cfm ul.kime li{display:list-item;padding:1px 0;border:none;cursor:default}.cfm button.mini.on{background:#1a7f37;color:#fff;border-color:#1a7f37}
+/* ---- デザイン調整（画面だけ。申請書の紙面 .sheet は変えない） ---- */
+button,input,select,textarea{font-family:inherit}
+.card{border-color:#e4e1da;border-radius:12px;box-shadow:0 1px 2px rgba(40,40,30,.05),0 4px 14px rgba(40,40,30,.04)}
+.card h2{font-weight:700;letter-spacing:.02em;padding-left:10px;border-left:4px solid var(--acc);line-height:1.3}
+.btn{border-radius:8px;font-weight:500;transition:background .15s,box-shadow .15s}
+.btn:hover:not(:disabled){background:#f0efeb}
+.btn.primary{box-shadow:0 1px 3px rgba(44,102,196,.35)}
+.btn.primary:hover:not(:disabled){background:#2457a8}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.steps button{font-weight:500;letter-spacing:.02em}
+.steps button.on{color:var(--acc)}
+.card.resp{background:#fff8e6;border-color:#f0d58a}
+.card.resp label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;line-height:1.6}
+.card.resp input{width:20px;height:20px;margin-top:2px;flex:none}
+.card.resp span{color:var(--sub);font-size:13px}
 </style>
 </head>
 <body>
@@ -385,7 +402,7 @@ async function mirrorLoad(){
   try {
     const rows = await skSheet('製作手配一覧'); if(!rows) throw new Error('「製作手配一覧」シートがありません');
     const H = rows[0].map(h => String(h).trim()), ix = n => H.indexOf(n);
-    const i = {sb:ix('製造番号'), genba:ix('現場名'), koji:ix('工事名（正式）'), hin:ix('品名'), sun:ix('寸法'), mat:ix('材質'), zu:ix('図'), ship:ix('出荷日'), kensa:ix('検査日'), noki:ix('納期')};
+    const i = {sb:ix('製造番号'), genba:ix('現場名'), koji:ix('工事名（正式）'), hin:ix('品名'), sun:ix('寸法'), mat:ix('材質'), zu:ix('図'), ship:ix('出荷日'), kensa:Math.max(ix('検査日'), ix('受検日'), ix('受検希望日')), noki:ix('納期')};
     if(i.sb < 0) throw new Error('製作手配一覧に「製造番号」の列がありません');
     const g = (r, k) => i[k] >= 0 ? String(r[i[k]] ?? '').trim() : '';
     const list = rows.slice(1).filter(r => g(r, 'sb')).map(r => ({
@@ -462,7 +479,8 @@ function renderList(){
 
 /* ===================== 案件データ ===================== */
 let CUR = null, STEP = 0;
-const STEPS = ['1 生産管理の情報','2 構造計算','3 記入','4 添付','5 確認・PDF'];
+const STEPS = ['1 生産管理の情報','2 図面で確認','3 構造計算','4 添付','5 確認・PDF'];
+let NAVSYNC = false;   // 画面を移ったとき、構造計算の画面でも一度だけ計算から明細書の値を入れ直す
 function shuruiFrom(h){
   h = String(h || '').normalize('NFKC');
   if(/熱交/.test(h)) return '液体加熱器 （熱交換器）';
@@ -490,7 +508,8 @@ function newCase(c){
 function openCase(seiban){
   const c = CASES.find(x => x.seiban === seiban);
   if(!S.cases[seiban]) S.cases[seiban] = newCase(c);
-  CUR = S.cases[seiban]; CUR._sample = !!c.sample; if(c.fileId) CUR.fileId = c.fileId; if(c.koji && c.fromSheet) CUR.koji = c.koji;
+  CUR = S.cases[seiban]; CUR._sample = !!c.sample; if(c.fileId) CUR.fileId = c.fileId;
+  if(c.kensa){ if(blank(CUR.d_juken)) CUR.d_juken = c.kensa; if(blank(CUR.m_seizo)) CUR.m_seizo = c.kensa.slice(0, 7); if(blank(CUR.kensa)) CUR.kensa = c.kensa; }   // 検査日が入っていれば、空の受検希望日・製造年月に入れる（入っている値は変えない） if(c.koji && c.fromSheet) CUR.koji = c.koji;
   setTimeout(() => pdfReadAuto(), 0);
   if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[seiban] || cxBlank())); CUR.cx_init = true; }
   syncFromCalc(runCalc(CUR)); save();
@@ -1285,11 +1304,8 @@ function cxArr(name, cols){
 function step2(){
   if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[CUR.seiban] || cxBlank())); CUR.cx_init = true; save(); }
   try { cxResultHtml.chkKeys = new Set([...(runCalc(CUR).chk || []), ...pdfCompare(CUR)].map(c => c.k)); } catch(e){}
-  return `${dxfReportHtml()}<div class="card"><h2>図面の値 <span class="tag ${CUR.cx_checked ? 'okk' : 'need'}">${CUR.cx_checked ? '確認済み' : '要確認'}</span></h2>
-    <div class="dxfbtn"><label class="btn" style="cursor:pointer">図面（DXF）を読み込む<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0])"></label><span class="note" style="margin:0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルを選ぶと、仕様欄・ノズル表などの値が自動で入ります。</span></div>
-    <div class="dxfbtn"><button class="btn primary" onclick="openCfm()">図面で確認する（PDFとDXFを並べる）</button><span class="note" style="margin:0">${esc(cfmStateText())}</span></div>
-    ${PDF_AI ? '' : '<!--'}<div class="dxfbtn"><label class="btn" style="cursor:pointer">図面PDFで読んだ値を読み込む<input type="file" accept=".json" style="display:none" onchange="if(this.files[0]) pdfImport(this.files[0])"></label><span class="note" style="margin:0">${CUR.cx_pdf ? `読み込み済み：${esc(CUR.cx_pdf.name)}（${esc(CUR.cx_pdf.at)}）。DXFの値と違う所は「確認すること」に「PDF」で出ます。` : '製作図面PDFをAIで読んだ結果（JSON）。DXFと別の方法で読んだ値と突き合わせ、食い違いを知らせます（ミラーサイトでは自動）。'}</span></div>${PDF_AI ? '' : '-->'}
-    <p class="lead">${CUR.cx_from ? `<b>${esc(CUR.cx_from)}</b> の値を入れてあります。図面と見比べて、違うところを直してください。` : '製作指示図を見て、値を入れてください。'}図面（DXF）を読み込むと、ここが自動で埋まります。</p>
+  return `<div class="card"><h2>図面の値（全数値の確認） <span class="tag ${CUR.cx_resp ? 'okk' : 'need'}">${CUR.cx_resp ? '確認ずみ' : '要確認'}</span></h2>
+    <p class="lead">${CUR.cx_from ? `<b>${esc(CUR.cx_from)}</b> の値を入れてあります。` : '製作指示図を見て、値を入れてください。'}すべての数値が直せます。図面と見比べて、違うところを直してください。<b>確認の責任は作成者にあります。</b></p>
     <div class="fields">${cxIn('cx_P_hi','最高使用圧力 被加熱側 MPa')}${cxIn('cx_P_src','最高使用圧力 熱源側 MPa')}${cxIn('cx_hyd_hi','図面の水圧試験圧力 被加熱側','150px')}${cxIn('cx_hyd_src','図面の水圧試験圧力 熱源側','150px')}
       ${cxIn('cx_std','計算に使う規格','170px',{opts:['auto','old','new']})}${cxIn('cx_a_hi','腐れ代 被加熱側','110px')}${cxIn('cx_a_src','腐れ代 熱源側','110px')}${cxIn('cx_author','作成者（表紙）','150px')}</div>
     <p class="note">規格：auto＝図面の水圧試験圧力から判定（1.5倍＝旧、1.3倍＝新）、old／new＝手で固定。</p>
@@ -1324,8 +1340,10 @@ function step2(){
       ${cxArr('cx_vol',[['side','側','90px',['被加熱','熱源']],['name','部分',''],['kind','形','110px',['円筒','半だ円鏡','差し引き']],['Do','外径','80px'],['t','厚さ','64px'],['L','長さ mm','90px'],['n','数','50px'],['src','出どころ','170px']])}
       <p class="note">黄色の欄は図面から読めなかった長さです。図面の寸法を見て入れてください。「推定」の行も図面で確かめてください。</p>
     </details>
-    <div id="cxConfirm">${cxConfirmHtml()}</div></div>
+    </div>
+   ${stepDetail()}
    <div class="card"><h2>計算結果</h2><div id="cxResult">${cxResultHtml()}</div></div>
+   <div class="card resp"><label><input type="checkbox" data-k="cx_resp"${CUR.cx_resp ? ' checked' : ''}> <b>全数値を図面と見比べて確認しました。</b><br><span>申請書の内容についての責任は、確認した作成者（自分）にあります。確認しないと、PDFは作れません。</span></label></div>
    <datalist id="dl-cxmat">${MATS.map(m => `<option value="${m}">`).join('')}</datalist>`;
 }
 /* ---------- 2回読み：製作図面PDFをAIで読んだ値と、DXFから読んだ値の突き合わせ ----------
@@ -1613,7 +1631,7 @@ function openCfm(){
   el.querySelector('#dxfFit').onclick = () => { dxfShow(); };
   el.querySelector('#dxfBig').onclick = e => { const m = el.querySelector('.cfm-main'), big = m.classList.toggle('dxfbig'); e.target.textContent = big ? '小さく' : '大きく'; dxfShow(); };
   el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { if(!PDFV.doc) return; PDFV.page = Math.min(PDFV.doc.numPages, Math.max(1, PDFV.page + +b.dataset.pg)); pdfShow(); });
-  el.querySelector('#cfmGo').onclick = () => { if(cfmLeftCount()) return alert('まだ確認していない行があります（左の一覧）'); CUR.cx_checked = true; save(); el.classList.remove('on'); STEP = STEPS.length - 1; renderStep(); toast('確認しました。申請書を作ります'); };
+  el.querySelector('#cfmGo').onclick = () => { if(cfmLeftCount()) return alert('まだ確認していない行があります（左の一覧）'); CUR.cx_checked = true; save(); el.classList.remove('on'); STEP = 2; NAVSYNC = true; renderStep(); toast('図面の確認ができました。次は構造計算（全数値の確認）です'); };
   cfmQRender(); dxfShow(); pdfOpen();
   panZoom(el.querySelector('#dxfView'), 'svg'); panZoom(el.querySelector('#pdfView'), 'canvas');
 }
@@ -2983,32 +3001,33 @@ function inp(k, label, o={}){
   if(o.area) return `<label class="fld"><span>${label}</span><textarea data-k="${k}" rows="2">${esc(v)}</textarea></label>`;
   return `<label class="fld"${o.w?` style="flex:0 1 ${o.w}"`:''}><span>${label}</span><input data-k="${k}"${cls} type="${o.type||'text'}" value="${esc(v)}"${o.list?` list="${o.list}"`:''}></label>`;
 }
-function step3(){
+function stepOffice(){
   const ks = kyokaSuggest(), wn = weldNeeded();
   // ボイラー溶接士：空欄なら「溶接士の回し方」の表のいちばん上（製作部署の溶接士で、最後に載ってからいちばん長い人）を入れておく。変えるときは選び直す
   if(wn.need && blank(CUR.welder)){ const top = welderRotation(CUR.d_juken || today()).find(x => !x.expired); if(top){ CUR.welder = top.name; CUR.welder_auto = true; save(); } }
-  return `<div class="card"><h2>記入してほしいところ <span class="tag need">黄色が未入力</span></h2>
+  return `<div class="card"><h2>事務項目 <span class="tag auto">入力ずみ（変えるときだけ直す）</span></h2>
     <div class="fields">
       ${inp('d_shinsei','申請日',{type:'date',req:true,w:'180px'})}
-      ${inp('d_juken','受検希望日',{type:'date',req:true,w:'180px'})}
+      ${inp('d_juken','受検希望日（検査日）',{type:'date',req:true,w:'180px'})}
+      ${inp('m_seizo','製造年月（＝受検月）',{type:'month',w:'190px'})}
       ${wn.need ? inp('d_ystart','溶接着手予定（年月）',{type:'month',w:'190px'}) : ''}
       ${inp('welder','ボイラー溶接士',{opts:[['','（選ぶ）'], ...WELDERS.map(w => [w[0], `${w[0]}（${w[1]}・〜${w[3]}）`])], w:'260px'})}
-      ${inp('len_hi','胴の長さ 被加熱側（mm）',{req:true,w:'190px'})}
-      ${inp('len_src','胴の長さ 熱源側（mm）',{req:true,w:'190px'})}
+      ${inp('kyoka_override','製造許可番号',{opts:[['', `自動：${ks.no ? '埼基第'+ks.no+'号' : '判定できない'}`], ...Object.keys(KYOKA).map(k => [k, `埼基第${k}号（${KYOKA[k].date}）`])], w:'260px'})}
     </div>
     ${wn.need && CUR.welder_auto ? `<p class="note" style="margin:4px 0 0">ボイラー溶接士：下の表のいちばん上の人（${esc(CUR.welder)}）を入れてあります。変えるときは選び直してください。</p>` : ''}
     ${wn.need ? `<p class="note" style="margin:4px 0 0">溶接着手予定：空欄なら<b>申請日の年月（${esc(ystartOf() || '申請日を入れると決まります')}）</b>にします。2026年の申請書14件のうち12件が申請日と同じ年月でした（E37514・E37515 だけ申請日の前の月）。実際の着手が違うときは入れてください。</p>` + ledgerNoteHtml() + welderRotationHtml() : ''}
-    <p class="note">溶接検査：<b>${wn.need ? '必要' : '不要'}</b>（${esc(wn.why)}）。${wn.need ? '' : '溶接検査申請書・溶接明細書・溶接詳細図は作りません。'}</p></div>
-   <div class="card"><h2>自動で決めた値（確認） <span class="tag hyp">仮説</span></h2>
+    <p class="note">溶接検査：<b>${wn.need ? '必要' : '不要'}</b>（${esc(wn.why)}）。${wn.need ? '' : '溶接検査申請書・溶接明細書・溶接詳細図は作りません。'}　製造許可：${esc(ks.why)}。</p></div>`;
+}
+function stepDetail(){
+  return `<div class="card"><h2>明細書の値（確認） <span class="tag ${CUR.std_checked ? 'okk' : 'need'}">${CUR.std_checked ? '確認ずみ' : '熱交換器の標準値のまま'}</span></h2>
     <div class="fields">
-      ${inp('kyoka_override','製造許可番号',{opts:[['', `自動：${ks.no ? '埼基第'+ks.no+'号' : '判定できない'}`], ...Object.keys(KYOKA).map(k => [k, `埼基第${k}号（${KYOKA[k].date}）`])], w:'260px'})}
-      ${inp('m_seizo','製造年月（＝受検月）',{type:'month',w:'190px'})}
+      ${inp('len_hi','胴の長さ 被加熱側（mm）',{req:true,w:'190px'})}
+      ${inp('len_src','胴の長さ 熱源側（mm）',{req:true,w:'190px'})}
       ${inp('joint_hi','長手継手 被加熱側',{list:'dl-joint'})}
       ${inp('joint_src','長手継手 熱源側',{list:'dl-joint'})}
     </div>
-    <p class="note">製造許可：${esc(ks.why)}。継手は材料と効率から決める（η0.95：SUSの板＝プラズマ＋ティグ、SS400・SB410の板＝サブマージアーク、開先V形／鋼管は「〇〇使用」）。</p></div>
-   <div class="card"><h2>明細書のそのほかの項目 <span class="tag ${CUR.std_checked ? 'okk' : 'need'}">${CUR.std_checked ? '確認済み' : '熱交換器の標準値のまま'}</span></h2>
-    <p class="lead">鏡板・管板・ふた板・ボルト・掃除口／検査口・管・安全装置・胴の長さは <b>ステップ2の図面の値</b> から自動で入ります。長手継手の種類と開先は胴の材料から決まります。熱源側の周継手は標準の <b>裏当て金を使用する片側溶接</b>（2020年以降はE37572以外すべてこれ）。工場の要望で両側溶接にする案件だけ、下で直してください。</p>
+    <p class="note">継手は材料と効率から決める（η0.95：SUSの板＝プラズマ＋ティグ、SS400・SB410の板＝サブマージアーク、開先V形／鋼管は「〇〇使用」）。</p>
+    <p class="lead" style="margin-top:8px">鏡板・管板・ふた板・ボルト・掃除口／検査口・管・安全装置は <b>上の図面の値</b> から自動で入ります。長手継手の種類と開先は胴の材料から決まります。熱源側の周継手は標準の <b>裏当て金を使用する片側溶接</b>（2020年以降はE37572以外すべてこれ）。工場の要望で両側溶接にする案件だけ、下で直してください。</p>
     <details><summary>開いて確認する</summary>
       <h3 style="font-size:14px;margin:12px 0 6px">鏡板又は管板</h3>${arrEditor('kagami',[['side','側','100px'],['kind','区分','80px'],['mat','材料',''],['form','形式','90px'],['r','すみの丸みの内半径','140px'],['t','板の厚さ','100px']])}
       <h3 style="font-size:14px;margin:12px 0 6px">ふた板</h3>${arrEditor('futa',[['side','側','100px'],['mat','材料',''],['form','形式','90px'],['t','板の厚さ','100px'],['ft','フランジ部の厚さ','130px']])}
@@ -3022,6 +3041,18 @@ function step3(){
       <div class="fields" style="margin-top:10px">${inp('yomori','余盛りの削り方',{opts:[['','（未選択）'],['十分削る','十分削る'],['軽く削るか又は削らない','軽く削るか又は削らない']]})}${inp('pwht','溶接後熱処理',{opts:[['','（未選択）'],['炉内加熱','炉内加熱'],['局部加熱','局部加熱']]})}</div>
       <p style="margin-top:12px"><label><input type="checkbox" data-k="std_checked"${CUR.std_checked?' checked':''}> この案件の値として確認した</label></p>
     </details></div>`;
+}
+
+
+function stepZu(){
+  if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[CUR.seiban] || cxBlank())); CUR.cx_init = true; save(); }
+  try { cxResultHtml.chkKeys = new Set([...(runCalc(CUR).chk || []), ...pdfCompare(CUR)].map(c => c.k)); } catch(e){}
+  return `${dxfReportHtml()}<div class="card"><h2>図面で確認 <span class="tag ${CUR.cx_checked ? 'okk' : 'need'}">${CUR.cx_checked ? '確認ずみ' : '要確認'}</span></h2>
+    <p class="lead">① DXFを読み込む　→　② 「図面で確認」で、読み込みミスが出やすい所を図面（PDF）と見比べて確かめる　→　③ 決定。決定すると、次の「構造計算」に進みます。</p>
+    <div class="dxfbtn"><label class="btn" style="cursor:pointer">図面（DXF）を読み込む<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0])"></label><span class="note" style="margin:0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルを選ぶと、仕様欄・ノズル表などの値が自動で入ります。</span></div>
+    <div class="dxfbtn"><button class="btn primary" onclick="openCfm()">図面で確認する（PDFとDXFを並べる）</button><span class="note" style="margin:0">${esc(cfmStateText())}</span></div>
+    ${PDF_AI ? '' : '<!--'}<div class="dxfbtn"><label class="btn" style="cursor:pointer">図面PDFで読んだ値を読み込む<input type="file" accept=".json" style="display:none" onchange="if(this.files[0]) pdfImport(this.files[0])"></label><span class="note" style="margin:0">${CUR.cx_pdf ? `読み込み済み：${esc(CUR.cx_pdf.name)}（${esc(CUR.cx_pdf.at)}）。` : '製作図面PDFをAIで読んだ結果（JSON）。'}</span></div>${PDF_AI ? '' : '-->'}
+    <div id="cxConfirm">${cxConfirmHtml()}</div></div>`;
 }
 
 /* ===================== ステップ4：添付 ===================== */
@@ -3050,7 +3081,7 @@ function step4(){
       <tbody>${SHELF.map(d => `<tr><td>${esc(SHELF_KINDS[d.kind])}</td><td>${esc(d.name)}</td><td>${esc(d.fileName)}</td><td>${fsize(d.size)}</td><td><button class="mini" data-shelfdel="${d.id}">削除</button></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="lead">まだ登録がありません。安全弁や圧力計の資料を一度添付して「この資料を棚に登録」を押すと、次の案件から自動で綴じます。</p>')
       : '<p class="lead">このブラウザでは棚を使えません（保存が許可されていない可能性）。案件ごとに添付してください。</p>'}
-    <p class="note">安全弁は、ステップ2の「型式・メーカー」と棚の型式が合うものを自動で選びます。圧力計は、棚に1件だけならそれを選びます。</p></div>
+    <p class="note">安全弁は、ステップ3の「型式・メーカー」と棚の型式が合うものを自動で選びます。圧力計は、棚に1件だけならそれを選びます。</p></div>
    <div class="card"><h2>検査当日に用意するもの（PDFには入れない）</h2>
     <ul style="margin:0;padding-left:20px">${DAYOF.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
     <p class="note">2014年の検査手順書と、協会からの追加要求（2020〜2021年）より。</p></div>`;
@@ -3106,7 +3137,8 @@ function checks(){
   const ks = kyokaSuggest(); if(!kyokaUsed()) add('製造許可番号', 'warn', ks.why); else add('製造許可一覧表', 'ok', `${KYOKA[kyokaUsed()].label}（一覧表 ${KYOKA[kyokaUsed()].page} の行に○）を自動で作成`);
   if(!CUR.std_checked) add('明細書のそのほかの項目', 'warn', '熱源側の周継手は標準の「裏当て金を使用する片側溶接」。工場の要望で両側溶接にする案件（例 E37572）はステップ3で直す。溶接材料なども確認して「確認した」に✓');
   const R = runCalc(CUR);
-  add('図面の値', CUR.cx_checked ? 'ok' : 'warn', CUR.cx_checked ? '確認済み' : (CUR.cx_from ? `${CUR.cx_from} のまま。ステップ2で図面と見比べる` : 'ステップ2で確認'));
+  add('全数値の確認', CUR.cx_resp ? 'ok' : 'warn', CUR.cx_resp ? '確認ずみ（責任は作成者）' : 'ステップ3の下の「全数値を確認しました」にチェックが要ります');
+  add('図面の値', CUR.cx_checked ? 'ok' : 'warn', CUR.cx_checked ? '確認済み' : (CUR.cx_from ? `${CUR.cx_from} のまま。ステップ2・3で図面と見比べる` : 'ステップ2で確認'));
   add('新旧規格', R.stdAuto === 'old' || R.stdAuto === 'new' ? (CUR.cx_std !== 'auto' && CUR.cx_std !== R.stdAuto ? 'warn' : 'ok') : 'warn',
     R.stdAuto === 'old' || R.stdAuto === 'new' ? `図面の水圧試験圧力から${R.stdAuto === 'old' ? '旧規格（1.5倍）' : '新規格（1.3倍）'}。計算は ${R.tblName}${CUR.cx_std !== 'auto' && CUR.cx_std !== R.stdAuto ? '　※手で別の規格に固定している' : ''}` : '図面の水圧試験圧力から規格を判定できない');
   add('構造計算', R.ng.length || R.err.length ? 'warn' : 'ok', R.ng.length ? 'NG：' + R.ng.map(x => x.name).join('、') : (R.err.length ? R.err.join('／') : `${R.items.length} 項目すべて 計算値＜使用値`));
@@ -3130,20 +3162,20 @@ function checks(){
 function step5(){
   const cs = checks(), w = cs.filter(c => c.s === 'warn').length;
   const libs = window.PDFLib && window.html2canvas;
-  return `<div class="card"><h2>確認 <span class="st ${w ? 'warn' : 'ok'}">要確認 ${w} 件</span></h2>
+  return stepOffice() + `<div class="card"><h2>確認 <span class="st ${w ? 'warn' : 'ok'}">要確認 ${w} 件</span></h2>
     <div class="tw"><table class="list"><colgroup><col style="width:80px"><col style="width:170px"><col></colgroup><tbody>
     ${cs.map(c => `<tr><td><span class="st ${c.s}">${c.s === 'ok' ? 'OK' : c.s === 'info' ? '参考' : '要確認'}</span></td><td><b>${esc(c.t)}</b></td><td>${esc(c.x)}</td></tr>`).join('')}
     </tbody></table></div>
     <p style="margin:14px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <button class="btn primary" id="makePdf"${libs ? '' : ' disabled'}>PDF一式を作る</button>
+      <button class="btn primary" id="makePdf"${libs && CUR.cx_resp ? '' : ' disabled'}>PDF一式を作る</button>
       <button class="btn" id="printSheets">申請書だけ印刷</button>
       <button class="btn" id="makeXlsx">申請書・明細書をExcelで保存</button><span class="progress" id="xlsxProg"></span>
       <button class="btn" id="makeCbXlsx">構造計算書をExcelで保存</button><span class="progress" id="cbProg"></span>
-      <span class="progress" id="pdfProg">${libs ? '要確認が残っていても作れます（下書きとして）' : 'PDFを作る部品を読み込めませんでした。インターネット接続を確認してください'}</span>
+      <span class="progress" id="pdfProg">${!CUR.cx_resp ? '「3 構造計算」の下の「全数値を確認しました」にチェックを入れると、作れます' : libs ? '要確認が残っていても作れます（下書きとして）' : 'PDFを作る部品を読み込めませんでした。インターネット接続を確認してください'}</span>
     </p></div>
    <div class="card"><h2>申請書のプレビュー</h2><div class="sheets" id="sheets">${sheetsHtml()}</div></div>
-   <div class="card"><h2>製造許可一覧表のプレビュー <span class="tag auto">許可番号から作成</span></h2><div class="sheets" id="kyokaPage">${kyokaPageHtml() || '<p class="lead">製造許可番号を選ぶと、ここに一覧表が出ます（ステップ3）。</p>'}</div></div>
-   <div class="card"><h2>構造計算書のプレビュー <span class="tag auto">ステップ2の値から作成</span></h2><div class="sheets" id="calcPages">${calcBookPreviewHtml()}</div></div>`;
+   <div class="card"><h2>製造許可一覧表のプレビュー <span class="tag auto">許可番号から作成</span></h2><div class="sheets" id="kyokaPage">${kyokaPageHtml() || '<p class="lead">製造許可番号を選ぶと、ここに一覧表が出ます（上の事務項目）。</p>'}</div></div>
+   <div class="card"><h2>構造計算書のプレビュー <span class="tag auto">ステップ3の値から作成</span></h2><div class="sheets" id="calcPages">${calcBookPreviewHtml()}</div></div>`;
 }
 
 /* ===================== 申請書の描画 ===================== */
@@ -3406,12 +3438,13 @@ async function makePdf(){
 
 /* ===================== ウィザードの切り替え ===================== */
 function renderStep(){
-  if(CUR && CUR.cx_init && STEP !== 1) syncFromCalc(runCalc(CUR));
+  if(CUR && CUR.cx_init && (STEP !== 2 || NAVSYNC)) syncFromCalc(runCalc(CUR));
+  NAVSYNC = false;
   $('#steps').innerHTML = STEPS.map((s, i) => `<button data-step="${i}" class="${i===STEP?'on':''}${i<STEP?' done':''}">${s}</button>`).join('');
-  $('#wizBody').innerHTML = [step1, step2, step3, step4, step5][STEP]();
+  $('#wizBody').innerHTML = [step1, stepZu, step2, step4, step5][STEP]();
   $('#wizPrev').disabled = STEP === 0;
   $('#wizNext').textContent = STEP === STEPS.length - 1 ? '一覧に戻る' : '次へ';
-  $('#wizHint').textContent = ['生産管理の値を確認して「次へ」','図面の値を確認すると、計算と申請書の欄が埋まります','黄色の欄を埋めてください','指示どおりに書類を添付してください','確認してPDF一式を作ります'][STEP];
+  $('#wizHint').textContent = ['生産管理の値を確認して「次へ」','DXFを読み込み、「図面で確認」で読み込みミスをつぶします','全数値を図面と見比べて確認してください（責任は作成者にあります）','指示どおりに書類を添付してください','事務項目を確認して、PDF一式を作ります'][STEP];
   $('#wizBody').scrollTop = 0;
   bindStep();
 }
@@ -3445,7 +3478,7 @@ document.addEventListener('click', e => {
   { const b = e.target.closest && e.target.closest('[data-ansq]'); if(b && CUR){ cxAnswer(b.dataset.ansq, b.dataset.v); return; } }
   const b = e.target.closest('button'); if(!b) return;
   if(b.dataset.open){ openCase(b.dataset.open); return; }
-  if(b.dataset.step !== undefined){ STEP = +b.dataset.step; renderStep(); return; }
+  if(b.dataset.step !== undefined){ STEP = +b.dataset.step; NAVSYNC = true; renderStep(); return; }
   if(b.dataset.rowadd){ const a = CUR[b.dataset.rowadd] = CUR[b.dataset.rowadd] || []; a.push(a.length ? Object.fromEntries(Object.keys(a[a.length-1]).map(k => [k, ''])) : {}); save(); renderStep(); return; }
   if(b.dataset.rowdel){ CUR[b.dataset.rowdel].splice(+b.dataset.i, 1); save(); renderStep(); return; }
   if(b.dataset.shelfadd){ const id = b.dataset.shelfadd, f = (FILES[CUR.seiban] || {})[id], nm = ($('#shelfName-' + id).value || '').trim();
@@ -3456,8 +3489,8 @@ document.addEventListener('click', e => {
   if(b.dataset.shelfdel){ if(!confirm('棚から削除しますか？')) return; shelfDel(b.dataset.shelfdel).then(() => { renderStep(); toast('削除しました'); }); return; }
   if(b.dataset.unslot){ delete (FILES[CUR.seiban] || {})[b.dataset.unslot]; renderStep(); return; }
 });
-$('#wizPrev').onclick = () => { if(STEP > 0){ STEP--; renderStep(); } };
-$('#wizNext').onclick = () => { if(STEP < STEPS.length - 1){ STEP++; renderStep(); } else closeWiz(); };
+$('#wizPrev').onclick = () => { if(STEP > 0){ STEP--; NAVSYNC = true; renderStep(); } };
+$('#wizNext').onclick = () => { if(STEP < STEPS.length - 1){ STEP++; NAVSYNC = true; renderStep(); } else closeWiz(); };
 $('#wizClose').onclick = closeWiz;
 
 /* ===================== 修正メモ ===================== */
