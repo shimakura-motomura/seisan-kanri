@@ -195,7 +195,7 @@
   .wk-tr tr.sk td.n.wk-d1 { background: #f8d0d8; } .wk-tr tr.sk td.n.wk-dC { background: #cfeff5; } .wk-tr tr.sk td.n.wk-dS { background: #fff2a8; } .wk-tr tr.sk td.n.wk-do { background: #d6efc7; }
   .wk-tr .wk-ro { font-size: 11px; }
   .wk-tr .wk-op button { font: inherit; font-size: 10px; padding: 0 4px; line-height: 16px; border: 1px solid var(--color-neutral-400); background: var(--color-bg); cursor: pointer; }
-  .wk-main { margin-bottom: 64px; }
+  .wk-main { margin-bottom: 64px; } .wk-ph { min-height: 28px; box-sizing: border-box; } #wkSelbar { gap: 0; padding: 8px 16px; } #wkSelbar .ts3-bargrp, #wkSelbar button, #wkSelbar span { white-space: nowrap; } #wkSelbar .wk-bgL { flex: 0 0 452px; gap: 8px; } #wkSelbar .wk-bgL .ich2-selbar-clear { margin-left: auto; } #wkSelbar .wk-bgR { flex: 1 1 0; margin-left: 12px; } #wkSelbar .wk-bgL.ts3-bargrp, #wkSelbar .wk-bgR.ts3-bargrp { } #wkSelbar .ts3-bargrp + .ts3-bargrp { margin-left: 12px; padding-left: 12px; } #wkSelbar .ich2-selbar-primary { padding: 6px 12px; } #wkSelbar .ich2-selbar-clear { padding: 6px 10px; }
   .wk-tr tbody tr[data-k] { cursor: pointer; } .wk-tr tr.sel td { background: #fff3c4; } .wk-tr tr.sel td.g.m4 { background: #404040; } .wk-tr tr.sel td.g.m5 { background: #bfbfbf; }
   .wk-tr td input[type=checkbox] { margin: 0; vertical-align: middle; } .wk-tr td.bk { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .wk-edb { gap: 8px; padding: 12px 16px; } .wk-edb label { display: grid; grid-template-columns: 76px 1fr; align-items: center; font-size: 12px; } .wk-edb input, .wk-edb select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--color-neutral-400); background: #fff; min-width: 0; } .wk-edb input:disabled, .wk-edb select:disabled { background: #eee; color: #666; }
@@ -2080,15 +2080,13 @@
         <button type="button" id="wkNext">次の週 ▶</button>
         <button type="button" id="wkNow">いま作る週</button>
         <span id="wkCount" class="wk-cnt"></span>
-        <span class="wk-sp"></span>
-        <button type="button" class="wk-pr" id="wkPrReq" title="工場長・副工場長に渡す2枚(島倉分だけ・手書き用の空欄つき)">印刷（記入用）</button>
-        <button type="button" class="wk-pr" id="wkPrApv" title="全部を載せた、承認・配布用の1枚">印刷（承認用）</button>
+        
       </div>
       <div class="wk-info" id="wkSheetInfo"></div>
       <div class="wk-legend"><span><i class="wk-d1"></i>第一・ｺｲﾙ</span><span><i class="wk-dC"></i>プラント</span><span><i class="wk-dS"></i>SUS</span><span><i class="wk-do"></i>他</span><span>☆受検 ◎適用外製缶完成(検査は原則木曜、消防・適用外の完成は原則水曜)</span></div>
       <div class="wk-main">
         <div class="wk-left">
-          <div class="wk-ph"><b>先週</b> <span id="wkPrevTitle" class="wk-cnt"></span><span class="wk-sp"></span><button type="button" id="wkAll">他を全部選ぶ</button><button type="button" id="wkCarry" class="wk-go">今週に入れる ▶</button></div>
+          <div class="wk-ph"><b>先週</b> <span id="wkPrevTitle" class="wk-cnt"></span></div>
           <div class="wk-tblwrap"><table class="wk-tbl wk-tl">
             <colgroup><col style="width:24px"><col style="width:30px"><col style="width:78px"><col style="width:130px"><col style="width:110px"></colgroup>
             <thead><tr><th></th><th>№</th><th>製造番号</th><th>工事名</th><th>品名</th></tr></thead>
@@ -2108,14 +2106,26 @@
       </div>
     </div>
       <div class="ich2-selbar" id="wkSelbar">
-        <span id="wkSelCount">今週の工程表</span>
-        <button type="button" class="ich2-selbar-primary" id="wkAdd">新規</button>
-        <button type="button" class="ich2-selbar-primary" id="wkEdit">編集</button>
-        <button type="button" class="ich2-selbar-primary" id="wkDel">外す</button>
-        <button type="button" class="ich2-selbar-primary" id="wkClear">全部外す</button>
-        <button type="button" class="ich2-selbar-primary" id="wkBack" hidden>外した島倉分を戻す</button>
-        <button type="button" class="ich2-selbar-primary" id="wkSave">保存</button>
-        <button type="button" class="ich2-selbar-clear" id="wkSelClear">選択を解除</button>
+        <div class="ts3-bargrp wk-bgL">
+          <b class="ts3-barlbl">先週</b>
+          <span id="wkSelCountL">未選択</span>
+          <button type="button" class="ich2-selbar-primary" id="wkAll">他を全部選ぶ</button>
+          <button type="button" class="ich2-selbar-primary" id="wkCarry">今週に入れる ▶</button>
+          <button type="button" class="ich2-selbar-clear" id="wkSelClearL">選択を解除</button>
+        </div>
+        <div class="ts3-bargrp wk-bgR">
+          <b class="ts3-barlbl">今週</b>
+          <span id="wkSelCount">未選択</span>
+          <button type="button" class="ich2-selbar-primary" id="wkAdd">新規</button>
+          <button type="button" class="ich2-selbar-primary" id="wkEdit">編集</button>
+          <button type="button" class="ich2-selbar-primary" id="wkDel">外す</button>
+          <button type="button" class="ich2-selbar-primary" id="wkClear">全部外す</button>
+          <button type="button" class="ich2-selbar-primary" id="wkBack" hidden>外した島倉分を戻す</button>
+          <button type="button" class="ich2-selbar-primary" id="wkSave">保存</button>
+          <button type="button" class="ich2-selbar-primary" id="wkPrReq" title="工場長・副工場長に渡す2枚(島倉分だけ・手書き用の空欄つき)">印刷（記入用）</button>
+          <button type="button" class="ich2-selbar-primary" id="wkPrApv" title="全部を載せた、承認・配布用の1枚">印刷（承認用）</button>
+          <button type="button" class="ich2-selbar-clear" id="wkSelClear">選択を解除</button>
+        </div>
       </div>
       <div class="ich2-edit-overlay" id="wkEdOverlay" hidden>
         <div class="ich2-edit-panel" style="width:min(560px,100%);">
@@ -4142,6 +4152,7 @@
     });
     document.getElementById("wkBack").addEventListener("click", () => { wkState.skOff = new Set(); wkState.dirty = true; wkRender(); document.getElementById("wkSaveMsg").textContent = "（保存していません）"; });
     document.getElementById("wkSelClear").addEventListener("click", () => { wkState.rsel = new Set(); wkRender(); });
+    document.getElementById("wkSelClearL").addEventListener("click", () => { wkState.sel = new Set(); wkRender(); });
     document.getElementById("wkEdCancel").addEventListener("click", () => { document.getElementById("wkEdOverlay").hidden = true; });
     document.getElementById("wkEdOk").addEventListener("click", wkEdOk);
     document.getElementById("wkClear").addEventListener("click", () => {
@@ -4415,7 +4426,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       return '<tr data-k="' + k + '" data-mi="' + i + '" class="' + (wkState.rsel.has(k) ? "sel" : "") + '">' + ck(k) + '<td class="n wk-hd" draggable="true" data-drag="' + i + '" title="つかんで上下にドラッグすると、行を入れ替えられます">' + (sk.length + i + 1) + "</td><td>" + ro(r.no) + "</td><td>" + ro(wkNouShow(r.nou)) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.site) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.item) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.size) + "</td><td>" + ro(r.ku) + "</td>" + gcells(r.sched, i) + '<td class="bk" title="' + hkEsc(r.biko) + '">' + hkEsc(r.biko) + "</td></tr>"; }).join("");
     if (!h) h = '<tr class="empty"><td colspan="30">' + (wkState.rows ? "この週に載せる行は、まだありません" : "読み込み中...") + "</td></tr>";
     document.getElementById("wkBack").hidden = !wkSkAll().some(r => wkState.skOff.has(wkSkKey(r)));
-    document.getElementById("wkSelCount").textContent = wkState.rsel.size ? wkState.rsel.size + "行 選択中" : "今週の工程表(行をクリックで選択)";
+    document.getElementById("wkSelCount").textContent = wkState.rsel.size ? wkState.rsel.size + "行 選択中" : "未選択";
+    document.getElementById("wkSelCountL").textContent = wkState.sel.size ? wkState.sel.size + "行 選択中" : "未選択";
     document.getElementById("wkTbody").innerHTML = h;
   }
 
