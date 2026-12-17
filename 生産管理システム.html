@@ -145,6 +145,20 @@
   .skt-row.noNai { grid-template-columns: minmax(0,1.6fr) minmax(0,0.7fr) 60px 18px 24px; }
   .skt-row.noGy { grid-template-columns: minmax(0,1.1fr) minmax(0,1.2fr) 60px 18px 24px; }
   .skt-row.noNai.noGy { grid-template-columns: minmax(0,2.3fr) 60px 18px 24px; }
+  .skt-row.hasCalc { grid-template-columns: minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,0.7fr) 60px 18px 38px 24px; }
+  .skt-row.hasCalc.noNai { grid-template-columns: minmax(0,1.6fr) minmax(0,0.7fr) 60px 18px 38px 24px; }
+  .skt-row button.sk-calc { font-size: 10px; font-weight: 700; color: var(--color-accent); }
+  #skCalcOv { position: fixed; inset: 0; z-index: 700; background: rgba(32,30,29,0.55); display: none; align-items: center; justify-content: center; }
+  #skCalcOv .box { background: var(--color-bg); width: 330px; max-width: 94vw; padding: 12px 14px; border: 1px solid var(--color-neutral-700); font-size: 12px; }
+  #skCalcOv h4 { margin: 0 0 8px; font-size: 13px; }
+  #skCalcOv .r { display: grid; grid-template-columns: 1fr 100px 28px; gap: 4px; align-items: center; margin-bottom: 3px; }
+  #skCalcOv input, #skCalcOv select { font: inherit; font-size: 12px; height: 24px; padding: 0 5px; border: 1px solid var(--color-neutral-400); border-radius: 0; box-sizing: border-box; width: 100%; background: var(--color-bg); }
+  #skCalcOv .u { font-size: 10px; color: var(--color-neutral-700); }
+  #skCalcOv .note { font-size: 10px; color: var(--color-neutral-700); margin: 4px 0; }
+  #skCalcOv .res { margin: 8px 0 6px; padding: 6px 8px; background: var(--color-neutral-200); font-weight: 800; font-size: 13px; }
+  #skCalcOv .bt { display: flex; gap: 6px; justify-content: flex-end; }
+  #skCalcOv .bt button { font: inherit; font-size: 12px; font-weight: 700; padding: 5px 12px; border: 1px solid var(--color-neutral-400); background: var(--color-bg); cursor: pointer; }
+  #skCalcOv .bt button.ok { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
   .skt-row input { font: inherit; font-size: 12px; height: 28px; padding: 0 6px; border: 1px solid var(--color-neutral-400); border-radius: 0; width: 100%; box-sizing: border-box; background: var(--color-bg); }
   .skt-row input:focus { border-color: var(--color-accent); outline: none; }
   .skt-row .u { font-size: 10px; color: var(--color-neutral-700); }
@@ -3811,15 +3825,86 @@
     });
   }
 
+  // ---- 表面積の計算(塗装ファイルの「計算」シートと同じ式)。酸洗・研磨・外装のvolに入れる ----
+  const SK_CALC_PROCS = ["酸洗", "研磨", "外装"];
+  const SK_PIPE = [[6,10.5],[8,13.8],[10,17.3],[15,21.7],[20,27.2],[25,34],[32,42.7],[40,48.6],[50,60.5],[65,76.3],[80,89.1],[90,101.6],[100,114.3],[125,139.8],[150,165.2],[200,216.3],[250,267.4],[300,318.5],[350,355.6],[400,406.4],[450,457.2],[500,508],[550,558.8],[600,609.6],[650,660.4],[700,711.2],[750,762],[800,812.8],[850,863.6],[900,914.4],[1000,1016]];
+  // f(v)は寸法をmにして計算した表面積。最後に15%増しにする
+  const SK_CALCS = [
+    { name: "タンク(胴+鏡×2)", F: [["タンク直径", "mm"], ["胴長", "mm"]],
+      f: v => { const d = v[0] / 1000, l = v[1] / 1000; return d * l * Math.PI + Math.pow(d * 1.2 / 2, 2) * Math.PI * 2; } },
+    { name: "架台", F: [["架台H", "mm"], ["架台W", "mm"], ["架台L", "mm"]],
+      f: v => { const h = v[0] / 1000, w = v[1] / 1000, l = v[2] / 1000; return h * w * 2 + h * l * 2 + w * l; } },
+    { name: "取出胴", F: [["取出胴長", "mm"], ["取出呼径", "A", "pipe"], ["数量", "個"]],
+      f: v => v[0] / 1000 * v[1] / 1000 * Math.PI * v[2] },
+    { name: "バンド", F: [["バンド幅", "mm"], ["タンク直径", "mm"], ["ピット-タンク中心距離", "mm"], ["組数", "組"]],
+      f: v => ((v[0] / 1000 * v[1] / 1000 * Math.PI) + (v[0] / 1000 * v[2] / 1000 * 2)) * v[3] * 2, note: "内外の両面(×2)" },
+    { name: "角プロテクター", F: [["巾", "mm"], ["高さ", "mm"], ["数量", "個"]],
+      f: v => v[0] / 1000 * v[1] / 1000 * 4 * v[2] * 2, note: "内外の両面(×2)" },
+    { name: "丸プロテクター", F: [["直径", "mm"], ["高さ", "mm"], ["数量", "個"]],
+      f: v => v[0] / 1000 * Math.PI * v[1] / 1000 * v[2] * 2, note: "内外の両面(×2)" },
+    { name: "ドレンパン", F: [["W", "mm"], ["L", "mm"], ["H", "mm"]],
+      f: v => (v[0] / 1000 * v[1] / 1000 * 2) + (v[0] / 1000 * v[2] / 1000 * 4) + (v[1] / 1000 * v[2] / 1000 * 4) },
+    { name: "角タンク(内)", F: [["W", "mm"], ["L", "mm"], ["H", "mm"]],
+      f: v => 2 * ((v[0] / 1000 + 0.1) * v[2] / 1000) + 2 * ((v[1] / 1000 + 0.1) * v[2] / 1000) + 2 * (v[0] / 1000 * v[1] / 1000), note: "長さ+100mm/波" },
+    { name: "被加熱部", F: [["被加熱内直径", "mm"], ["被加熱長さ", "mm"]],
+      f: v => (v[0] / 1000 * Math.PI * v[1] / 1000) + (v[0] / 1000 * v[1] / 1000 * 2), note: "仕切板込" }
+  ];
+  let skCalcTarget = null, skCalcVal = 0;
+  function skCalcOpen(volInput) {
+    skCalcTarget = volInput;
+    let ov = document.getElementById("skCalcOv");
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "skCalcOv";
+      ov.innerHTML = '<div class="box"><h4>表面積の計算(15%増し)</h4><select id="skCalcKind">' +
+        SK_CALCS.map((c, i) => '<option value="' + i + '">' + c.name + '</option>').join("") +
+        '</select><div id="skCalcFields" style="margin-top:8px"></div><div class="note" id="skCalcNote"></div>' +
+        '<div class="res" id="skCalcRes"></div><div class="bt"><button type="button" id="skCalcNg">やめる</button><button type="button" class="ok" id="skCalcOk">volに入れる</button></div></div>';
+      document.body.appendChild(ov);
+      document.getElementById("skCalcKind").addEventListener("change", skCalcFields);
+      document.getElementById("skCalcNg").addEventListener("click", () => { ov.style.display = "none"; });
+      document.getElementById("skCalcOk").addEventListener("click", () => {
+        if (!(skCalcVal > 0)) return;
+        skCalcTarget.value = String(Math.round(skCalcVal * 100) / 100);
+        skCalcTarget.dispatchEvent(new Event("input", { bubbles: true }));
+        ov.style.display = "none";
+      });
+    }
+    ov.style.display = "flex";
+    skCalcFields();
+  }
+  function skCalcFields() {
+    const c = SK_CALCS[+document.getElementById("skCalcKind").value];
+    document.getElementById("skCalcFields").innerHTML = c.F.map((f, i) => '<div class="r"><span>' + f[0] + '</span>' +
+      (f[2] === "pipe" ? '<select data-i="' + i + '"><option value="">選ぶ</option>' + SK_PIPE.map(p => '<option value="' + p[1] + '">' + p[0] + 'A (外径' + p[1] + ')</option>').join("") + '</select>'
+        : '<input type="number" step="any" data-i="' + i + '"' + (f[1] === "個" || f[1] === "組" ? ' value="1"' : "") + '>') +
+      '<span class="u">' + (f[2] === "pipe" ? "" : f[1]) + '</span></div>').join("");
+    document.getElementById("skCalcNote").textContent = c.note ? "※" + c.note : "";
+    document.querySelectorAll("#skCalcFields input, #skCalcFields select").forEach(e => e.addEventListener("input", skCalcRun));
+    skCalcRun();
+  }
+  function skCalcRun() {
+    const c = SK_CALCS[+document.getElementById("skCalcKind").value];
+    const v = [...document.querySelectorAll("#skCalcFields [data-i]")].map(e => parseFloat(e.value));
+    const res = document.getElementById("skCalcRes");
+    if (v.some(x => !(x > 0))) { skCalcVal = 0; res.textContent = "寸法を入れてください"; return; }
+    skCalcVal = c.f(v) * 1.15;
+    res.textContent = "表面積 " + (Math.round(skCalcVal * 100) / 100) + " ㎡";
+  }
+
   function skAddRow(pr, rowsEl) {
     const row = document.createElement("div");
     row.className = "skt-row" + (pr.useNaiyou ? "" : " noNai") + (pr.sheet ? "" : " noGy");
     row.innerHTML = '<input class="sk-bui" list="sk_bui_list" placeholder="部位">' +
       (pr.useNaiyou ? '<input class="sk-nai" list="sk_nai_' + pr.key + '" placeholder="内容">' : "") +
       (pr.sheet ? '<input class="sk-gy" list="sk_gy_' + pr.key + '" placeholder="業者">' : "") +
-      '<input class="sk-vol" type="number" step="0.1" placeholder="vol"><span class="u">' + ich2Esc(pr.unit) + '</span>' +
-      '<button type="button" title="この行を削除">✕</button>';
-    row.querySelector("button").addEventListener("click", () => {
+      '<input class="sk-vol" type="number" step="any" placeholder="vol"><span class="u">' + ich2Esc(pr.unit) + '</span>' +
+      (SK_CALC_PROCS.includes(pr.key) ? '<button type="button" class="sk-calc" title="表面積を計算して、volに入れます">計算</button>' : "") +
+      '<button type="button" class="sk-del" title="この行を削除">✕</button>';
+    if (SK_CALC_PROCS.includes(pr.key)) {
+      row.classList.add("hasCalc");
+      row.querySelector(".sk-calc").addEventListener("click", () => skCalcOpen(row.querySelector(".sk-vol")));
+    }
+    row.querySelector(".sk-del").addEventListener("click", () => {
       if (rowsEl.children.length > 1) row.remove();
       else row.querySelectorAll("input").forEach(i => { i.value = ""; });
       autoCheckCoilUse();
