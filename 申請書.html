@@ -224,6 +224,10 @@ table.grid td{padding:3px 2px}
 .grid input,.grid select{padding:5px 4px;font-size:13px;min-width:0}
 .grid select{padding-right:0}
 .st.ng{background:#fde8e6;color:#b42318;font-weight:700;border:1px solid #f1b3ad}
+.slot.over,.slot[data-dropslot].over{outline:2px dashed var(--acc);background:#eef4fd}
+.attmsg{background:#f1f8f3;border:1px solid #bfe0c9;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
+.attmsg ul{margin:4px 0 0;padding-left:20px}
+.attng{margin-top:4px;color:#7a4a00}
 </style>
 </head>
 <body>
@@ -516,7 +520,7 @@ function newCase(c){
   return d;
 }
 function openCase(seiban){
-  LASTSTEP = -1;
+  LASTSTEP = -1; ATT_MSG = '';
   const c = CASES.find(x => x.seiban === seiban);
   if(!S.cases[seiban]) S.cases[seiban] = newCase(c);
   CUR = S.cases[seiban]; CUR._sample = !!c.sample; if(c.fileId) CUR.fileId = c.fileId;
@@ -3088,8 +3092,11 @@ function step4(){
       <button class="mini" data-shelfadd="${id}">この資料を棚に登録</button></div>`; };
   return `<div class="card"><h2>この書類を添付してください</h2>
     <p class="lead">上から、提出するPDFに綴じる順番です。PDFか画像（JPG・PNG）を選んでください。申請書・構造計算書・製造許可一覧表はこの画面で作るので、添付はいりません。</p>
+    <label class="dz" id="attDrop"><b>ここにファイルをまとめてドラッグ</b>（ファイル名で自動的に振り分けます。または、クリックして選ぶ）<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg" style="display:none" data-attall="1"></label>
+    ${ATT_MSG ? `<div class="attmsg">${ATT_MSG}</div>` : ''}
+    <p class="note" style="margin:6px 0 10px">各行にドラッグしても入ります。振り分けが違うときは、その行に入れ直してください。</p>
     ${slotsNow().map((s, i) => { const sf = slotFile(s.id), own = (FILES[CUR.seiban] || {})[s.id];
-      return `<div class="slot${sf ? ' done' : ''}"><div class="no">${i+1}</div>
+      return `<div class="slot${sf ? ' done' : ''}" data-dropslot="${s.id}"><div class="no">${i+1}</div>
       <div><b>${esc(s.title)}</b> <span class="tag ${s.need==='必須' ? 'need' : 'auto'}">${esc(s.need)}</span><br><span class="src">${esc(s.hint)}</span>
         ${sf ? `<div class="file">✓ ${esc(sf.file.name)}（${fsize(sf.file.size)}）　<span class="src">${esc(sf.from)}</span></div>` : ''}${shelfSel(s.id)}${regBox(s.id)}</div>
       <div><input type="file" data-slot="${s.id}" accept=".pdf,.png,.jpg,.jpeg">${own ? ` <button class="mini" data-unslot="${s.id}">外す</button>` : ''}</div></div>`; }).join('')}
@@ -3456,6 +3463,43 @@ async function makePdf(){
 }
 
 /* ===================== ウィザードの切り替え ===================== */
+let ATT_MSG = '';
+function attKind(name){
+  const n = String(name || '').normalize('NFKC');
+  if(/安全弁|逃し?が?し弁|吹出|safety/i.test(n)) return 'safety';
+  if(/圧力計|温度計|ゲージ|gauge/i.test(n)) return 'gauge';
+  if(/溶接.{0,3}(詳細|細)|開先/.test(n)) return 'yosetsu';
+  if(/本体|製作|指示|[A-Z]{2}-?Z[CE]\d|ZC\d|ZE\d|図面/i.test(n)) return 'hontai';
+  return '';
+}
+function attAssign(files){
+  if(!CUR) return;
+  const slots = slotsNow().map(s => s.id), got = {}, other = [], skip = [], dup = [];
+  [...files].forEach(f => {
+    if(!/\.(pdf|png|jpe?g)$/i.test(f.name)){ skip.push(f.name); return; }
+    const k = attKind(f.name);
+    if(!k || !slots.includes(k)){ other.push(f.name + (k && !slots.includes(k) ? '（この案件では不要）' : '')); return; }
+    if(got[k]){ dup.push(f.name); return; }
+    got[k] = f;
+  });
+  const F = (FILES[CUR.seiban] = FILES[CUR.seiban] || {});
+  Object.entries(got).forEach(([k, f]) => { F[k] = f; });
+  const T = {safety:'安全弁メーカーの資料', gauge:'圧力計・温度計のカタログ', hontai:'本体図', yosetsu:'溶接詳細図'};
+  const ok = Object.entries(got).map(([k, f]) => `<li>${esc(T[k])} ← ${esc(f.name)}</li>`).join('');
+  const ng = [other.length ? `振り分けできなかった（必要なら各行に入れてください）：${other.map(esc).join('、')}` : '', dup.length ? `同じ行に当たるファイルが複数あったので、最初の1つだけ使いました。使わなかった：${dup.map(esc).join('、')}` : '', skip.length ? `PDF・画像ではないので入れませんでした：${skip.map(esc).join('、')}` : ''].filter(Boolean).map(x => `<div class="attng">${x}</div>`).join('');
+  ATT_MSG = `<b>振り分けた結果</b><ul>${ok || '<li>（振り分けできたものはありません）</li>'}</ul>${ng}`;
+  renderStep();
+}
+document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#attDrop,[data-dropslot]'); if(z){ e.preventDefault(); z.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#attDrop,[data-dropslot]'); if(z) z.classList.remove('over'); });
+document.addEventListener('drop', e => {
+  const z = e.target.closest && e.target.closest('#attDrop,[data-dropslot]'); if(!z) return;
+  e.preventDefault(); z.classList.remove('over');
+  const fs = [...e.dataTransfer.files]; if(!fs.length || !CUR) return;
+  if(z.id === 'attDrop') return attAssign(fs);
+  const f = fs.find(x => /\.(pdf|png|jpe?g)$/i.test(x.name)); if(!f) return alert('PDFか画像（JPG・PNG）をドラッグしてください');
+  (FILES[CUR.seiban] = FILES[CUR.seiban] || {})[z.dataset.dropslot] = f; ATT_MSG = ''; renderStep(); toast('添付しました');
+});
 document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z){ e.preventDefault(); z.classList.add('over'); } });
 document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z) z.classList.remove('over'); });
 document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z){ e.preventDefault(); z.classList.remove('over'); const f = e.dataTransfer.files[0]; if(f) dxfImport(f); } });
@@ -3495,6 +3539,7 @@ document.addEventListener('change', e => {
   if(t.dataset.k && /^cx_/.test(t.dataset.k)) refreshCx();
   if(t.dataset.shelfpick && CUR){ CUR['shelf_' + t.dataset.shelfpick] = t.value; if(t.dataset.shelfpick === 'gauge' && t.value && t.value !== 'none'){ S.lastGauge = t.value; } save(); renderStep(); return; }
   if(t.dataset.pick && CUR && t.value !== ''){ const key = t.dataset.pick.replace(/_(hi|src)$/,''); const c = ((CALC_FOUND || {})[key] || [])[+t.value]; if(!c) return; CUR[t.dataset.pick] = String(c.val); (CUR._pick = CUR._pick || {})[t.dataset.pick] = +t.value; if(/^(mat|eff)_/.test(t.dataset.pick)){ CUR.joint_hi = jointFrom(CUR.mat_hi, CUR.eff_hi); CUR.joint_src = jointFrom(CUR.mat_src, CUR.eff_src); } save(); renderStep(); }
+  if(t.dataset.attall && t.files.length){ attAssign(t.files); return; }
   if(t.dataset.slot && CUR && t.files[0]){ (FILES[CUR.seiban] = FILES[CUR.seiban] || {})[t.dataset.slot] = t.files[0]; renderStep(); toast('添付しました'); }
 });
 document.addEventListener('click', e => {
