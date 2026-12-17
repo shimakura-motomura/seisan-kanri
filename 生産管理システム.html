@@ -4194,9 +4194,10 @@
     document.getElementById("wkCarry").addEventListener("click", () => {
       const p = wkPrevRows(), idx = [...wkState.sel].sort((a, b) => a - b);
       if (!idx.length) { alert("先週の工程表で、今週に入れる行を選んでください。"); return; }
-      const have = new Set(wkState.mine.map(r => r.no + "|" + r.site + "|" + r.item));
+      const have = new Map();   // 今週にすでにある数(同じ製造番号・工事名・品名の行が複数あっても、数で数える)
+      wkState.mine.forEach(r => { const k = r.no + "|" + r.site + "|" + r.item; have.set(k, (have.get(k) || 0) + 1); });
       let n = 0;
-      idx.forEach(i => { const r = p[i]; if (!r || r.kind === "島倉") return; const k = r.no + "|" + r.site + "|" + r.item; if (have.has(k)) return; have.add(k); wkState.mine.push({ dept: r.dept, no: r.no, nou: wkNouShow(r.nou), site: r.site, item: r.item, size: r.size, ku: r.ku, biko: wkMerge(r.biko, r.sub), sched: r.sched || "" }); n++; });
+      idx.forEach(i => { const r = p[i]; if (!r || r.kind === "島倉") return; const k = r.no + "|" + r.site + "|" + r.item; if (have.get(k) > 0) { have.set(k, have.get(k) - 1); return; } wkState.mine.push({ dept: r.dept, no: r.no, nou: wkNouShow(r.nou), site: r.site, item: r.item, size: r.size, ku: r.ku, biko: wkMerge(r.biko, r.sub), sched: r.sched || "" }); n++; });
       wkState.sel = new Set(); wkState.anchor = -1; if (n) wkState.dirty = true; wkRender();
     });
     document.getElementById("wkSave").addEventListener("click", wkSave);
