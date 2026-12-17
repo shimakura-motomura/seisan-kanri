@@ -199,6 +199,7 @@
   .wk-tr tbody tr.sel, .wk-tl tbody tr.sel { outline: 2px solid #1f5fd1; outline-offset: -2px; }
   .wk-tr tbody tr[data-k] { cursor: pointer; } .wk-tr tr.sel td { background: #b9d4ff; } .wk-tr tr.sel td.g.m4 { background: #404040; } .wk-tr tr.sel td.g.m5 { background: #bfbfbf; }
   .wk-tr td input[type=checkbox] { margin: 0; vertical-align: middle; } .wk-tr td.bk { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wk-pkbar { padding: 8px 16px 0; display: flex; gap: 12px; align-items: center; font-size: 12px; } .wk-pkbar input { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--color-neutral-400); width: 280px; } .wk-pkbody { max-height: 52vh; overflow: auto; padding: 8px 16px; } .wk-pktbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; } .wk-pktbl th { text-align: left; font-weight: 700; padding: 2px 4px; border-bottom: 1px solid #999; position: sticky; top: 0; background: #fff; } .wk-pktbl td { padding: 1px 4px; border-bottom: 1px solid #e3e3e3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; } .wk-pktbl tr.on td { background: #b9d4ff; }
   .wk-edb { gap: 8px; padding: 12px 16px; } .wk-edb label { display: grid; grid-template-columns: 76px 1fr; align-items: center; font-size: 12px; } .wk-edb input, .wk-edb select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--color-neutral-400); background: #fff; min-width: 0; } .wk-edb input:disabled, .wk-edb select:disabled { background: #eee; color: #666; }
   .wk-tl tbody td.wk-d1 { background: #f8d0d8; } .wk-tl tbody td.wk-dC { background: #cfeff5; } .wk-tl tbody td.wk-dS { background: #fff2a8; } .wk-tl tbody td.wk-do { background: #d6efc7; } .wk-tl tbody tr.auto td.wk-d1, .wk-tl tbody tr.auto td.wk-dC, .wk-tl tbody tr.auto td.wk-dS, .wk-tl tbody tr.auto td.wk-do { opacity: .55; }
   .wk-tr tbody tr.sel td.wk-d1, .wk-tl tbody tr.sel td.wk-d1 { background: #f8d0d8; } .wk-tr tbody tr.sel td.wk-dC, .wk-tl tbody tr.sel td.wk-dC { background: #cfeff5; } .wk-tr tbody tr.sel td.wk-dS, .wk-tl tbody tr.sel td.wk-dS { background: #fff2a8; } .wk-tr tbody tr.sel td.wk-do, .wk-tl tbody tr.sel td.wk-do { background: #d6efc7; }
@@ -2121,6 +2122,7 @@
           <b class="ts3-barlbl">今週</b>
           <span id="wkSelCount">未選択</span>
           <button type="button" class="ich2-selbar-primary" id="wkAdd">新規</button>
+          <button type="button" class="ich2-selbar-primary" id="wkPick" title="検完が今週以外の島倉の製品(工期の長いもの)を、一覧から選んで載せます">一覧から追加</button>
           <button type="button" class="ich2-selbar-primary" id="wkEdit">編集</button>
           <button type="button" class="ich2-selbar-primary" id="wkDel">外す</button>
           <button type="button" class="ich2-selbar-primary" id="wkClear">全部外す</button>
@@ -2133,6 +2135,18 @@
         </div>
       </div>
       <div id="wkSortMenu" hidden><button type="button" data-s="color">色の順(第一・ｺｲﾙ → SUS → 他)</button><button type="button" data-s="kan">検完日の順</button><button type="button" data-s="no">製造番号の順</button></div>
+      <div class="ich2-edit-overlay" id="wkPickOverlay" hidden>
+        <div class="ich2-edit-panel" style="width:min(820px,100%);">
+          <div class="ich2-edit-head"><span class="no">一覧から追加</span><span class="sub">検完が今週より先の島倉の製品です。載せたいものにチェックを入れてください。</span></div>
+          <div class="wk-pkbar"><input type="text" id="wkPkQ" placeholder="製造番号・工事名・品名で絞り込み"><span id="wkPkCnt"></span></div>
+          <div class="ich2-edit-body wk-pkbody"><table class="wk-pktbl"><colgroup><col style="width:26px"><col style="width:52px"><col style="width:90px"><col style="width:200px"><col style="width:170px"><col></colgroup><thead><tr><th></th><th>検完</th><th>製造番号</th><th>工事名</th><th>品名</th><th>寸法</th></tr></thead><tbody id="wkPkBody"></tbody></table></div>
+          <div class="ich2-edit-foot">
+            <button type="button" class="ich2-edit-cancel" id="wkPkCancel">キャンセル</button>
+            <button type="button" class="ich2-edit-save" id="wkPkOk">載せる</button>
+            <span class="ich2-edit-hint" id="wkPkMsg"></span>
+          </div>
+        </div>
+      </div>
       <div class="ich2-edit-overlay" id="wkEdOverlay" hidden>
         <div class="ich2-edit-panel" style="width:min(560px,100%);">
           <div class="ich2-edit-head"><span class="no" id="wkEdTitle">新規</span><span class="sub" id="wkEdSub"></span></div>
@@ -4089,7 +4103,7 @@
     if (has(ts[4])) out.push("メッキ");
     return out.join("・");
   }
-  const wkState = { mon: null, rows: null, err: "", saved: null, key: "", mine: [], bikoOv: {}, legacy: {}, skOff: new Set(), skOrder: null, rsel: new Set(), sel: new Set(), anchor: -1, dirty: false, seeded: false };
+  const wkState = { mon: null, rows: null, err: "", saved: null, key: "", mine: [], bikoOv: {}, legacy: {}, skOff: new Set(), skAdd: new Set(), skPick: new Set(), skOrder: null, rsel: new Set(), sel: new Set(), anchor: -1, dirty: false, seeded: false };
   async function wkReload() {
     try {
       const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
@@ -4162,6 +4176,15 @@
     document.getElementById("wkBack").addEventListener("click", () => { wkState.skOff = new Set(); wkState.dirty = true; wkRender(); document.getElementById("wkSaveMsg").textContent = "（保存していません）"; });
     document.getElementById("wkSelClear").addEventListener("click", () => { wkState.rsel = new Set(); wkRender(); });
     document.getElementById("wkSelClearL").addEventListener("click", () => { wkState.sel = new Set(); wkRender(); });
+    document.getElementById("wkPick").addEventListener("click", wkPickOpen);
+    document.getElementById("wkPkCancel").addEventListener("click", () => { document.getElementById("wkPickOverlay").hidden = true; });
+    document.getElementById("wkPkQ").addEventListener("input", wkPickList);
+    document.getElementById("wkPkBody").addEventListener("click", e => { const tr = e.target.closest("tr[data-k]"); if (!tr) return; const k = tr.dataset.k; if (wkState.skPick.has(k)) wkState.skPick.delete(k); else wkState.skPick.add(k); wkPickList(); });
+    document.getElementById("wkPkOk").addEventListener("click", () => {
+      const ks = [...wkState.skPick]; if (!ks.length) { document.getElementById("wkPkMsg").textContent = "載せる製品にチェックを入れてください。"; return; }
+      ks.forEach(k => { wkState.skAdd.add(k); wkState.skOff.delete(k); });
+      document.getElementById("wkPickOverlay").hidden = true; wkState.dirty = true; wkRender(); document.getElementById("wkSaveMsg").textContent = "（保存していません）";
+    });
     document.getElementById("wkEdCancel").addEventListener("click", () => { document.getElementById("wkEdOverlay").hidden = true; });
     document.getElementById("wkEdOk").addEventListener("click", wkEdOk);
     document.getElementById("wkClear").addEventListener("click", () => {
@@ -4213,13 +4236,28 @@
   const wkMk = ["", "☆", "◎", "消", "■"];
   const wkSchedMap = t => { const o = {}; String(t || "").split(";").forEach(x => { const i = x.indexOf(":"); if (i > 0) o[x.slice(0, i)] = x.slice(i + 1); }); return o; };
   const wkSchedStr = o => Object.keys(o).filter(k => o[k]).map(k => k + ":" + o[k]).join(";");
-  function wkSkSched(r) { const m = /[一二小]/.test(r.ku) ? "☆" : r.ku === "外" ? "◎" : r.ku === "消" ? "消" : ""; return m && r.kan ? wkMd(r.kan) + ":" + m : ""; }
+  function wkSkSched(r) { if (!wkInWeek(r)) return ""; const m = /[一二小]/.test(r.ku) ? "☆" : r.ku === "外" ? "◎" : r.ku === "消" ? "消" : ""; return m && r.kan ? wkMd(r.kan) + ":" + m : ""; }
   function wkDays() { const k = wkKanDay(wkState.mon); return Array.from({ length: 19 }, (_, i) => ktAdd(k, i - 9)); }
   const wkMerge = (b, sub) => { b = String(b || "").trim(); sub = String(sub || "").trim(); return !sub || b.indexOf(sub) >= 0 ? b : (b ? b + "・" + sub : sub); };
-  function wkAutoFull(r) { const mat = String(r.mat || "").trim(); return [r.biko, mat && !/^SS/i.test(mat) ? mat : ""].filter(Boolean).join("・"); }
+  const wkInWeek = r => !!r.kan && r.kan >= wkState.mon && r.kan <= ktAdd(wkState.mon, 6);
+  function wkAutoFull(r) {   // 塗装・材質(SSは除く)。検完が今週でない分(工期の長い製品)は「M/D検査」も付ける
+    const mat = String(r.mat || "").trim(), m2 = mat && !/^SS/i.test(mat) ? mat : "", ks = r.kan && !wkInWeek(r) ? wkMd(r.kan) + "検査" : "";
+    return [r.biko, [m2, ks].filter(Boolean).join(" ")].filter(Boolean).join("・");
+  }
   function wkSkBiko(r) {   // 島倉分の備考: 塗装+材質(SSは除く)を自動で入れ、書き換え・追記は上書きとして覚える
     const ov = wkState.bikoOv[r.no]; if (ov !== undefined) return ov;
     const lg = wkState.legacy[r.no]; return lg ? wkAutoFull(r) + "・" + lg : wkAutoFull(r);
+  }
+  function wkPickCands() {   // 検完が今週より先で、まだ載っていない島倉分
+    const end = ktAdd(wkState.mon, 6), have = new Set(wkSkAll().map(wkSkKey));
+    return (wkState.rows || []).filter(r => r.kan > end && !have.has(wkSkKey(r))).sort((a, b) => a.kan - b.kan || a.no.localeCompare(b.no, "ja", { numeric: true }));
+  }
+  function wkPickOpen() { wkState.skPick = new Set(); document.getElementById("wkPkQ").value = ""; document.getElementById("wkPkMsg").textContent = ""; document.getElementById("wkPickOverlay").hidden = false; wkPickList(); }
+  function wkPickList() {
+    const q = document.getElementById("wkPkQ").value.trim().toLowerCase(), all = wkPickCands();
+    const c = all.filter(r => !q || (r.no + " " + r.site + " " + r.item + " " + r.size).toLowerCase().indexOf(q) >= 0);
+    document.getElementById("wkPkBody").innerHTML = c.map(r => { const k = wkSkKey(r), on = wkState.skPick.has(k); return '<tr data-k="' + hkEsc(k) + '" class="' + (on ? "on" : "") + '"><td><input type="checkbox" tabindex="-1" ' + (on ? "checked" : "") + '></td><td>' + wkMd(r.kan) + "</td><td>" + hkEsc(r.no) + '</td><td class="' + wkCls(r.dept) + '">' + hkEsc(r.site) + '</td><td class="' + wkCls(r.dept) + '">' + hkEsc(r.item) + '</td><td class="' + wkCls(r.dept) + '">' + hkEsc(r.size) + "</td></tr>"; }).join("") || '<tr><td colspan="6">該当する製品がありません</td></tr>';
+    document.getElementById("wkPkCnt").textContent = c.length + "件中 " + wkState.skPick.size + "件 選択中";
   }
   let wkEdKey = null;
   function wkEdOpen(k) {
@@ -4328,17 +4366,18 @@
     const kdIdx = days.findIndex(d => wkMd(d) === kdk);
     const lab = days.map((d, i) => "<td class='g v'>" + (i === kdIdx ? "受<br>検" : (i === kdIdx - 1 && kd.getDay() === 4 ? "消<br>検" : "")) + "</td>").join("");
     const lrow = "<tr class='l'><td></td><td></td><td></td><td></td><td></td><td></td><td></td>" + lab + "<td></td></tr>";
+    const subSpan = o => { let k = 0; while (k < 9 && k < days.length && !o[wkMd(days[k])]) k++; return k; };   // 注記を入れられる、日程の左の空きマス数
     const gcells = (sched, sub, fsz) => {
       const o = wkSchedMap(sched); let h = "", i = 0;
-      const subOk = sub && [0, 1, 2].every(j => !o[wkMd(days[j])]);
-      if (subOk) { h += "<td class='g sub' colspan='3' style='font-size:" + fit(sub, GW * 3, 6.5) + "pt'>" + e(sub) + "</td>"; i = 3; }
+      const sp = subSpan(o);
+      if (sub && sp >= 3) { h += "<td class='g sub' colspan='" + sp + "' style='font-size:" + fit(sub, GW * sp, 8) + "pt'>" + e(sub) + "</td>"; i = sp; }
       for (; i < days.length; i++) { const m = o[wkMd(days[i])] || ""; h += "<td class='g" + (m === "■" ? " blk" : m === "灰" ? " gry" : "") + "'>" + (m === "■" || m === "灰" ? "" : m) + "</td>"; }
       return h;
     };
     let n = 0;
     const row = r => {
       n++; const c = COL[r.dept] || COL["他"], cc = r.isSk ? c : c;
-      return "<tr><td class='c nn'>" + n + "</td><td class='b c' style='font-size:" + fit(r.no, W[1], 10.5 * fz) + "pt'>" + e(r.no) + "</td><td class='b c' style='font-size:" + fit(r.nou, W[2], 10.5 * fz) + "pt'>" + e(r.nou) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.site, W[3], 11 * fz) + "pt'>" + e(r.site) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.item, W[4], 10 * fz) + "pt'>" + e(r.item) + "</td><td class='b c'" + " style='background:" + c + ";font-size:" + fit(r.size, W[5], 10 * fz) + "pt'" + ">" + e(r.size) + "</td><td class='c sm'>" + e(r.ku) + "</td>" + gcells(r.sched, r.sub) + "<td class='c' style='font-size:" + fit(r.biko, bikoW, 10 * fz) + "pt'>" + e(r.biko) + "</td></tr>";
+      return "<tr><td class='c nn'>" + n + "</td><td class='b c' style='font-size:" + fit(r.no, W[1], 10.5 * fz) + "pt'>" + e(r.no) + "</td><td class='b c' style='font-size:" + fit(r.nou, W[2], 10.5 * fz) + "pt'>" + e(r.nou) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.site, W[3], 11 * fz) + "pt'>" + e(r.site) + "</td><td class='b c' style='background:" + c + ";font-size:" + fit(r.item, W[4], 10 * fz) + "pt'>" + e(r.item) + "</td><td class='b c'" + " style='background:" + c + ";font-size:" + fit(r.size, W[5], 10 * fz) + "pt'" + ">" + e(r.size) + "</td><td class='c sm'>" + e(r.ku) + "</td>" + gcells(r.sched, r.biko) + "<td class='c' style='font-size:" + fit(r.biko, bikoW, 10 * fz) + "pt'>" + (r.biko && subSpan(wkSchedMap(r.sched)) < 3 ? e(r.biko) : "") + "</td></tr>";
     };
     const blank = () => { n++; return "<tr><td class='c nn'>" + n + "</td><td></td><td></td><td></td><td></td><td></td><td></td>" + gcells("", "") + "<td></td></tr>"; };
     const body = list.map(row).join("") + Array.from({ length: Math.max(0, total - list.length) }, blank).join("");
@@ -4396,7 +4435,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function wkSkAll() {   // 今週の島倉分(一覧から自動)
     const mon = wkState.mon, end = ktAdd(mon, 6);
     const nm = d => ["第一", "ｺｲﾙ", "SUS", "プラント"].includes(d) ? d : "他";   // 工藤・杉原などは「他」(緑)
-    return (wkState.rows || []).map(r => Object.assign({}, r, { dept: nm(r.dept) })).filter(r => r.kan >= mon && r.kan <= end).sort((a, b) => a.kan - b.kan || a.no.localeCompare(b.no, "ja", { numeric: true }));
+    return (wkState.rows || []).map(r => Object.assign({}, r, { dept: nm(r.dept) })).filter(r => (r.kan >= mon && r.kan <= end) || wkState.skAdd.has(wkSkKey(r))).sort((a, b) => a.kan - b.kan || a.no.localeCompare(b.no, "ja", { numeric: true }));
   }
   function wkPrevRows() {   // 先週(いま見ている週より前で、いちばん新しい保存済みの週)の行
     const ks = Object.keys(wkState.saved || {}).filter(k => k < wkKey(wkState.mon)).sort();
@@ -4433,8 +4472,9 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("wkTitle").textContent = String(kanDay.getMonth() + 1).padStart(2, "0") + String(kanDay.getDate()).padStart(2, "0") + "　検完 " + wkMdw(kanDay) + " の週";
     document.getElementById("wkSheetInfo").innerHTML = "着手日 <b>" + wkMdw(chaku) + "</b>　／　作成日 令和" + reiwa + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日(" + WK_WD[saku.getDay()] + ")　／　検完の週 " + wkMd(mon) + "(月)〜" + wkMd(ktAdd(mon, 6)) + "(日)" + (wkState.err ? '　<span class="off">' + wkState.err + "</span>" : "");
     if (wkState.saved && wkState.key !== key) {   // 週が変わった(または読み直し): 保存済みの内容を編集用に取り込む
-      wkState.key = key; wkState.sel = new Set(); wkState.anchor = -1; wkState.rsel = new Set(); wkState.bikoOv = {}; wkState.legacy = {}; wkState.skOff = new Set(); wkState.skOrder = null;
+      wkState.key = key; wkState.sel = new Set(); wkState.anchor = -1; wkState.rsel = new Set(); wkState.bikoOv = {}; wkState.legacy = {}; wkState.skOff = new Set(); wkState.skOrder = null; wkState.skAdd = new Set();
       const sv = wkState.saved[key] || [];
+      sv.filter(r => r.kind === "島倉").forEach(r => wkState.skAdd.add(r.no + "|" + r.site + "|" + r.item));
       { const so = sv.filter(r => r.kind === "島倉").map(r => r.no + "|" + r.site + "|" + r.item); if (so.length) wkState.skOrder = so; }
       sv.filter(r => r.kind === "外").forEach(r => wkState.skOff.add(r.no + "|" + r.site + "|" + r.item));
       wkState.mine = sv.filter(r => r.kind === "他").map(r => ({ dept: r.dept, no: r.no, nou: r.nou, site: r.site, item: r.item, size: r.size, ku: r.ku, biko: wkMerge(r.biko, r.sub), sched: r.sched || "" }));
