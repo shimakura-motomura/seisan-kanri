@@ -1582,6 +1582,7 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnOrder" title="選んだ行の注文書を作る" hidden>注文書</button>
+        <button type="button" class="ich2-selbar-primary" id="tsBtnKs" title="選んだ行の納品月の、小柴の納品書と請求書を作る" hidden>小柴</button>
         <button type="button" class="ich2-selbar-primary" onclick="hsOpen('')" title="これまでに出した注文書などを、出したときのまま見る・出し直す">送付履歴</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear">選択を解除</button>
       </div>
@@ -1593,6 +1594,7 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone2">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill2" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnOrder2" title="選んだ行の注文書を作る" hidden>注文書</button>
+        <button type="button" class="ich2-selbar-primary" id="tsBtnKs2" title="選んだ行の納品月の、小柴の納品書と請求書を作る" hidden>小柴</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear2">選択を解除</button>
       </div>
     </div>
@@ -1657,7 +1659,6 @@
           <button type="button" class="ich2-edit-cancel" id="tsBillUnpayBtn" disabled>請求済を取り消す(0件)</button>
           <button type="button" class="ich2-edit-save" id="tsBillPayBtn" disabled>請求済にする(0件)</button>
           <span class="ich2-edit-status" id="tsBillStatus"></span>
-          <button type="button" class="ich2-edit-save" id="tsBillKsBtn" title="小柴さんの納品書(納品日ごと)と、月末の請求書Excelを作ります">小柴 納品書・請求書</button>
           <button type="button" class="ich2-edit-cancel" id="tsBillCloseBtn">閉じる</button>
         </div>
       </div>
@@ -5122,8 +5123,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   let tsBuiList = [];
   let tsProductMap = {};
   const TS_IDS = {
-    main: { search:"tsSearch", seg:"tsStatusFilter", stat:"tsListStatus", sort:"tsSort", vendor:"tsVendor", table:"tsListTable", cnt:"tsSelCount", edit:"tsBtnEdit", add:"tsBtnAdd", done:"tsBtnDone", bill:"tsBtnBill", order:"tsBtnOrder", clr:"tsBtnClear" },
-    sub:  { search:"tsSearch2", seg:"tsStatusFilter2", stat:"tsListStatus2", sort:"tsSort2", vendor:"tsVendor2", table:"tsListTable2", cnt:"tsSelCount2", edit:"tsBtnEdit2", add:"tsBtnAdd2", done:"tsBtnDone2", bill:"tsBtnBill2", order:"tsBtnOrder2", clr:"tsBtnClear2" },
+    main: { search:"tsSearch", seg:"tsStatusFilter", stat:"tsListStatus", sort:"tsSort", vendor:"tsVendor", table:"tsListTable", cnt:"tsSelCount", edit:"tsBtnEdit", add:"tsBtnAdd", done:"tsBtnDone", bill:"tsBtnBill", order:"tsBtnOrder", ks:"tsBtnKs", clr:"tsBtnClear" },
+    sub:  { search:"tsSearch2", seg:"tsStatusFilter2", stat:"tsListStatus2", sort:"tsSort2", vendor:"tsVendor2", table:"tsListTable2", cnt:"tsSelCount2", edit:"tsBtnEdit2", add:"tsBtnAdd2", done:"tsBtnDone2", bill:"tsBtnBill2", order:"tsBtnOrder2", ks:"tsBtnKs2", clr:"tsBtnClear2" },
   };
   // 酸洗(左)・研磨(右)それぞれが、自分の検索・絞り込み・並び順・選択を持つ
   const TSP = {
@@ -5153,6 +5154,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       tsEl(p, "done").addEventListener("click", () => tsDoneClick(p));
       tsEl(p, "bill").addEventListener("click", () => tsBillOpen(p));
       tsEl(p, "order").addEventListener("click", () => odOpen(p));
+      tsEl(p, "ks").addEventListener("click", () => ksFromSel(p));
       tsEl(p, "clr").addEventListener("click", () => { p.sel.clear(); tsSyncSelection(); });
     }
     window.addEventListener("resize", tsFit);
@@ -5625,6 +5627,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       tsEl(p, "edit").disabled = off || n === 0 || (n > 1 && [...p.sel].some(k => k.startsWith("過去:")));   // 2件以上は「まとめて編集」(過去シートの行は1件ずつ)
       tsEl(p, "done").disabled = off || n === 0 || [...p.sel].some(k => k.startsWith("過去:"));   // 過去シートの行は、まとめて完了にはできない(編集だけ)
       tsEl(p, "add").disabled = false;
+      tsEl(p, "ks").hidden = !KS_TABS.includes(p.tabKey); tsEl(p, "ks").disabled = n === 0;   // 小柴は酸洗・研磨だけ
       tsEl(p, "order").hidden = !OD_TABS.includes(p.tabKey); tsEl(p, "order").disabled = n === 0;   // 注文書はエポなど決まったタブだけ
     });
   }
@@ -5825,7 +5828,6 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const ov = document.getElementById("tsBillOverlay"), st = document.getElementById("tsBillStatus");
     document.getElementById("tsBillTtl").textContent = p.tabKey + " 請求";
     document.getElementById("tsBillLblM").textContent = "納品月"; document.getElementById("tsBillLblV").textContent = "業者";
-    document.getElementById("tsBillKsBtn").hidden = !KS_TABS.includes(p.tabKey);   // 小柴の納品書・請求書は、酸洗・研磨の請求画面だけに出す
     document.getElementById("tsBillBody").innerHTML = "";
     st.textContent = "読み込み中..."; ov.hidden = false;
     try {
@@ -5841,7 +5843,6 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     tsBillPane = null; tsBillMode = "skk";
     document.getElementById("tsBillTtl").textContent = "出荷 請求";
     document.getElementById("tsBillLblM").textContent = "搬入月"; document.getElementById("tsBillLblV").textContent = "会社";
-    document.getElementById("tsBillKsBtn").hidden = true;
     document.getElementById("tsBillStatus").textContent = "";
     const MAP = { "製造番号": "seiban", "現場名": "site", "品名": "item", "寸法": "vclass", "完成納品": "dateFull", "業者": "company", "価格": "amount", "請求済": "billed", "請求日": "billDate" };
     tsBillSel.clear();
@@ -6522,7 +6523,16 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function ksLsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function ksLsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 
-  async function ksOpen() {
+  // 下のバーの「小柴」:選んだ行の納品月を開く(納品書はその月の納品日ごと、請求書はその月の分全部)
+  function ksFromSel(p) {
+    const objs = [...p.sel].map(k => p.all.concat(p.archAll || []).find(o => o.key === k)).filter(Boolean);
+    const yms = objs.map(o => { const d = tsCalDate(String(o.get("完成納品") || "").trim()); return d ? ksYm(d) : 0; }).filter(Boolean);
+    if (!yms.length) { alert("選んだ行に、「納品」の日付が入っていません。納品の日付を入れてから、もう一度押してください。"); return; }
+    const miss = objs.length - yms.length;
+    if (miss && !confirm("納品の日付が入っていない行が " + miss + " 件あります。(納品書には入りません)\n続けますか?")) return;
+    ksOpen(Math.max(...yms));
+  }
+  async function ksOpen(forceYm) {
     const ov = document.getElementById("ksOverlay"), st = document.getElementById("ksStatus");
     ov.hidden = false; st.textContent = "読み込み中..."; document.getElementById("ksBody").innerHTML = "";
     try {
@@ -6549,7 +6559,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       const months = [...new Set(ks.rows.map(o => ksYm(o.d)).concat(ks.extras.map(e => ksYm(e.d)), [ym]))].sort((a, b) => b - a);
       const ms = document.getElementById("ksMonth");
       ms.innerHTML = months.map(m => '<option value="' + m + '">' + Math.floor(m / 100) + "年" + (m % 100) + "月</option>").join("");
-      ms.value = String(ym);
+      ms.value = String(forceYm && months.includes(forceYm) ? forceYm : ym);
       st.textContent = "";
       ksRender();
     } catch (e) { st.textContent = "読み込めませんでした: " + e.message; }
@@ -6751,7 +6761,6 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     } catch (e) { st.textContent = ""; alert("ひな形を登録できませんでした: " + e.message); }
   }
   (function () {
-    document.getElementById("tsBillKsBtn").addEventListener("click", ksOpen);
     document.getElementById("ksCloseBtn").addEventListener("click", () => { document.getElementById("ksOverlay").hidden = true; });
     document.getElementById("ksMonth").addEventListener("change", ksRender);
     document.getElementById("ksTplFile").addEventListener("change", e => { ksRegisterTpl(e.target.files[0]); e.target.value = ""; });
