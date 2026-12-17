@@ -3534,7 +3534,9 @@ document.addEventListener('change', e => {
   const t = e.target;
   if(t.dataset.ansin && CUR){ cxAnswer(t.dataset.ansin, t.value.trim()); return; }
   if(t.dataset.ack && CUR){ (CUR.cx_ack = CUR.cx_ack || {})[t.dataset.ack] = t.checked; save(); const c = $('#cxConfirm'); if(c) c.innerHTML = cxConfirmHtml(); if(document.querySelector('#cfmBg.on')) cfmQRender(); return; }
-  if(t.dataset.k !== undefined && CUR){ CUR[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if(t.dataset.k === 'welder') CUR.welder_auto = false; save(); if(t.type === 'checkbox' || t.dataset.k === 'kyoka_override' || t.dataset.k === 'welder') renderStep(); }
+  if(t.dataset.k !== undefined && CUR){ CUR[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if(t.dataset.k === 'welder') CUR.welder_auto = false;
+    if(t.dataset.k === 'd_juken' && /^\d{4}-\d\d-\d\d$/.test(t.value) && (blank(CUR.m_seizo) || CUR.m_seizo === CUR.m_seizo_auto)){ CUR.m_seizo = t.value.slice(0, 7); CUR.m_seizo_auto = CUR.m_seizo; renderStep(); }   // 製造年月は受検月。受検希望日を入れたら入る（手で直した値は変えない）
+    save(); if(t.type === 'checkbox' || t.dataset.k === 'kyoka_override' || t.dataset.k === 'welder') renderStep(); }
   if(t.dataset.arr !== undefined && CUR){ CUR[t.dataset.arr][+t.dataset.i][t.dataset.f] = t.value; save(); refreshCx(); }
   if(t.dataset.k && /^cx_/.test(t.dataset.k)) refreshCx();
   if(t.dataset.shelfpick && CUR){ CUR['shelf_' + t.dataset.shelfpick] = t.value; if(t.dataset.shelfpick === 'gauge' && t.value && t.value !== 'none'){ S.lastGauge = t.value; } save(); renderStep(); return; }
