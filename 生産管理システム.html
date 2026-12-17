@@ -196,6 +196,7 @@
   .wk-tr .wk-ro { font-size: 11px; }
   .wk-tr .wk-op button { font: inherit; font-size: 10px; padding: 0 4px; line-height: 16px; border: 1px solid var(--color-neutral-400); background: var(--color-bg); cursor: pointer; }
   .wk-main { margin-bottom: 64px; } .wk-ph { height: 32px; box-sizing: border-box; padding-top: 0; padding-bottom: 4px; } .wk-ph select { height: 24px; min-height: 24px !important; padding: 0 4px; } #wkSelbar { gap: 0; padding: 8px 16px; } #wkSelbar .ts3-bargrp, #wkSelbar button, #wkSelbar span { white-space: nowrap; } #wkSelbar .wk-bgL { flex: 0 0 auto; box-sizing: border-box; gap: 8px; } #wkSelbar .wk-bgL .ich2-selbar-clear { margin-left: auto; } #wkSelbar .wk-bgR { flex: 1 1 0; } #wkSelbar .wk-bgL.ts3-bargrp, #wkSelbar .wk-bgR.ts3-bargrp { } #wkSelbar .ts3-bargrp + .ts3-bargrp { margin-left: 0; padding-left: 0; } #wkSelbar .ich2-selbar-primary { padding: 6px 12px; } #wkSelbar .ich2-selbar-clear { padding: 6px 10px; }
+  .wk-tr thead tr.vl th { font-size: 9px; line-height: 1.05; height: 24px; padding: 0; vertical-align: top; color: #333; font-weight: 700; }
   .wk-tr tbody tr.sel, .wk-tl tbody tr.sel { outline: 2px solid #1f5fd1; outline-offset: -2px; }
   .wk-tr tbody tr[data-k] { cursor: pointer; } .wk-tr tr.sel td { background: #b9d4ff; } .wk-tr tr.sel td.g.m4 { background: #404040; } .wk-tr tr.sel td.g.m5 { background: #bfbfbf; }
   .wk-tr td input[type=checkbox] { margin: 0; vertical-align: middle; } .wk-tr td.bk { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4350,9 +4351,13 @@
     const COL = { "第一": "#ffccff", "ｺｲﾙ": "#ffccff", "SUS": "#ffff00", "プラント": "#66ffff", "他": "#66ff33" };
     let list = mode === "req" ? sk : sk.concat(mine);
     const need = mode === "req" ? sk.length + 6 : list.length;   // A4横に入るなら A4横、入りきらなければ A3縦
-    const a4 = need <= Math.floor(138 / 4.2);
+    const hasMark = m => list.some(r => Object.values(wkSchedMap(r.sched)).includes(m));   // 受検(☆)・消検(消)に該当する製品があるか
+    const kdWk = wkKanDay(mon), showS = hasMark("☆"), showK = hasMark("消") && kdWk.getDay() === 4, showL = showS || showK;
+    const hdH4 = 31, hdH3 = 44, lh4 = showL ? 9 : 0, lh3 = showL ? 10.5 : 0;   // 見出しを詰めた分、行を多く載せられる
+    const avail4 = 209 - 5 - hdH4 - 3 - 7.2 - lh4 - 9.8, avail3 = 312 + (50 - hdH3) + (10.5 - lh3);
+    const a4 = need <= Math.floor(avail4 / 4.2);
     const total = a4 ? Math.max(28, need) : mode === "req" ? Math.min(52, Math.max(41, sk.length + 20)) : Math.max(41, list.length);
-    const rowH = a4 ? Math.min(5.4, 138 / total) : Math.min(6.3, 312 / total), fz = Math.min(1, rowH / 6.3 * 1.2);
+    const rowH = a4 ? Math.min(5.4, avail4 / total) : Math.min(6.3, avail3 / total), fz = Math.min(1, rowH / 6.3 * 1.2);
     const W = [6.4, 19.3, 18.4, 56.6, 22.2, 33, 9.5], GW = 5.14, bikoW = 281 - W.reduce((a, b) => a + b, 0) - GW * 19;
     // 文字の大きさ: 枠に入る大きさに自動で小さくする
     const fit = (t, wmm, base) => { let u = 0; String(t || "").split("").forEach(ch => { u += /[ -~｡-ﾟ]/.test(ch) ? 0.55 : 1; }); return Math.max(5, Math.min(base, (wmm - 1.2) / (Math.max(u, 1) * 0.3528))).toFixed(1); };
@@ -4361,7 +4366,7 @@
     const mo = days.map((d, i) => "<td class='mo' colspan='1'>" + (i === 0 || d.getDate() === 1 ? (d.getMonth() + 1) + "月" : "") + "</td>").join("");
     const th = "<tr class='h'><th></th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th class='sm'>適用法</th>" + days.map(d => "<th class='g' style='color:" + hcol(d) + "'>" + d.getDate() + "</th>").join("") + "<th>備考</th></tr>";
     const kdIdx = days.findIndex(d => wkMd(d) === kdk);
-    const lab = days.map((d, i) => "<td class='g v'>" + (i === kdIdx ? "受<br>検" : (i === kdIdx - 1 && kd.getDay() === 4 ? "消<br>検" : "")) + "</td>").join("");
+    const lab = days.map((d, i) => "<td class='g v'>" + (i === kdIdx && showS ? "受<br>検" : (i === kdIdx - 1 && showK ? "消<br>検" : "")) + "</td>").join("");
     const lrow = "<tr class='l'><td></td><td></td><td></td><td></td><td></td><td></td><td></td>" + lab + "<td></td></tr>";
     const subSpan = o => { let k = 0; while (k < 9 && k < days.length && !o[wkMd(days[k])]) k++; return k; };   // 注記を入れられる、日程の左の空きマス数
     const gcells = (sched, sub, fsz) => {
@@ -4389,22 +4394,22 @@
       + box
       + "<div class='bar'><div class='bl'><span>受検</span><span>塗装期間</span><span>完成</span></div><div class='bb'><i class='st'>☆</i><i class='gr'></i><i class='dk'></i></div><div class='bm'>◎　印　　適用外製缶完成</div></div>"
       + "<div class='nt'>★印は材料手配図です、着手日までに正式図面が<br>　出図できない場合は次週に延ばします。</div>" + stampOf(who)
-      + "</div><table class='t'>" + cg + "<thead><tr class='mr'><td colspan='7'></td>" + mo + "<td></td></tr>" + th + "</thead><tbody>" + lrow + body + "</tbody></table><div class='ft'>（株）島倉鉄工所草加工場</div></section>";
+      + "</div><table class='t'>" + cg + "<thead><tr class='mr'><td colspan='7'></td>" + mo + "<td></td></tr>" + th + "</thead><tbody>" + (showL ? lrow : "") + body + "</tbody></table><div class='ft'>（株）島倉鉄工所草加工場</div></section>";
     const title = (String(kd.getMonth() + 1).padStart(2, "0") + String(kd.getDate()).padStart(2, "0")) + (mode === "req" ? "工程表記入用" : "工程表");
     const css = `@page{size:${a4 ? 'A4 landscape' : 'A3 portrait'};margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;color:#000}
 section{width:297mm;height:${a4 ? 209 : 419}mm;padding:${a4 ? 5 : 8}mm 8mm 0 8mm;page-break-after:always;overflow:hidden;position:relative}section:last-child{page-break-after:auto}
-.hd{position:relative;height:${a4 ? 37 : 50}mm;width:281mm}
-.cp{position:absolute;left:0;top:3mm;width:45mm;border-bottom:.25mm solid #000;font-size:10pt;line-height:1.2}
-.ttl{position:absolute;left:0;top:10mm;width:113mm;border-bottom:.25mm solid #000;font-size:22pt;line-height:1.15;white-space:nowrap}.ttl span{font-size:16pt;margin-left:17mm}
-.lgs{position:absolute;left:112mm;top:1mm;display:flex;gap:8mm}.lg{display:block;width:17mm;height:4.4mm;border:.3mm solid #000;font-size:6pt;text-align:center;line-height:4mm}
-.dt{position:absolute;right:0;top:1mm;font-size:12pt;white-space:nowrap}
-.ap{position:absolute;right:0;top:7mm;width:39mm;border:.5mm solid #000}.ap .y{background:#ffff99;text-align:center;font-size:11pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2{display:flex;font-size:10pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2 span,.ap .bx span{flex:1;text-align:center}.ap .l2 span+span,.ap .bx span+span{border-left:.25mm solid #000}.ap .bx{display:flex;height:16mm}.ap .bx span{display:block}
-.bar{position:absolute;left:138mm;top:19mm}.bl{display:flex;font-size:10pt;width:60mm;justify-content:space-between;line-height:5mm}.bl span:nth-child(2){margin-left:4mm}
+.hd{position:relative;height:${a4 ? hdH4 : hdH3}mm;width:281mm}
+.cp{position:absolute;left:0;top:.5mm;width:45mm;border-bottom:.25mm solid #000;font-size:10pt;line-height:1.2}
+.ttl{position:absolute;left:0;top:6.2mm;width:113mm;border-bottom:.25mm solid #000;font-size:22pt;line-height:1.15;white-space:nowrap}.ttl span{font-size:16pt;margin-left:17mm}
+.lgs{position:absolute;left:112mm;top:.5mm;display:flex;gap:8mm}.lg{display:block;width:17mm;height:4.4mm;border:.3mm solid #000;font-size:6pt;text-align:center;line-height:4mm}
+.dt{position:absolute;right:0;top:.5mm;font-size:12pt;white-space:nowrap}
+.ap{position:absolute;right:0;top:5.5mm;width:39mm;border:.5mm solid #000}.ap .y{background:#ffff99;text-align:center;font-size:11pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2{display:flex;font-size:10pt;height:5mm;line-height:5mm;border-bottom:.25mm solid #000}.ap .l2 span,.ap .bx span{flex:1;text-align:center}.ap .l2 span+span,.ap .bx span+span{border-left:.25mm solid #000}.ap .bx{display:flex;height:12mm}.ap .bx span{display:block}
+.bar{position:absolute;left:138mm;top:13.8mm}.bl{display:flex;font-size:10pt;width:60mm;justify-content:space-between;line-height:5mm}.bl span:nth-child(2){margin-left:4mm}
 .bb{display:flex;height:5.4mm;width:60mm;margin-top:.5mm}.bb i{display:block;height:100%;font-style:normal}.bb .st{width:6mm;border:.3mm solid #000;text-align:center;font-size:12pt;line-height:5mm;background:#fff}.bb .gr{flex:1;background:#bfbfbf}.bb .dk{width:5mm;background:#404040}
 .bm{font-size:10pt;margin-top:1.5mm;margin-left:3mm;white-space:nowrap}
-.nt{position:absolute;left:1mm;top:${a4 ? 22 : 35}mm;font-size:11pt;line-height:1.25;white-space:nowrap}
-.stamp{position:absolute;left:112mm;top:7.5mm;border:.7mm solid #d40000;color:#d40000;border-radius:2mm;padding:1mm 3mm;font-size:${a4 ? 11 : 12}pt;font-weight:700;line-height:1.35;text-align:center;white-space:nowrap;transform:rotate(-1deg);background:rgba(255,255,255,.6)}
+.nt{position:absolute;left:1mm;top:${a4 ? 16 : 30}mm;font-size:11pt;line-height:1.25;white-space:nowrap}
+.stamp{position:absolute;left:112mm;top:5.6mm;border:.6mm solid #d40000;color:#d40000;border-radius:2mm;padding:.3mm 3mm;font-size:${a4 ? 11 : 12}pt;font-weight:700;line-height:1.35;text-align:center;white-space:nowrap;transform:rotate(-1deg);background:rgba(255,255,255,.6)}
 table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
 .t .mr td{border:0;height:3mm;font-size:6pt;padding:0;text-align:left;line-height:1;vertical-align:bottom}
 .t th{border:.25mm solid #000;border-top:.6mm solid #000;border-bottom:.6mm solid #000;font-size:11pt;font-weight:400;padding:0;height:7.2mm;line-height:1}.t th.sm{font-size:7pt}.t th.g{font-size:10pt;padding:0}
@@ -4496,7 +4501,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const W = [24, 30, 92, 56, 160, 124, 140, 50], GW = 17;
     document.getElementById("wkCg").innerHTML = W.concat(days.map(() => GW), [180]).map(w => '<col style="width:' + w + 'px">').join("");
     document.getElementById("wkTr").style.minWidth = (W.reduce((a, b) => a + b, 0) + GW * 19 + 180) + "px";
-    document.getElementById("wkThead").innerHTML = "<tr><th></th><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th>" + days.map(d => '<th class="g' + (wkIsHol(d) ? " h" : "") + (wkMd(d) === kdk ? " k" : "") + '" title="' + wkMdw(d) + '"><span class="mo">' + (d.getDate() === 1 || d === days[0] ? (d.getMonth() + 1) + "月" : "&nbsp;") + "</span>" + d.getDate() + "</th>").join("") + "<th>備考</th></tr>";
+    document.getElementById("wkThead").innerHTML = "<tr><th></th><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th>" + days.map(d => '<th class="g' + (wkIsHol(d) ? " h" : "") + (wkMd(d) === kdk ? " k" : "") + '" title="' + wkMdw(d) + '"><span class="mo">' + (d.getDate() === 1 || d === days[0] ? (d.getMonth() + 1) + "月" : "&nbsp;") + "</span>" + d.getDate() + "</th>").join("") + "<th>備考</th></tr>" + '<tr class="vl"><th colspan="9"></th>' + days.map((d, i) => '<th class="g">' + (i === 9 ? "受<br>検" : i === 8 ? "消<br>検" : "") + "</th>").join("") + "<th></th></tr>";
     const gcells = (sched, i) => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return '<td class="g' + (wkIsHol(d) ? " h" : "") + (k === kdk ? " k" : "") + (m === "■" ? " m4" : m === "灰" ? " m5" : "") + '"' + (i == null ? "" : ' data-i="' + i + '" data-d="' + k + '"') + ">" + (m === "■" || m === "灰" ? "" : m) + "</td>"; }).join(""); };
     const ro = v => '<span class="wk-ro" title="' + hkEsc(v) + '">' + hkEsc(v) + "</span>";
     const valid = new Set(sk.map((_, i) => "s" + i).concat(wkState.mine.map((_, i) => "m" + i)));
