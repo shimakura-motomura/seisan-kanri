@@ -4101,7 +4101,7 @@
     if (has(ts[4])) out.push("メッキ");
     return out.join("・");
   }
-  const wkState = { mon: null, rows: null, err: "", saved: null, key: "", mine: [], bikoOv: {}, legacy: {}, skOff: new Set(), skAdd: new Set(), skPick: new Set(), skOrder: null, rsel: new Set(), sel: new Set(), anchor: -1, dirty: false, seeded: false };
+  const wkState = { mon: null, rows: null, err: "", saved: null, key: "", mine: [], bikoOv: {}, legacy: {}, skOff: new Set(), skAdd: new Set(), skPick: new Set(), skOrder: null, skMode: "dept", rsel: new Set(), sel: new Set(), anchor: -1, dirty: false, seeded: false };
   async function wkReload() {
     try {
       const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
@@ -4318,15 +4318,16 @@
     tb.addEventListener("drop", e => {
       if (fs < 0) return; const tr = e.target.closest("tr[data-si]"); if (!tr) return; e.preventDefault();
       const to = +tr.dataset.si, ks = wkSkRows().map(wkSkKey); if (to === fs) { clear(); return; }
-      const [x] = ks.splice(fs, 1); ks.splice(to, 0, x); fs = -1; wkState.skOrder = ks; wkState.dirty = true; wkRender();
+      const [x] = ks.splice(fs, 1); ks.splice(to, 0, x); fs = -1; wkState.skOrder = ks; wkState.skMode = "manual"; wkState.dirty = true; wkRender();
       document.getElementById("wkSaveMsg").textContent = "（保存していません）";
     });
   }
-  function wkSortSk(how) {   // 島倉分の並び順(部署順・検完順・製造番号順)
+  function wkSortSk(how) {   // 島倉分の並び順(部署・検完・製造番号)
     if (how === "manual") return;
-    wkState.skOrder = how === "dept" ? null : wkSortKeys(how);
+    wkState.skMode = how; wkState.skOrder = null;
     wkState.dirty = true; wkRender(); document.getElementById("wkSaveMsg").textContent = "（保存していません）";
   }
+
 
   // ---- 印刷 ----
   function wkNo(mon) {   // 通し番号(休み週は数えない)。0107の週 = 2492
@@ -4424,14 +4425,14 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   const wkRank = r => (r.dept === "第一" || r.dept === "ｺｲﾙ") ? 0 : r.dept === "SUS" ? 1 : 2;
   const wkNoCmp = (a, b) => a.no.localeCompare(b.no, "ja", { numeric: true });
   const wkSkBase = () => wkSkAll().filter(r => !wkState.skOff.has(wkSkKey(r))).sort((a, b) => wkRank(a) - wkRank(b));
-  function wkSortKeys(how) { const b = wkSkBase(); if (how === "kan") b.sort((x, y) => x.kan - y.kan || wkNoCmp(x, y)); else if (how === "no") b.sort(wkNoCmp); return b.map(wkSkKey); }
-  function wkSkRows() {   // 外した分を除き、並べ替え(つかんで動かした順・決めた順)を反映。初めは 第一・ｺｲﾙ → SUS → 他
-    const rk = r => (r.dept === "第一" || r.dept === "ｺｲﾙ") ? 0 : r.dept === "SUS" ? 1 : 2, o = wkState.skOrder;
-    const base = wkSkBase();
-    if (!o) return base;
-    const ix = new Map(o.map((k, i) => [k, i])), g = r => ix.has(wkSkKey(r)) ? ix.get(wkSkKey(r)) : 1e6;
-    return base.sort((a, b) => g(a) - g(b));
+  function wkSkRows() {   // 外した分を除き、島倉分の並び順(部署/検完/製造番号/つかんだ順)を反映。部署は 第一・ｺｲﾙ → SUS → 他
+    const base = wkSkBase(), m = wkState.skMode, o = wkState.skOrder;
+    if (m === "kan") return base.sort((x, y) => x.kan - y.kan || wkNoCmp(x, y));
+    if (m === "no") return base.sort(wkNoCmp);
+    if (m === "manual" && o) { const ix = new Map(o.map((k, i) => [k, i])), g = r => ix.has(wkSkKey(r)) ? ix.get(wkSkKey(r)) : 1e6; return base.sort((a, b) => g(a) - g(b)); }
+    return base;
   }
+
   function wkSkAll() {   // 今週の島倉分(一覧から自動)
     const mon = wkState.mon, end = ktAdd(mon, 6);
     const nm = d => ["第一", "ｺｲﾙ", "SUS", "プラント"].includes(d) ? d : "他";   // 工藤・杉原などは「他」(緑)
@@ -4439,7 +4440,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   function wkPrevRows() {   // 先週(いま見ている週より前で、いちばん新しい保存済みの週)の行
     const ks = Object.keys(wkState.saved || {}).filter(k => k < wkKey(wkState.mon)).sort();
-    return ks.length ? wkState.saved[ks[ks.length - 1]].filter(r => r.kind !== "外") : [];
+    return ks.length ? wkState.saved[ks[ks.length - 1]].filter(r => r.kind !== "外" && r.kind !== "並") : [];
   }
   function wkPrevKey() { const ks = Object.keys(wkState.saved || {}).filter(k => k < wkKey(wkState.mon)).sort(); return ks.length ? ks[ks.length - 1] : ""; }
   async function wkSave() {
@@ -4447,13 +4448,14 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     sk.forEach((r, i) => rows.push([i + 1, "島倉", r.dept, r.no, r.nou ? wkMd(r.nou) : "", r.site, r.item, r.size, r.ku, wkSkBiko(r), "", wkState.bikoOv[r.no] !== undefined ? "=" + wkState.bikoOv[r.no] : "", wkSkSched(r)]));
     wkState.mine.forEach((r, i) => { if (!(r.no || r.site || r.item)) return; rows.push([rows.length + 1, "他", r.dept, r.no, r.nou, r.site, r.item, r.size, r.ku, r.biko, "", "", r.sched || ""]); });
     wkSkAll().filter(r => wkState.skOff.has(wkSkKey(r))).forEach(r => rows.push([rows.length + 1, "外", r.dept, r.no, "", r.site, r.item, "", "", "", "", "", ""]));
+    rows.push([rows.length + 1, "並", "", wkState.skMode, "", "", "", "", "", "", "", "", ""]);
     const btn = document.getElementById("wkSave"), msg = document.getElementById("wkSaveMsg");
     btn.disabled = true; msg.textContent = "保存中...(終わるまで、画面を閉じたり更新したりしないでください)"; wkState.saving = true;
     try {
       const res = await (await gasPostRetry({ type: "wkSave", week: key, rows })).json();
       if (res.result !== "success") throw new Error(res.message || "保存できませんでした");
       wkState.saved[key] = rows.map(r => ({ n: r[0], kind: r[1], dept: r[2], no: r[3], nou: r[4], site: r[5], item: r[6], size: r[7], ku: r[8], biko: r[9], sub: r[10], extra: r[11], sched: r[12] }));
-      wkState.dirty = false; msg.textContent = "保存しました(" + rows.filter(r => r[1] !== "外").length + "行)";
+      wkState.dirty = false; msg.textContent = "保存しました(" + rows.filter(r => r[1] !== "外" && r[1] !== "並").length + "行)";
     } catch (e) { msg.textContent = "保存できませんでした: " + e.message; alert("保存できませんでした。\n" + e.message); }
     wkState.saving = false; btn.disabled = false;
   }
@@ -4472,10 +4474,10 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("wkTitle").textContent = String(kanDay.getMonth() + 1).padStart(2, "0") + String(kanDay.getDate()).padStart(2, "0") + "　検完 " + wkMdw(kanDay) + " の週";
     document.getElementById("wkSheetInfo").innerHTML = "着手日 <b>" + wkMdw(chaku) + "</b>　／　作成日 令和" + reiwa + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日(" + WK_WD[saku.getDay()] + ")　／　検完の週 " + wkMd(mon) + "(月)〜" + wkMd(ktAdd(mon, 6)) + "(日)" + (wkState.err ? '　<span class="off">' + wkState.err + "</span>" : "");
     if (wkState.saved && wkState.key !== key) {   // 週が変わった(または読み直し): 保存済みの内容を編集用に取り込む
-      wkState.key = key; wkState.sel = new Set(); wkState.anchor = -1; wkState.rsel = new Set(); wkState.bikoOv = {}; wkState.legacy = {}; wkState.skOff = new Set(); wkState.skOrder = null; wkState.skAdd = new Set();
+      wkState.key = key; wkState.sel = new Set(); wkState.anchor = -1; wkState.rsel = new Set(); wkState.bikoOv = {}; wkState.legacy = {}; wkState.skOff = new Set(); wkState.skOrder = null; wkState.skMode = "dept"; wkState.skAdd = new Set();
       const sv = wkState.saved[key] || [];
       sv.filter(r => r.kind === "島倉").forEach(r => wkState.skAdd.add(r.no + "|" + r.site + "|" + r.item));
-      { const so = sv.filter(r => r.kind === "島倉").map(r => r.no + "|" + r.site + "|" + r.item); if (so.length) wkState.skOrder = so; }
+      { const mk = sv.find(r => r.kind === "並"); if (mk && ["kan", "no", "manual"].includes(mk.no)) wkState.skMode = mk.no; if (wkState.skMode === "manual") wkState.skOrder = sv.filter(r => r.kind === "島倉").map(r => r.no + "|" + r.site + "|" + r.item); }
       sv.filter(r => r.kind === "外").forEach(r => wkState.skOff.add(r.no + "|" + r.site + "|" + r.item));
       wkState.mine = sv.filter(r => r.kind === "他").map(r => ({ dept: r.dept, no: r.no, nou: r.nou, site: r.site, item: r.item, size: r.size, ku: r.ku, biko: wkMerge(r.biko, r.sub), sched: r.sched || "" }));
       sv.filter(r => r.kind === "島倉" && r.extra).forEach(r => { if (r.extra[0] === "=") wkState.bikoOv[r.no] = r.extra.slice(1); else wkState.legacy[r.no] = r.extra; });
@@ -4505,7 +4507,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     h += wkState.mine.map((r, i) => { const k = "m" + i;
       return '<tr data-k="' + k + '" data-mi="' + i + '" class="' + (wkState.rsel.has(k) ? "sel" : "") + '">' + ck(k) + '<td class="n wk-hd" draggable="true" data-drag="' + i + '" title="つかんで上下にドラッグすると、行を入れ替えられます">' + (sk.length + i + 1) + "</td><td>" + ro(r.no) + "</td><td>" + ro(wkNouShow(r.nou)) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.site) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.item) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.size) + "</td><td>" + ro(r.ku) + "</td>" + gcells(r.sched, i) + '<td class="bk" title="' + hkEsc(r.biko) + '">' + hkEsc(r.biko) + "</td></tr>"; }).join("");
     if (!h) h = '<tr class="empty"><td colspan="30">' + (wkState.rows ? "この週に載せる行は、まだありません" : "読み込み中...") + "</td></tr>";
-    { const cur = wkSkRows().map(wkSkKey).join("\n"), md = ["dept", "kan", "no"].find(h => wkSortKeys(h).join("\n") === cur); document.getElementById("wkSortSel").value = md || "manual"; }
+    document.getElementById("wkSortSel").value = wkState.skMode;
     document.getElementById("wkBack").hidden = !wkSkAll().some(r => wkState.skOff.has(wkSkKey(r)));
     document.getElementById("wkSelCount").textContent = wkState.rsel.size ? wkState.rsel.size + "行 選択中" : "未選択";
     document.getElementById("wkSelCountL").textContent = wkState.sel.size ? wkState.sel.size + "行 選択中" : "未選択";
