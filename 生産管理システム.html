@@ -204,6 +204,7 @@
   .wk-tr td.wk-hd { cursor: grab; } .wk-tr tr.dragging { opacity: .4; } .wk-tr tr.dragover td { box-shadow: inset 0 2px #1f5fbf; }
   #wkMenu { display: none; position: fixed; z-index: 9999; background: #fff; border: 1px solid #888; box-shadow: 0 3px 10px rgba(0,0,0,.25); padding: 2px; }
   #wkMenu button { display: block; width: 100%; text-align: left; font: inherit; font-size: 12px; padding: 4px 10px; border: 0; background: #fff; cursor: pointer; white-space: nowrap; }
+  #wkSortMenu { position: fixed; z-index: 9999; background: #fff; border: 1px solid #888; box-shadow: 0 3px 10px rgba(0,0,0,.25); padding: 2px; } #wkSortMenu[hidden] { display: none; } #wkSortMenu button { display: block; width: 100%; text-align: left; font: inherit; font-size: 12px; padding: 5px 12px; border: 0; background: #fff; cursor: pointer; } #wkSortMenu button:hover { background: #fff3c4; }
   #wkMenu button:hover { background: #fff3c4; }
   .wk-tr .wk-bk { display: flex; gap: 2px; align-items: center; } .wk-tr .wk-bk span { font-size: 11px; white-space: nowrap; color: #555; }
 
@@ -2121,6 +2122,7 @@
           <button type="button" class="ich2-selbar-primary" id="wkEdit">編集</button>
           <button type="button" class="ich2-selbar-primary" id="wkDel">外す</button>
           <button type="button" class="ich2-selbar-primary" id="wkClear">全部外す</button>
+          <button type="button" class="ich2-selbar-primary" id="wkSort" title="島倉分を、決めた順に並べ替えます">島倉分を並べ替え</button>
           <button type="button" class="ich2-selbar-primary" id="wkBack" hidden>外した島倉分を戻す</button>
           <button type="button" class="ich2-selbar-primary" id="wkSave">保存</button>
           <button type="button" class="ich2-selbar-primary" id="wkPrReq" title="工場長・副工場長に渡す2枚(島倉分だけ・手書き用の空欄つき)">印刷（記入用）</button>
@@ -2128,6 +2130,7 @@
           <button type="button" class="ich2-selbar-clear" id="wkSelClear">選択を解除</button>
         </div>
       </div>
+      <div id="wkSortMenu" hidden><button type="button" data-s="color">色の順(第一・ｺｲﾙ → SUS → 他)</button><button type="button" data-s="kan">検完日の順</button><button type="button" data-s="no">製造番号の順</button></div>
       <div class="ich2-edit-overlay" id="wkEdOverlay" hidden>
         <div class="ich2-edit-panel" style="width:min(560px,100%);">
           <div class="ich2-edit-head"><span class="no" id="wkEdTitle">新規</span><span class="sub" id="wkEdSub"></span></div>
@@ -4084,7 +4087,7 @@
     if (has(ts[4])) out.push("メッキ");
     return out.join("・");
   }
-  const wkState = { mon: null, rows: null, err: "", saved: null, key: "", mine: [], bikoOv: {}, legacy: {}, skOff: new Set(), rsel: new Set(), sel: new Set(), anchor: -1, dirty: false, seeded: false };
+  const wkState = { mon: null, rows: null, err: "", saved: null, key: "", mine: [], bikoOv: {}, legacy: {}, skOff: new Set(), skOrder: null, rsel: new Set(), sel: new Set(), anchor: -1, dirty: false, seeded: false };
   async function wkReload() {
     try {
       const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
@@ -4151,6 +4154,9 @@
       ks.filter(k => k[0] === "m").map(k => +k.slice(1)).sort((a, b) => b - a).forEach(i => wkState.mine.splice(i, 1));
       wkState.rsel = new Set(); wkState.dirty = true; wkRender(); document.getElementById("wkSaveMsg").textContent = "（保存していません）";
     });
+    document.getElementById("wkSort").addEventListener("click", e => { const m = document.getElementById("wkSortMenu"), r = e.currentTarget.getBoundingClientRect(); m.hidden = !m.hidden; m.style.left = r.left + "px"; m.style.bottom = (window.innerHeight - r.top + 4) + "px"; e.stopPropagation(); });
+    document.getElementById("wkSortMenu").addEventListener("click", e => { const b = e.target.closest("button[data-s]"); if (!b) return; document.getElementById("wkSortMenu").hidden = true; wkSortSk(b.dataset.s); });
+    document.addEventListener("click", () => { const m = document.getElementById("wkSortMenu"); if (m) m.hidden = true; });
     document.getElementById("wkBack").addEventListener("click", () => { wkState.skOff = new Set(); wkState.dirty = true; wkRender(); document.getElementById("wkSaveMsg").textContent = "（保存していません）"; });
     document.getElementById("wkSelClear").addEventListener("click", () => { wkState.rsel = new Set(); wkRender(); });
     document.getElementById("wkSelClearL").addEventListener("click", () => { wkState.sel = new Set(); wkRender(); });
@@ -4269,6 +4275,22 @@
       const to = +tr.dataset.mi, m = wkState.mine; if (to === from) { clear(); return; }
       const [x] = m.splice(from, 1); m.splice(to, 0, x); from = -1; wkState.dirty = true; wkRender();
     });
+    let fs = -1;   // 島倉分の入れ替え
+    tb.addEventListener("dragstart", e => { const h = e.target.closest("td[data-sdrag]"); if (!h) return; fs = +h.dataset.sdrag; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", "wk"); } catch (x) { } });
+    tb.addEventListener("dragend", () => { fs = -1; clear(); });
+    tb.addEventListener("dragover", e => { if (fs < 0) return; const tr = e.target.closest("tr[data-si]"); if (!tr) return; e.preventDefault(); clear(); tr.classList.add("dragover"); });
+    tb.addEventListener("drop", e => {
+      if (fs < 0) return; const tr = e.target.closest("tr[data-si]"); if (!tr) return; e.preventDefault();
+      const to = +tr.dataset.si, ks = wkSkRows().map(wkSkKey); if (to === fs) { clear(); return; }
+      const [x] = ks.splice(fs, 1); ks.splice(to, 0, x); fs = -1; wkState.skOrder = ks; wkState.dirty = true; wkRender();
+      document.getElementById("wkSaveMsg").textContent = "（保存していません）";
+    });
+  }
+  function wkSortSk(how) {   // 島倉分を、決めた順に並べ替える
+    const sk = wkSkRows(), cmpNo = (a, b) => a.no.localeCompare(b.no, "ja", { numeric: true });
+    if (how === "color") wkState.skOrder = null;
+    else { sk.sort(how === "kan" ? (a, b) => a.kan - b.kan || cmpNo(a, b) : cmpNo); wkState.skOrder = sk.map(wkSkKey); }
+    wkState.dirty = true; wkRender(); document.getElementById("wkSaveMsg").textContent = "（保存していません）";
   }
   // ---- 印刷 ----
   function wkNo(mon) {   // 通し番号(休み週は数えない)。0107の週 = 2492
@@ -4362,7 +4384,13 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     pfPrintDoc(wkPrintHtml(mode));
   }
   const wkSkKey = r => r.no + "|" + r.site + "|" + r.item;
-  function wkSkRows() { return wkSkAll().filter(r => !wkState.skOff.has(wkSkKey(r))); }   // 外した分を除く
+  function wkSkRows() {   // 外した分を除き、並べ替え(つかんで動かした順・決めた順)を反映。初めは 第一・ｺｲﾙ → SUS → 他
+    const rk = r => (r.dept === "第一" || r.dept === "ｺｲﾙ") ? 0 : r.dept === "SUS" ? 1 : 2, o = wkState.skOrder;
+    const base = wkSkAll().filter(r => !wkState.skOff.has(wkSkKey(r))).sort((a, b) => rk(a) - rk(b));
+    if (!o) return base;
+    const ix = new Map(o.map((k, i) => [k, i])), g = r => ix.has(wkSkKey(r)) ? ix.get(wkSkKey(r)) : 1e6;
+    return base.sort((a, b) => g(a) - g(b));
+  }
   function wkSkAll() {   // 今週の島倉分(一覧から自動)
     const mon = wkState.mon, end = ktAdd(mon, 6);
     const nm = d => ["第一", "ｺｲﾙ", "SUS", "プラント"].includes(d) ? d : "他";   // 工藤・杉原などは「他」(緑)
@@ -4403,8 +4431,9 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("wkTitle").textContent = String(kanDay.getMonth() + 1).padStart(2, "0") + String(kanDay.getDate()).padStart(2, "0") + "　検完 " + wkMdw(kanDay) + " の週";
     document.getElementById("wkSheetInfo").innerHTML = "着手日 <b>" + wkMdw(chaku) + "</b>　／　作成日 令和" + reiwa + "年 " + (saku.getMonth() + 1) + "月" + saku.getDate() + "日(" + WK_WD[saku.getDay()] + ")　／　検完の週 " + wkMd(mon) + "(月)〜" + wkMd(ktAdd(mon, 6)) + "(日)" + (wkState.err ? '　<span class="off">' + wkState.err + "</span>" : "");
     if (wkState.saved && wkState.key !== key) {   // 週が変わった(または読み直し): 保存済みの内容を編集用に取り込む
-      wkState.key = key; wkState.sel = new Set(); wkState.anchor = -1; wkState.rsel = new Set(); wkState.bikoOv = {}; wkState.legacy = {}; wkState.skOff = new Set();
+      wkState.key = key; wkState.sel = new Set(); wkState.anchor = -1; wkState.rsel = new Set(); wkState.bikoOv = {}; wkState.legacy = {}; wkState.skOff = new Set(); wkState.skOrder = null;
       const sv = wkState.saved[key] || [];
+      { const so = sv.filter(r => r.kind === "島倉").map(r => r.no + "|" + r.site + "|" + r.item); if (so.length) wkState.skOrder = so; }
       sv.filter(r => r.kind === "外").forEach(r => wkState.skOff.add(r.no + "|" + r.site + "|" + r.item));
       wkState.mine = sv.filter(r => r.kind === "他").map(r => ({ dept: r.dept, no: r.no, nou: r.nou, site: r.site, item: r.item, size: r.size, ku: r.ku, biko: wkMerge(r.biko, r.sub), sched: r.sched || "" }));
       sv.filter(r => r.kind === "島倉" && r.extra).forEach(r => { if (r.extra[0] === "=") wkState.bikoOv[r.no] = r.extra.slice(1); else wkState.legacy[r.no] = r.extra; });
@@ -4430,7 +4459,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     [...wkState.rsel].forEach(k => { if (!valid.has(k)) wkState.rsel.delete(k); });
     const ck = k => '<td><input type="checkbox" tabindex="-1" ' + (wkState.rsel.has(k) ? "checked" : "") + "></td>";
     let h = sk.map((r, i) => { const k = "s" + i; const bk = wkSkBiko(r);
-      return '<tr class="sk' + (wkState.rsel.has(k) ? " sel" : "") + '" data-k="' + k + '">' + ck(k) + '<td class="n">' + (i + 1) + "</td><td>" + ro(r.no) + "</td><td>" + ro(r.nou ? wkMd(r.nou) : "") + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.site) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.item) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.size) + "</td><td>" + ro(KUN[r.ku] || r.ku) + "</td>" + gcells(wkSkSched(r), null) + '<td class="bk" title="' + hkEsc(bk) + '">' + hkEsc(bk) + "</td></tr>"; }).join("");
+      return '<tr class="sk' + (wkState.rsel.has(k) ? " sel" : "") + '" data-k="' + k + '" data-si="' + i + '">' + ck(k) + '<td class="n wk-hd" draggable="true" data-sdrag="' + i + '" title="つかんで上下にドラッグすると、行を入れ替えられます">' + (i + 1) + "</td><td>" + ro(r.no) + "</td><td>" + ro(r.nou ? wkMd(r.nou) : "") + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.site) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.item) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.size) + "</td><td>" + ro(KUN[r.ku] || r.ku) + "</td>" + gcells(wkSkSched(r), null) + '<td class="bk" title="' + hkEsc(bk) + '">' + hkEsc(bk) + "</td></tr>"; }).join("");
     h += wkState.mine.map((r, i) => { const k = "m" + i;
       return '<tr data-k="' + k + '" data-mi="' + i + '" class="' + (wkState.rsel.has(k) ? "sel" : "") + '">' + ck(k) + '<td class="n wk-hd" draggable="true" data-drag="' + i + '" title="つかんで上下にドラッグすると、行を入れ替えられます">' + (sk.length + i + 1) + "</td><td>" + ro(r.no) + "</td><td>" + ro(wkNouShow(r.nou)) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.site) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.item) + '</td><td class="' + wkCls(r.dept) + '">' + ro(r.size) + "</td><td>" + ro(r.ku) + "</td>" + gcells(r.sched, i) + '<td class="bk" title="' + hkEsc(r.biko) + '">' + hkEsc(r.biko) + "</td></tr>"; }).join("");
     if (!h) h = '<tr class="empty"><td colspan="30">' + (wkState.rows ? "この週に載せる行は、まだありません" : "読み込み中...") + "</td></tr>";
