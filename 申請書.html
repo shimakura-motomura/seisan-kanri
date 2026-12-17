@@ -1796,7 +1796,8 @@ function cxResultHtml(){
 
 /* ---------- 構造計算書のページ（Excelと同じ見た目） ---------- */
 const CO = '株式会社 島倉鉄工所';
-const seibanLine = () => CUR.seiban === 'E37311' || CUR.seiban === 'E37312' ? 'E37311 , E37312' : CUR.seiban;
+const sbPlain = x => String(x || '').replace(/-/g, '');   // 原本の書類は E37573（ハイフンなし）
+const seibanLine = () => CUR.seiban === 'E37311' || CUR.seiban === 'E37312' ? 'E37311 , E37312' : sbPlain(CUR.seiban);
 const cpage = (body, title = '強　度　計　算　書') => `<div class="sheet calc"><div class="cframe"><div class="ctitle">${title}</div>${body}</div><div class="cfoot"><span>${CO}</span><span>${esc(seibanLine())}</span></div></div>`;
 const fx = (v, n) => v == null || v === '' ? '-' : (typeof v === 'number' ? v.toFixed(n) : esc(v));
 function spec(rows, cols){
@@ -1939,7 +1940,7 @@ function calcPages(R){
   // 水圧試験圧力
   const hpart = s => { const h = R.hyd[s]; if(!h) return ''; return `<div class="hys"><div class="hyh"><b>${s==='hi'?'1. 被加熱側':'2. 熱源側'}</b>　設計圧力：${fx(R.P[s],3)} MPa　　設計温度：${R.T[s]} ℃</div>
     ${h.parts.map((x, i) => `<div class="hyp">（${i+1}）${esc(x.p.name)}　使用材料：${esc((x.p.disp || x.p.mat).replace('ボルト',''))}　　σa ＝ ${x.sg.sa} N/mm²　σn ＝ ${x.sg.sn} N/mm²<br>
-      Pa ＝ P × ${R.k} × σn／σa ＝ ${fx(R.P[s],3)} × ${R.k} × ${x.sg.sn}／${x.sg.sa} ＝ <b>${x.each.toFixed(2)}</b> MPa</div>`).join('')}
+      Pa ＝ P × ${R.k} × σn／σa ＝ ${fx(R.P[s],3)} × ${R.k} × ${x.sg.sn}／${x.sg.sa} ＝ <b>${Calc.round(x.each, 2).toFixed(2)}</b> MPa</div>`).join('')}
     <div class="hyr">∴ 最小値 ≒ <b>${h.adopt.toFixed(2)}</b> MPa を採用する。</div></div>`; };
   pages.B.push(cpage(`<div class="csec">水圧試験圧力（圧力容器構造規格 第63条）</div>${hpart('hi')}${hpart('src')}`, '水　圧　試　験　圧　力'));
   // 容量計算書
@@ -2021,7 +2022,8 @@ function calcBookPages(R){
         if(r0 === 13) put(13, it.head === 'ノズル' ? `ノズル\n${it.label}\n${it.A}　A` : it.head);
         else { put(13, it.head); put(14, it.label); put(15, it.A); v.S39 = 'A'; }
         put(16, it.basis); put(17, it.mat); put(18, it.P); put(19, it.Di); put(20, it.Do); put(21, it.T); put(22, it.sa); put(24, it.joint); put(26, it.rt); put(27, it.eta);
-        put(28, 0.385 * it.sa * (it.basis === '外径' ? 1 : it.eta));   // 外径基準（管）は許容応力の欄が σaη なので η を掛けない（原本：SGP-E 62 → 23.87） put(29, it.a); put(30, it.tc); put(32, it.t); put(34, okng(it.ok));
+        put(28, 0.385 * it.sa * (it.basis === '外径' ? 1 : it.eta));   // 外径基準（管）は許容応力の欄が σaη なので η を掛けない（原本：SGP-E 62 → 23.87）
+        put(29, it.a); put(30, it.tc); put(32, it.t); put(34, okng(it.ok));
       });
       add(s === 'hi' ? '胴(被加熱)' : '胴(熱源)', v);
     }
@@ -2053,13 +2055,13 @@ function calcBookPages(R){
     add('フランジ(規格)', v); }
   // 水圧試験圧力
   { const v = {}, blk = (r, n, x, P, k) => { Object.assign(v, {['E' + r]:`（${n}）`, ['G' + r]:x.p.name, ['F' + (r + 1)]:'使用材料：', ['J' + (r + 1)]:(x.p.disp || x.p.mat).replace('ボルト', ''), ['Q' + (r + 1)]:'σａ＝', ['T' + (r + 1)]:x.sg.sa, ['W' + (r + 1)]:'N/mm2', ['AA' + (r + 1)]:'σn＝', ['AD' + (r + 1)]:x.sg.sn, ['AG' + (r + 1)]:'N/mm2',
-      ['I' + (r + 2)]:'Ｐａ＝', ['K' + (r + 2)]:'Ｐ', ['L' + (r + 2)]:'×', ['M' + (r + 2)]:k, ['O' + (r + 2)]:'×', ['P' + (r + 2)]:'σｎ', ['R' + (r + 2)]:'＝', ['S' + (r + 2)]:P, ['V' + (r + 2)]:'×', ['W' + (r + 2)]:k, ['Y' + (r + 2)]:'×', ['Z' + (r + 2)]:x.sg.sn, ['AC' + (r + 2)]:'＝', ['AD' + (r + 2)]:x.each, ['AH' + (r + 2)]:'MPa',
+      ['I' + (r + 2)]:'Ｐａ＝', ['K' + (r + 2)]:'Ｐ', ['L' + (r + 2)]:'×', ['M' + (r + 2)]:k, ['O' + (r + 2)]:'×', ['P' + (r + 2)]:'σｎ', ['R' + (r + 2)]:'＝', ['S' + (r + 2)]:P, ['V' + (r + 2)]:'×', ['W' + (r + 2)]:k, ['Y' + (r + 2)]:'×', ['Z' + (r + 2)]:x.sg.sn, ['AC' + (r + 2)]:'＝', ['AD' + (r + 2)]:Calc.round(x.each, 2), ['AH' + (r + 2)]:'MPa',
       ['P' + (r + 3)]:'σａ', ['Z' + (r + 3)]:x.sg.sa}); };
     const hide = [];
     [['hi', 7, 9, 6, 34], ['src', 39, 41, 4, 58]].forEach(([s, rh, rb, nmax, rs]) => { const h = R.hyd[s]; v['N' + rh] = R.P[s]; v['Y' + rh] = R.T[s]; const n = h ? Math.min(h.parts.length, nmax) : 0;
       for(let i = n; i < nmax; i++) for(let r = rb + i * 4; r < rb + i * 4 + 4; r++) hide.push(r); // 使わない枠の分数の線も消す
       if(!h) return;
-      h.parts.slice(0, nmax).forEach((x, i) => blk(rb + i * 4, i + 1, x, R.P[s], R.k)); v['Y' + rs] = s === 'hi' ? Math.round(h.Pa * 1000) / 1000 : h.adopt; });
+      h.parts.slice(0, nmax).forEach((x, i) => blk(rb + i * 4, i + 1, x, R.P[s], R.k)); v['Y' + rs] = h.adopt; });
     add('水圧', v); P[P.length - 1].hide = hide; }
   // 容量計算書
   { const v = {}, nz = no => (d.cx_noz || []).find(n => n.no === no);
@@ -3216,7 +3218,7 @@ const pv = () => `<tr><th rowspan="2">最高使用圧力</th><td>被加熱側</t
 const cg = '<colgroup><col style="width:24%"><col style="width:12%"><col style="width:20%"><col style="width:20%"><col style="width:12%"><col style="width:12%"></colgroup>';
 function sheetKozo(){
   return `<div class="sheet">${head('第一種圧力容器構造検査申請書','BC製造時等構造検査申請様式【ボ則様式第２号（第５条、第５１条関係）に準ずる】')}
-  <table class="f">${cg}<tr><th>種　類</th><td colspan="4">${show(CUR.shurui)}</td><td class="c">${show(CUR.seiban)}</td></tr>${pv()}
+  <table class="f">${cg}<tr><th>種　類</th><td colspan="4">${show(CUR.shurui)}</td><td class="c">${show(sbPlain(CUR.seiban))}</td></tr>${pv()}
    <tr><th>製造許可年月日及び<br>製造許可番号</th><td colspan="5">${kyokaLine()}</td></tr>
    <tr><th>溶接検査刻印番号</th><td colspan="5">埼　溶</td></tr>
    <tr><th>受検地</th><td colspan="5">${esc(FIXED.jukenchi)}<br>連絡先・担当　　${esc(FIXED.tel)}　・　${esc(FIXED.tanto)}</td></tr>
@@ -3224,7 +3226,7 @@ function sheetKozo(){
 }
 function sheetYS(){
   return `<div class="sheet">${head('第一種圧力容器溶接検査申請書','BC製造時等溶接検査申請様式【ボ則様式第７号（第７条、第５３条関係）に準ずる】')}
-  <table class="f">${cg}<tr><th>種　類</th><td colspan="4">${show(CUR.shurui)}</td><td class="c">${show(CUR.seiban)}</td></tr>${pv()}
+  <table class="f">${cg}<tr><th>種　類</th><td colspan="4">${show(CUR.shurui)}</td><td class="c">${show(sbPlain(CUR.seiban))}</td></tr>${pv()}
    <tr><th>製造許可年月日<br>及び番号</th><td colspan="5">${kyokaLine()}</td></tr>
    <tr><th>受検地</th><td colspan="5">${esc(FIXED.jukenchi)}<br>連絡先・担当　　${esc(FIXED.tel)}　・　${esc(FIXED.tanto)}</td></tr>
    <tr><th>溶接着手予定年月日</th><td colspan="5">${waMonth(ystartOf())}　（　　　）</td></tr></table>${sig()}</div>`;
@@ -3233,7 +3235,7 @@ function sheetMeisai(){
   const d = CUR;
   return `<div class="sheet">${head('第一種圧力容器明細書','ボ則様式第２３号（第５１条、第５６条、第５７条関係）')}
   <table class="f"><colgroup><col style="width:24%"><col></colgroup>
-   <tr><th>種　類</th><td>${show(d.shurui)}　　${show(d.seiban)}</td></tr>
+   <tr><th>種　類</th><td>${show(d.shurui)}　　${show(sbPlain(d.seiban))}</td></tr>
    <tr><th>型　式</th><td>${show(d.keishiki)}</td></tr>
    <tr><th>①最高使用圧力</th><td>被加熱側　${show(d.p_hi)} MPa　　　熱源側　${show(d.p_src)} MPa</td></tr>
    <tr><th>最高・最低使用温度</th><td>最高　被加熱側 ${show(d.tmax_hi)} ℃／熱源側 ${show(d.tmax_src)} ℃　　最低　被加熱側 ${show(d.tmin_hi)} ℃／熱源側 ${show(d.tmin_src)} ℃</td></tr>
@@ -3259,7 +3261,7 @@ function sheetYM(){
   const d = CUR, w = welder(), circ = (on, t) => `<span class="circ${on?' on':''}">${t}</span>`;
   return `<div class="sheet">${head('第一種圧力容器溶接明細書','ボ則様式第８号（第７条、第５３条関係）')}
   <table class="f"><colgroup><col style="width:28%"><col></colgroup>
-   <tr><th>種　類</th><td>${show(d.shurui)}　　${show(d.seiban)}</td></tr>
+   <tr><th>種　類</th><td>${show(d.shurui)}　　${show(sbPlain(d.seiban))}</td></tr>
    <tr><th>最高使用圧力</th><td>被加熱側　${show(d.p_hi)} MPa　　　熱源側　${show(d.p_src)} MPa</td></tr>
    <tr><th>伝熱面積又は内容積</th><td>被加熱側　${show(d.v_hi)} m3　　　熱源側　${show(d.v_src)} m3</td></tr>
    <tr><th>材料及び板の厚さ</th><td>${sideRows([{p:'胴　被加熱側',m:d.mat_hi,t:d.t_hi},{p:'胴　熱源側',m:d.mat_src,t:d.t_src},...d.kagami.map(k=>({p:k.side==='管板' && blank(k.kind) ? '管板　熱源側' : `${k.kind==='-'?'鏡板又は管板':k.kind}　${k.side}`,m:k.mat,t:k.t})),{p:'炉筒又は火室',m:'-',t:'-'},...d.futa.map(k=>({p:`ふた板　${k.side}`,m:k.mat,t:k.t}))],[['p','部分','38%'],['m','材料'],['t','板の厚さ','20%','mm']])}</td></tr>
