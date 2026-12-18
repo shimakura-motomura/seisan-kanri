@@ -1738,8 +1738,13 @@
             <label>大きく出す印 <select id="irStamp"><option value="">なし</option><option>再送</option><option>注文キャンセル</option><option>変更あり</option><option value="__free">自由に入れる…</option></select></label>
             <input id="irStampFree" style="width:160px" placeholder="" hidden>
           </div>
+          <div class="od-top" id="irPresets" style="margin-top:4px;gap:6px;flex-wrap:wrap;"><span style="font-size:12px;">ボタン一つで入れる:</span>
+            <button type="button" class="ts3-btn" data-irpre="omIn">大森 持込</button><button type="button" class="ts3-btn" data-irpre="omOut">大森 引取</button><button type="button" class="ts3-btn" data-irpre="omBoth">大森 持込＆引取</button>
+            <button type="button" class="ts3-btn" data-irpre="koIn">小山 持込</button><button type="button" class="ts3-btn" data-irpre="koOut">小山 引取</button>
+            <button type="button" class="ts3-btn" data-irpre="one" id="irPreOne" hidden>ふつうの依頼書に戻す</button></div>
           <div class="od-warn" id="irWarn" style="background:none;border:none;padding:0 0 6px;"></div>
-          <table class="ir"><thead><tr><th></th><th style="text-align:left;font-weight:400;font-size:11px;">内容(右の「目立たせる」にチェックした欄は、太い枠で囲んで前回の内容に取消線を付けます)</th><th style="width:72px;font-size:11px;">目立たせる</th></tr></thead><tbody id="irBody"></tbody></table>
+          <table class="ir" id="irTable2" hidden><thead><tr><th></th><th style="text-align:left;font-weight:700;font-size:12px;">積込・出発</th><th style="text-align:left;font-weight:700;font-size:12px;">搬入・到着</th></tr></thead><tbody id="irBody2"></tbody></table>
+          <table class="ir" id="irTable1"><thead><tr><th></th><th style="text-align:left;font-weight:400;font-size:11px;">内容(右の「目立たせる」にチェックした欄は、太い枠で囲んで前回の内容に取消線を付けます)</th><th style="width:72px;font-size:11px;">目立たせる</th></tr></thead><tbody id="irBody"></tbody></table>
           <div style="margin-top:8px;font-size:12px;">連絡事項(太い枠で大きく出します。変更・添付・注意など自由に)</div>
           <textarea id="irMsg" rows="3" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--color-neutral-400);"></textarea>
         </div>
@@ -6161,7 +6166,35 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ===== 配送依頼書(運送会社へFAX) =====
   const IR_CARRIERS = [["富士", "㈱富士運輸倉庫　井樽様", "FAX048-984-5005"], ["仲", "有限会社仲運送　社長様", "FAX03-3879-7070"], ["八洲", "八洲運輸株式会社　長谷川様", "FAX　0474-04-2425"]];
   const IR_ROWS = [["名称", "site"], ["搬入日時", "when"], ["車種", "vclass"], ["会社", "client"], ["住所", "addr"], ["TEL", "tel"], ["担当", "tanto"], ["区分", "kubunH"], ["品物（寸法）", "item"], ["備考", "biko"]];
-  let irRow = null;
+  let irRow = null, irMode = "one", irWhen = "", irLoadWhen = "", irV = null;
+  // ボタン一つで入れる2か所形式(積込側→搬入側)。いただいたExcelと同じ並びと文言
+  const IR_SOKA = { client: "㈱島倉鉄工所　草加工場", addr: "埼玉県八潮市木曽根906", tel: "048-996-7311", tanto: "本村" };
+  const IR_OM = { client: "大森工業㈱野田工場", addr: "千葉県野田市二ツ塚23-1", tel: "04-7124-2112", tanto: "根上様" };
+  const IR_KO = { client: "㈲小山産業", addr: "千葉県八千代市桑納318", tel: "047-450-0628", tanto: "谷邊様" };
+  const IR_PRESETS = {
+    omIn:   { carrier: "仲", name: "メッキ依頼", A: { ...IR_SOKA, kubunH: "持込" }, B: { ...IR_OM, kubunH: "卸し" } },
+    omOut:  { carrier: "仲", name: "メッキ引取", A: { ...IR_OM, kubunH: "引取" }, B: { ...IR_SOKA, client: "㈱島倉鉄工所", kubunH: "卸し" } },
+    omBoth: { carrier: "仲", name: "メッキ依頼、引取", A: { ...IR_SOKA, kubunH: "引取、卸し" }, B: { ...IR_OM, kubunH: "卸し、引取" } },
+    koIn:   { carrier: "八洲", name: "", A: { ...IR_SOKA }, B: { ...IR_KO } },
+    koOut:  { carrier: "八洲", name: "", A: { ...IR_KO }, B: { ...IR_SOKA } }
+  };
+  function irPreset(key) {
+    if (key === "one") { irOpen(irRow); return; }
+    const pr = IR_PRESETS[key], row = irRow; if (!pr || !row) return;
+    irMode = "two";
+    const ci = IR_CARRIERS.findIndex(x => x[0] === pr.carrier), sel = document.getElementById("irCarrier");
+    sel.value = String(ci); irSetCarrier();
+    const note = [String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　");
+    const a = Object.assign({ site: pr.name || row.site || "", when: irLoadWhen || irWhen, vclass: row.vclass || "", item: row.item || "", biko: note }, pr.A);
+    const b = Object.assign({ site: "", when: irWhen, vclass: "", item: "", biko: "" }, pr.B);
+    document.getElementById("irBody2").innerHTML = IR_ROWS.map(([lb, k]) => {
+      const f = (side, o) => '<td>' + (k === "biko" ? '<textarea data-ir2="' + side + "." + k + '" rows="2">' : '<input data-ir2="' + side + "." + k + '" value="' + ich2Esc(o[k] || "") + '">') + (k === "biko" ? ich2Esc(o[k] || "") + '</textarea>' : "") + '</td>';
+      return '<tr><th>' + lb + '</th>' + f("A", a) + f("B", b) + '</tr>';
+    }).join("");
+    document.getElementById("irTable1").hidden = true; document.getElementById("irTable2").hidden = false;
+    document.getElementById("irPreOne").hidden = false;
+    document.getElementById("irStamp").value = "";
+  }
   // ================= 送付履歴(送った書類を、送ったときの中身のまま残す。PCにPDFを残さなくても出し直せる) =================
   // スプレッドシートの「送付履歴」シート: ID | 日時 | 種類 | 現場名 | 搬入日 | 宛先 | ファイル名 | FAX | 内容(印刷した書類そのもの)
   let hsRows = [], hsLocal = [], hsCur = null;
@@ -6264,6 +6297,9 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const nd = new Date(); document.getElementById("irDate").value = nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate();
     const d = tsCalDate(row.date ? ich2NormalizeDateInput(row.date) : "");
     const when = (d ? d.m + "/" + d.d + "（" + "日月火水木金土"[new Date(d.y, d.m - 1, d.d).getDay()] + "）" : (row.date || "")) + (row.time ? "　" + row.time : "");
+    irMode = "one"; irWhen = when;
+    { const ld = tsCalDate(row.loadFull ? ich2NormalizeDateInput(row.loadFull) : (row.loadDate ? ich2NormalizeDateInput(row.loadDate) : "")); irLoadWhen = ld ? ld.m + "/" + ld.d + "（" + "日月火水木金土"[new Date(ld.y, ld.m - 1, ld.d).getDay()] + "）" : ""; }
+    document.getElementById("irTable1").hidden = false; document.getElementById("irTable2").hidden = true; document.getElementById("irPreOne").hidden = true;
     const v = { site: row.site, when, vclass: row.vclass, client: row.client, addr: String(row.addr || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, ""), tel: row.tel, tanto: skkSama(row.tanto), kubunH: row.kubunH || "車上渡し", item: row.item,
       biko: [row.loadDate && !/構内(作業|移動)/.test(String(row.site || "")) ? row.loadDate + "積" : "", String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　") };   // 備考とドライバーへが同じなら1回だけ
     // 前回送った内容と比べて、変わった欄は「目立たせる」に最初からチェックし、前回の内容を下に出す
@@ -6320,8 +6356,18 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const cell = k => hl[k] ? '<span class="hl">' + e(val[k]) + '</span>' + (oldv[k] && oldv[k] !== val[k] ? '<span class="old">（前回 <s>' + e(oldv[k]) + '</s>）</span>' : "") : e(val[k]);
     // PDFに保存するときのファイル名:搬入日(yymmdd)＋現場名＋車両(今までの付け方)＋印
     const r0 = irRow, dd = tsCalDate(r0.dateFull || (r0.date ? ich2NormalizeDateInput(r0.date) : ""));
-    const fname = (dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + String(r0.site || "") + String(val.vclass || r0.vclass || "") + (stamp ? "_" + stamp : "");
+    let fname = (dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + String(r0.site || "") + String(val.vclass || r0.vclass || "") + (stamp ? "_" + stamp : "");
+    let tblHtml;
+    if (irMode === "two") {
+      const t2 = {}; document.querySelectorAll("#irBody2 [data-ir2]").forEach(el => { t2[el.dataset.ir2] = el.value.trim(); });
+      const side = sd => '<table class="half">' + IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + e(t2[sd + "." + k] || "") + '</td></tr>').join("") + '</table>';
+      tblHtml = '<div class="two">' + side("A") + side("B") + '</div>';
+      fname = (dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + (t2["A.site"] || "依頼") + (t2["A.vclass"] || "");
+    } else {
+      tblHtml = '<table>' + IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + cell(k) + '</td></tr>').join("") + '</table>';
+    }
     const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>' + e(fname.replace(/[\\/:*?"<>|\s　]+/g, "")) + '</title><style>' +
+      '.two{display:flex;gap:4mm}.two table.half{width:50%}.two th{width:24%;font-size:10.5pt}.two td{font-size:11pt}' +
       '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;color:#000;margin:0;padding:14mm 22mm 10mm}' +
       '.to{font-size:15pt}.fx{display:flex;justify-content:space-between;font-size:10pt;margin-top:4px}h1{text-align:center;font-size:18pt;margin:6px 0 4px}h1 span{border-bottom:2px solid #000}' +
       '.lead{font-size:10pt;margin-bottom:2px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;font-size:12pt;height:24px;padding:1px 6px;font-weight:500}' +
@@ -6330,9 +6376,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       '.st{position:absolute;right:0;top:-4px;border:4pt double #c00;color:#c00;font-size:22pt;font-weight:800;padding:0 14px;letter-spacing:4px;transform:rotate(-4deg)}' +
       '.msg{margin-top:6px;border:2.5pt solid #000;padding:6px 10px;font-size:13pt;font-weight:700;white-space:pre-wrap}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       '</style></head><body><div class="to">' + e(g("irTo")) + '</div><div class="fx"><span>' + e(g("irFax")) + '</span><span>' + e(g("irDate")) + '</span></div>' +
-      '<h1><span>配送依頼書</span>' + (stamp ? '<b class="st">' + e(stamp) + '</b>' : "") + '</h1><div class="lead">お世話になります。以下配送手配お願いします。</div><table>' +
-      IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + cell(k) + '</td></tr>').join("") +
-      '</table>' + (msg ? '<div class="msg">' + e(msg) + '</div>' : "") + '<div class="ft"><div>※大型車で特に指示なき場合は<br>低床で手配願います</div><div class="me">㈱島倉鉄工所　草加工場<br>埼玉県八潮市木曽根906<br>TEL　048-996-7311<br>FAX　048-995-0372<br>業務課　本村</div></div></body></html>';
+      '<h1><span>配送依頼書</span>' + (stamp ? '<b class="st">' + e(stamp) + '</b>' : "") + '</h1><div class="lead">お世話になります。以下配送手配お願いします。</div>' + tblHtml + (msg ? '<div class="msg">' + e(msg) + '</div>' : "") + '<div class="ft"><div>※大型車で特に指示なき場合は<br>低床で手配願います</div><div class="me">㈱島倉鉄工所　草加工場<br>埼玉県八潮市木曽根906<br>TEL　048-996-7311<br>FAX　048-995-0372<br>業務課　本村</div></div></body></html>';
     const fr = document.createElement("iframe");
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
@@ -6364,6 +6408,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("irStamp").addEventListener("change", e => { const f = document.getElementById("irStampFree"); f.hidden = e.target.value !== "__free"; if (!f.hidden) f.focus(); });
     document.getElementById("irCarrier").addEventListener("change", irSetCarrier);
     document.getElementById("irCloseBtn").addEventListener("click", () => { document.getElementById("irOverlay").hidden = true; });
+    document.querySelectorAll("[data-irpre]").forEach(b => b.addEventListener("click", () => irPreset(b.dataset.irpre)));
     document.getElementById("irPrintBtn").addEventListener("click", irPrint);
   })();
 
