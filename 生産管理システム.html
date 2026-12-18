@@ -5628,6 +5628,10 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       if (all) all.checked = p.rows.length > 0 && p.rows.every(o => p.sel.has(o.key));
       const n = p.sel.size, off = p.tabKey === TS_SCHEDULE_KEY || p.tabKey === TS_PAINT_KEY;
       tsEl(p, "cnt").textContent = off ? (p.tabKey === TS_PAINT_KEY ? "塗料在庫" : "カレンダー") : (n === 0 ? "未選択" : n + " 件を選択中");
+      if (!off && n > 0 && p.tabKey === "外装") {   // 外装は、選んだ行の工数㎡の合計も出す
+        let sum = 0; p.sel.forEach(k => { const o = p.all.concat(p.archAll || []).find(x => x.key === k); if (o) sum += parseFloat(String(o.get("工数㎡") || "").replace(/[^0-9.\-]/g, "")) || 0; });
+        tsEl(p, "cnt").textContent += " / 工数㎡ 合計 " + (Math.round(sum * 100) / 100).toLocaleString();
+      }
       tsEl(p, "edit").disabled = off || n === 0 || (n > 1 && [...p.sel].some(k => k.startsWith("過去:")));   // 2件以上は「まとめて編集」(過去シートの行は1件ずつ)
       tsEl(p, "done").disabled = off || n === 0 || [...p.sel].some(k => k.startsWith("過去:"));   // 過去シートの行は、まとめて完了にはできない(編集だけ)
       tsEl(p, "add").disabled = false;
