@@ -6098,12 +6098,14 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       '<table><colgroup><col style="width:9%"><col style="width:6%"><col style="width:12%"><col style="width:20%"><col style="width:14%"><col style="width:10%"><col style="width:29%"></colgroup>' +
       '<tr><th>塗装日</th><th>人工</th><th>製造№</th><th>現場名</th><th>製品名</th><th>塗料</th><th>他</th></tr>' +
       lines.slice(0, 40).map(l => '<tr>' + td(l[0], l[7] === "head" ? "c" : "") + td(l[1], l[7] === "head" ? "c" : "") + l.slice(2, 7).map(c => td(c)).join("") + '</tr>').join("") +
-      '</table><div class="lg">' + e(document.getElementById("gsLegend").value) + '</div></body></html>';
+      '</table><div class="lg">' + e(document.getElementById("gsLegend").value) + '</div>' +
+      // 長い文字は、枠に入るまで小さくする(見切れ防止)。フォントが読み込まれたあと、印刷の直前にも行う
+      '<script>function fitAll(){document.querySelectorAll("td").forEach(function(t){var fs=parseFloat(getComputedStyle(t).fontSize);while(t.scrollWidth>t.clientWidth&&fs>4){fs-=0.3;t.style.fontSize=fs+"px";}});}(document.fonts?document.fonts.ready:Promise.resolve()).then(fitAll);<\/script></body></html>';
     const fr = document.createElement("iframe");
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-    pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
+    pfWait(fr, () => { fr.contentWindow.focus(); try { fr.contentWindow.fitAll(); } catch (e) { /* 縮小できなくても印刷は続ける */ } fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
     hsAdd("注文書", { site: hsSites(gs.src), date: date.m + "/" + date.d, to: v("gsTo") }, html, hsTitle(html));   // 送付履歴に残す
     // 注文日を記録(まだ注文日が無い行だけ。注文済みの行は最初の注文日を残す)
     const ds = date.y + "/" + date.m + "/" + date.d, src = gs.src.filter(o => !String(o.get("注文日") || "").trim());
