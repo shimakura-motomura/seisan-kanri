@@ -861,7 +861,8 @@ function coilExt({Do, t, L, T, mat, P, sa}){
     if(x <= pts[0][ix]) return pts[0][iy]; const n = pts.length; if(x >= pts[n-1][ix]) return pts[n-1][iy];
     for(let k = 1; k < n; k++) if(x <= pts[k][ix]){ const a = pts[k-1], b = pts[k]; return a[iy] + (b[iy] - a[iy]) * (x - a[ix]) / (b[ix] - a[ix]); } };
   const r = {Do, t, L, T, P, DoT: Math.round(Do / t * 10) / 10}; // Do/t は小数1位（03-1-1と同じ）
-  const ld = L ? Math.min(50, Math.max(0.05, Math.round(L / Do * 1000) / 1000)) : 50; r.LDo = ld; r.LDoWhy = L ? '' : '長さ不明のため50（安全側）';
+  if(!L){ r.err = '支持間隔 L が空です（図面から出せないときは、数値確認の「コイル」の L に入力してください）'; return r; }
+  const ld = Math.min(50, Math.max(0.05, Math.round(L / Do * 1000) / 1000)); r.LDo = ld; r.LDoWhy = '';
   const cv = E.E9;
   if(r.DoT < 4){ r.A = Math.min(0.1, 1.1 * t * t / (Do * Do)); r.AWhy = 'Do/t＜4 のため A＝1.1t²/Do²（JIS B 8267 E.4.2 手順7）'; }
   else if(r.DoT > cv[cv.length-1][0]){ r.err = `Do/t＝${r.DoT.toFixed(1)} が図E.9の範囲外`; return r; }
@@ -2363,7 +2364,7 @@ function dxfParse(txt){
       if(cur.name && (!cur.plot || cur.hide)) noPlot.add(cur.name); continue; }
     if(cur.type === 'LEADER'){ if(code === '10') cur.pts.push([+val, 0]); else if(code === '20' && cur.pts.length) cur.pts[cur.pts.length - 1][1] = +val; else if(code === '67') cur.ps = val.trim() === '1'; continue; }
     if(cur.type === 'LINE'){ if(code === '10') cur.x = +val; else if(code === '20') cur.y = +val; else if(code === '11') cur.x2 = +val; else if(code === '21') cur.y2 = +val; else if(code === '67') cur.ps = val.trim() === '1'; continue; }
-    if(cur.type === 'CIRCLE' || cur.type === 'ARC'){ if(code === '8') cur.layer = val.trim(); else if(code === '10') cur.x = +val; else if(code === '20') cur.y = +val; else if(code === '40') cur.r = +val; else if(code === '67') cur.ps = val.trim() === '1'; continue; }
+    if(cur.type === 'CIRCLE' || cur.type === 'ARC'){ if(code === '8') cur.layer = val.trim(); else if(code === '10') cur.x = +val; else if(code === '20') cur.y = +val; else if(code === '40') cur.r = +val; else if(code === '50') cur.a1 = +val; else if(code === '51') cur.a2 = +val; else if(code === '67') cur.ps = val.trim() === '1'; continue; }
     if(code === '1') cur.t = (cur.t || '') + val;
     else if(code === '3' && cur.type === 'MTEXT') cur.t = (cur.t || '') + val;
     else if(code === '10') cur.x = +val; else if(code === '20') cur.y = +val;
@@ -2490,6 +2491,13 @@ function dxfToCx(items){
       || (mm => mm && (warn.push(`加熱コイルの材料が「${mm[3]}」で継目無（-S）か溶接（-A）かが図面にないので、継目無「${mm[3]}-S」としました。図面で確かめてください。`), [mm[0], mm[1], mm[2], mm[3] + '-S']))(coilV.j.match(/φ\s*([\d.]+)\s*[×xX]\s*([\d.]+)\s*t\s*(SUS\d{3}L?T[PB])(?![-A-Z])/));
     if(m){ set('cx_co_Do', m[1], '仕様欄 加熱コイル'); set('cx_co_t', m[2], '仕様欄 加熱コイル'); set('cx_co_mat', m[3].replace(/^C1220T-?/, 'C1220T-').replace(/^C1220T-0$/, 'C1220T-O'), '仕様欄 加熱コイルの材料（「C1220T-0」の数字のゼロは質別の「O」）'); }
     const lm = coilLen && coilLen.j.match(/([\d.]+)\s*m\s*\(\s*([\d.]+)\s*m/); if(lm){ got._coilL = lm[1]; got._coilArea = lm[2]; } }
+  // 外圧の支持間隔 L＝U字管が管板でしか支えられない長さ＝直管部×2＋いちばん外側のU字（半円）の長さ（原本 E37573：526×2＋298.3＝1350.3）
+  if(coilRow && coilV){
+    const g = {}; items.filter(e => e.type === 'ARC' && e.r > 8 && e.r < 400 && e.a1 != null && e.a2 != null && Math.abs((((e.a2 - e.a1) % 360) + 360) % 360 - 180) < 1.5).forEach(e => { const k = Math.round(e.x) + ',' + Math.round(e.y); (g[k] = g[k] || []).push(e); });
+    const grp = Object.values(g).filter(a => a.length >= 2).sort((p, q) => q.length - p.length)[0];
+    if(grp){ const R0 = Math.max(...grp.map(e => e.r)), cx0 = grp[0].x;
+      const dm = items.filter(e => e.type === 'DIMENSION' && e.m > 100 && ((e.d13 != null && Math.abs(e.d13 - cx0) < 1.5) || (e.d14 != null && Math.abs(e.d14 - cx0) < 1.5))).sort((p, q) => q.m - p.m)[0];
+      if(dm){ const Lc = Math.round((2 * dm.m + Math.PI * R0) * 10) / 10; set('cx_co_L', Lc, `図面：直管部 ${Math.round(dm.m * 10) / 10}×2＋最外U字 R${Math.round(R0 * 10) / 10} の半円 ${Math.round(Math.PI * R0 * 10) / 10}`, dm); } } }
   // 交換熱量・温水出口温度（安全弁の計算）
   const q = find(/^交換熱量$/); if(q) set('cx_sv_kW', numIn(q.s.find(s => /\d/.test(s))), '仕様欄 交換熱量');
   const tw = find(/^温水温度$/); if(tw){ const m = tw.j.match(/出口\s*([\d.]+)/); if(m) set('cx_sv_Tw', m[1], '仕様欄 温水温度（出口）'); }
