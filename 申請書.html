@@ -1762,7 +1762,7 @@ function cxConfirmList(R){
   ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので|の取付け位置（胴か鏡か）を図面で確かめてください|は鏡に付いていると図面から判断しました/.test(w)).forEach(w => {
     if(KIME_RE.test(w)) kime.push(w.replace(/\s*図面で確かめてください。?/g, '').trim()); else L.push({lv:2, tag:'図面', msg:w}); });
   if(kime.length) L.push({lv:5, tag:'決め事', msg:'図面に書いていないので、決まりどおりにしたこと：' + kime.join(' ／ '), items:kime});
-  (R.err || []).filter(w => !/^安全弁：弁のメーカー・型式と流出面積S/.test(w)).forEach(w => /^コイルの外圧：支持間隔 L が空/.test(w) ? L.push({lv:3, tag:'入力', lIn:true, msg:'コイルの長さ L（直管部×2＋いちばん外側のU字の半円）が、図面から読めていません。下の欄に数字を入れてください（図面から読めるときは、「1 基本情報」でDXFを読み込み直すと自動で入ります）。'}) : L.push({lv:3, tag:'計算', msg:w}));   // 安全弁の型式・Sは図面と見比べる項目ではないので、図面確認には出さない（数値確認の計算結果に出る）
+  (R.err || []).filter(w => !/^安全弁：弁のメーカー・型式と流出面積S/.test(w)).forEach(w => /^コイルの外圧：支持間隔 L が空/.test(w) ? (CUR.cx_dxf && CUR.cx_dxf.got ? L.push({lv:3, tag:'入力', lIn:true, msg:'DXFを読みましたが、コイルの長さ L（直管部×2＋いちばん外側のU字の半円）が図面から出せませんでした。下の欄に数字を入れてください。'}) : L.push({lv:3, tag:'DXF', msg:'DXFが読み込まれていません。コイルの長さ L はDXFから自動で計算します。「1 基本情報」に戻って、DXFを読み込み直してください。'})) : L.push({lv:3, tag:'計算', msg:w}));   // 安全弁の型式・Sは図面と見比べる項目ではないので、図面確認には出さない（数値確認の計算結果に出る）
   L.forEach(x => { let h = 0; for(const ch of x.tag + x.msg) h = (h * 31 + ch.charCodeAt(0)) | 0; x.id = 'a' + (h >>> 0).toString(36); });
   return L;
 }
