@@ -1933,6 +1933,26 @@
     </div>
 
     <!-- 出荷の編集(塗装の編集と同じ形) -->
+    <div class="ich2-edit-overlay" id="omOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(640px,96vw);max-height:92vh;display:flex;flex-direction:column;">
+        <div class="ich2-edit-head"><span class="ttl">めっき 依頼予定表</span><span class="sub" id="omSub"></span></div>
+        <div class="ich2-edit-body" style="overflow:auto;flex:1;padding:10px 16px;">
+          <label class="od-memo-l">宛先<input id="omTo" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
+          <label class="od-memo-l">件名<input id="omSubj" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></label>
+          <label class="od-memo-l">本文<textarea id="omText" rows="9" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.6;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:2px;"></textarea></label>
+          <details id="omSigBox" style="margin-top:6px;font-size:12px;"><summary style="cursor:pointer;">署名(本文の最後に付けます。出荷の報告文と同じ署名。このパソコンにだけ保存)</summary>
+            <textarea id="omSig" rows="6" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.5;padding:6px 8px;border:1px solid var(--color-neutral-400);margin-top:4px;"></textarea>
+            <button type="button" class="ts3-btn" id="omSigSave" style="margin-top:4px;">署名を保存して本文に付ける</button>
+          </details>
+        </div>
+        <div class="ich2-edit-foot">
+          <span class="ich2-edit-status" id="omStatus"></span>
+          <button type="button" class="ich2-edit-cancel" id="omCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-save" id="omGoBtn">Excelを保存して、メールを開く</button>
+        </div>
+      </div>
+    </div>
+
     <div class="ich2-edit-overlay" id="hsOverlay" hidden>
       <div class="ich2-edit-panel" style="width:min(1280px,100%);">
         <div class="ich2-edit-head"><span class="ttl">送付履歴</span><span class="sub">送った書類を、送ったときのまま見られます。印刷・PDFにもできます</span></div>
@@ -5604,7 +5624,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       if (!save || newVal === current) return;
       // 先に画面を変えて、保存は裏で行う(失敗したときだけ元に戻す)
       o.set(src, newVal);
-      if (o.tab === "メッキ") tsCalRefresh();
+      if (o.tab === "メッキ") { tsCalDropLoads(o, { [src]: [raw, newVal] }); tsCalRefresh(); }
       tsSetCard(td, label, newVal);
       try {
         await tsPost({ type: "updateTosou", tab: o.tab, rowIndex: o.rowIndex, seizouBangou: o.get("製造番号"), fields: { [src]: newVal } });
@@ -5763,6 +5783,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     // 先に画面を変えて閉じ、保存は裏で1回にまとめて行う(失敗した行だけ元に戻す)
     const items = plan.map(pl => ({ type: "updateTosou", tab: pl.o.tab, rowIndex: pl.o.rowIndex, seizouBangou: pl.o.get("製造番号"), fields: pl.fields }));
     plan.forEach(pl => Object.keys(pl.fields).forEach(c => { pl.olds[c] = pl.o.get(c); pl.o.set(c, pl.fields[c]); }));
+    plan.forEach(pl => { const ch = {}; Object.keys(pl.fields).forEach(c => { ch[c] = [pl.olds[c], pl.fields[c]]; }); tsCalDropLoads(pl.o, ch); });
     document.getElementById("tsBulkOverlay").hidden = true;
     tsApply(p);
     if (!items.length) return;
@@ -5794,6 +5815,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       if (!Object.keys(fields).length) { status.textContent = "変更がありません"; return; }
       const o = tsEditing, arch = tsEditArch;
       const olds = {}; Object.keys(fields).forEach(k => { olds[k] = o.get(k); o.set(k, fields[k]); });   // 先に画面を変える
+      { const ch = {}; Object.keys(fields).forEach(k => { ch[k] = [olds[k], fields[k]]; }); tsCalDropLoads(o, ch); }   // メッキの持込・完成の日付を変えたら、カレンダーの手の重量を自動に戻す
       tsCloseModal();
       [TSP.main, TSP.sub].forEach(q => { if (q.tabKey && q.all) tsApply(q); });
       bgSave("塗装(" + o.get("製造番号") + ")", async () => {
@@ -6546,7 +6568,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
 
   // ---- めっき(大森)の依頼予定表:未完の大森の行からExcelを作り、宛先・件名・本文入りのメールをOutlookで開く ----
   const OM_MAIL = "negami@ohmori-kk.co.jp";
-  async function omMake() {
+  let omRows = [], omSigApplied = "";
+  function omOpen() {
     const pn = TSP.main && TSP.main.tabKey === "メッキ" ? TSP.main : null;
     if (!pn) return;
     const ser = d => d ? Math.round(Date.UTC(d.y, d.m - 1, d.d) / 86400000) + 25569 : null;
@@ -6556,6 +6579,23 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (!rows.length) { alert("大森の未完の行がありません。"); return; }
     const key = d => d ? d.y * 10000 + d.m * 100 + d.d : 99999999;
     rows.sort((a, b) => key(a.mochi) - key(b.mochi) || a.no.localeCompare(b.no, "ja", { numeric: true }));
+    omRows = rows;
+    const t0 = new Date(), md0 = (t0.getMonth() + 1) + "/" + t0.getDate();
+    document.getElementById("omSub").textContent = rows.length + "行(大森の未完)";
+    document.getElementById("omTo").value = OM_MAIL;
+    document.getElementById("omSubj").value = md0 + "依頼予定";
+    const sig = repSig();
+    omSigApplied = sig;
+    document.getElementById("omText").value = "根上様\n\nお世話になります。\n" + md0 + " 依頼予定送付します。\nよろしくお願いします。\n" + sig;
+    document.getElementById("omSig").value = ksLsGet(REP_SIG_KEY) || "";
+    document.getElementById("omSigBox").open = !ksLsGet(REP_SIG_KEY);
+    document.getElementById("omStatus").textContent = "";
+    document.getElementById("omOverlay").hidden = false;
+  }
+  async function omGo() {
+    const rows = omRows;
+    if (!rows.length) return;
+    const ser = d => d ? Math.round(Date.UTC(d.y, d.m - 1, d.d) / 86400000) + 25569 : null;
     const td = new Date(), md = (td.getMonth() + 1) + "/" + td.getDate(), ymd = String(td.getFullYear()).slice(2) + String(td.getMonth() + 1).padStart(2, "0") + String(td.getDate()).padStart(2, "0");
     let zip;
     try { zip = new (await ksLoadJsZip())(); } catch (e) { alert(e.message); return; }
@@ -6577,10 +6617,25 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const fname = ymd + "依頼予定.xlsx";
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    const body = "根上様\r\n\r\nお世話になります。\r\n" + md + " 依頼予定送付します。\r\nよろしくお願いします。\r\n";
-    const m = document.createElement("a"); m.href = "mailto:" + OM_MAIL + "?subject=" + encodeURIComponent(md + "依頼予定") + "&body=" + encodeURIComponent(body);
-    setTimeout(() => { document.body.appendChild(m); m.click(); m.remove(); }, 600);
+    const v = id => document.getElementById(id).value.trim();
+    const to = v("omTo").split(/[,;、\s]+/).filter(Boolean).join(",");
+    if (!to) { alert("宛先を入れてください"); return; }
+    const body = document.getElementById("omText").value.replace(/\r?\n/g, "\r\n");
+    const m = document.createElement("a"); m.href = "mailto:" + to + "?subject=" + encodeURIComponent(v("omSubj")) + "&body=" + encodeURIComponent(body);
+    setTimeout(() => { document.body.appendChild(m); m.click(); m.remove(); document.getElementById("omStatus").textContent = "開いたメールに、保存したExcel(" + fname + ")をドラッグして付けてください"; }, 600);
   }
+  (function () {
+    document.getElementById("omCloseBtn").addEventListener("click", () => { document.getElementById("omOverlay").hidden = true; });
+    document.getElementById("omGoBtn").addEventListener("click", omGo);
+    document.getElementById("omSigSave").addEventListener("click", () => {
+      const t = document.getElementById("omSig").value;
+      if (!ksLsSet(REP_SIG_KEY, t)) { alert("保存できませんでした"); return; }
+      const ta = document.getElementById("omText"), neu = repSig();
+      ta.value = omSigApplied && ta.value.endsWith(omSigApplied) ? ta.value.slice(0, ta.value.length - omSigApplied.length) + neu : ta.value.replace(/\s+$/, "") + "\n" + neu;
+      omSigApplied = neu;
+      document.getElementById("omStatus").textContent = "署名を保存しました";
+    });
+  })();
   // 下のバーの「小柴」:選んだ行の納品月を開く(納品書はその月の納品日ごと、請求書はその月の分全部)
   function ksPanes() { return [TSP.main, TSP.sub].filter(x => x && KS_TABS.includes(x.tabKey)); }
   function ksSelObjs() {
@@ -6844,7 +6899,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   (function () {
     document.getElementById("tsBtnKs").addEventListener("click", ksFromSel);
-    document.getElementById("tsBtnOm").addEventListener("click", omMake);
+    document.getElementById("tsBtnOm").addEventListener("click", omOpen);
     document.getElementById("ksCloseBtn").addEventListener("click", () => { document.getElementById("ksOverlay").hidden = true; });
     document.getElementById("ksMonth").addEventListener("change", ksRender);
     document.getElementById("ksTplFile").addEventListener("change", e => { ksRegisterTpl(e.target.files[0]); e.target.value = ""; });
@@ -6952,6 +7007,17 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const m = {};
     evs.forEach(e => { if (e.kg) { const k = tsDKey(e.date.y, e.date.m, e.date.d); m[k] = (m[k] || 0) + e.kg; } });
     return m;
+  }
+  // 大森の持込日・完成日を変えたら、変える前の日と新しい日の「手で入れた重量」を消して、自動の合計に戻す
+  function tsCalDropLoads(o, changes) {
+    if (!o || o.tab !== "メッキ" || !String(o.get("業者") || "").includes("大森")) return;
+    const keys = new Set();
+    ["搬入予定", "完成日"].forEach(c => { if (changes[c]) changes[c].forEach(v => { const d = tsCalDate(String(v || "").trim()); if (d) keys.add(tsDKey(d.y, d.m, d.d)); }); });
+    keys.forEach(k => {
+      if (!(k in tsCal.loads)) return;
+      const old = tsCal.loads[k]; delete tsCal.loads[k]; tsCalRefresh();
+      tsPost({ type: "setPlatingLoad", hiduke: k, kg: "" }).catch(() => { tsCal.loads[k] = old; tsCalRefresh(); });
+    });
   }
   function tsCalRefresh() { if (TSP.sub && TSP.sub.tabKey === TS_SCHEDULE_KEY) tsRenderCalendar(TSP.sub); }
 
