@@ -6544,10 +6544,10 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const ps = ksPanes(); g.hidden = ps.length === 0;
     const n = ps.reduce((a, p) => a + p.sel.size, 0);
     document.getElementById("tsKsCnt").textContent = n ? "小柴 " + ps.map(p => p.tabKey + " " + p.sel.size).join(" + ") : "小柴 未選択";
-    document.getElementById("tsBtnKs").disabled = n === 0;
   }
   function ksFromSel() {
     const objs = ksSelObjs();
+    if (!objs.length) { ksOpen(); return; }   // チェックなし:請求書などのため、月(15日までは前月)をそのまま開く
     const yms = objs.map(o => { const d = tsCalDate(String(o.get("完成納品") || "").trim()); return d ? ksYm(d) : 0; }).filter(Boolean);
     if (!yms.length) { alert("選んだ行に、「納品」の日付が入っていません。納品の日付を入れてから、もう一度押してください。"); return; }
     const miss = objs.length - yms.length;
