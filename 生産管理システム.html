@@ -1739,7 +1739,7 @@
             <input id="irStampFree" style="width:160px" placeholder="" hidden>
           </div>
           <div class="od-warn" id="irWarn" style="background:none;border:none;padding:0 0 6px;"></div>
-          <table class="ir" id="irTable2" hidden><thead><tr><th></th><th style="text-align:left;font-weight:700;font-size:12px;">積込・出発</th><th style="text-align:left;font-weight:700;font-size:12px;">→ 搬入・到着</th></tr></thead><tbody id="irBody2"></tbody></table>
+          <table class="ir" id="irTable2" hidden><thead><tr id="irHead2"></tr></thead><tbody id="irBody2"></tbody></table>
           <table class="ir" id="irTable1"><thead><tr><th></th><th style="text-align:left;font-weight:400;font-size:11px;">内容(右の「目立たせる」にチェックした欄は、太い枠で囲んで前回の内容に取消線を付けます)</th><th style="width:72px;font-size:11px;">目立たせる</th></tr></thead><tbody id="irBody"></tbody></table>
           <div style="margin-top:8px;font-size:12px;">連絡事項(太い枠で大きく出します。変更・添付・注意など自由に)</div>
           <textarea id="irMsg" rows="3" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--color-neutral-400);"></textarea>
@@ -1994,7 +1994,12 @@
         <div class="ich2-edit-body">
           <div class="od-top" id="skkPresets" style="margin-bottom:6px;gap:6px;flex-wrap:wrap;"><span style="font-size:12px;">ボタン一つで入れる(名称・品名・出発・搬入先・運送会社):</span>
             <button type="button" class="ts3-btn" data-skkpre="omIn">大森 持込</button><button type="button" class="ts3-btn" data-skkpre="omOut">大森 引取</button><button type="button" class="ts3-btn" data-skkpre="omBoth">大森 持込/引取</button>
-            <button type="button" class="ts3-btn" data-skkpre="koIn">小山 持込</button><button type="button" class="ts3-btn" data-skkpre="koOut">小山 引取</button></div>
+            <button type="button" class="ts3-btn" data-skkpre="koIn">小山 持込</button><button type="button" class="ts3-btn" data-skkpre="koOut">小山 引取</button>
+            <span style="margin-left:10px;border-left:1px solid var(--color-divider);padding-left:10px;"><button type="button" class="ts3-btn" data-skkroute="2">横持</button> <button type="button" class="ts3-btn" data-skkroute="3">複数配送</button></span></div>
+          <div id="skkRoute" hidden style="border:1px solid var(--color-divider);background:#faf9f7;padding:6px 10px;margin-bottom:6px;font-size:13px;">
+            <div id="skkRouteRows"></div>
+            <div style="margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">名称 <input id="skkRouteSite" style="width:200px;font:inherit;padding:3px 6px;border:1px solid var(--color-neutral-400);">
+              <button type="button" class="ts3-btn" id="skkRouteAdd">行き先を足す</button><button type="button" class="ts3-btn" id="skkRouteGo" style="font-weight:700;">入れる</button><button type="button" class="ts3-btn" id="skkRouteCancel">やめる</button></div></div>
           <div class="skk-fjnote" id="skkFjNote">会社(運送)がﾌｼﾞ梱のとき、オレンジの欄が<b>送り状</b>に載ります(→のあとが、送り状のどこに載るか)</div>
           <div class="ich2-edit-grid skk-grid">
             <div class="ich2-edit-field"><label>状態</label><select id="skkf-status"><option value="予定">予定(未確定)</option><option value="確定">確定</option></select></div>
@@ -6167,9 +6172,27 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   const IR_ROWS = [["名称", "site"], ["搬入日時", "when"], ["車種", "vclass"], ["会社", "client"], ["住所", "addr"], ["TEL", "tel"], ["担当", "tanto"], ["区分", "kubunH"], ["品物（寸法）", "item"], ["備考", "biko"]];
   let irRow = null, irArrow = "→", irMode = "one", irWhen = "", irLoadWhen = "", irV = null;
   // ボタン一つで入れる2か所形式(積込側→搬入側)。いただいたExcelと同じ並びと文言
-  const IR_SOKA = { client: "㈱島倉鉄工所　草加工場", addr: "埼玉県八潮市木曽根906", tel: "048-996-7311", tanto: "本村" };
-  const IR_OM = { client: "大森工業㈱野田工場", addr: "千葉県野田市二ツ塚23-1", tel: "04-7124-2112", tanto: "根上様" };
-  const IR_KO = { client: "㈲小山産業", addr: "千葉県八千代市桑納318", tel: "047-450-0628", tanto: "谷邊様" };
+  // よく使う行先(横持・往復の発着)。いただいたExcelの会社・住所・TEL・担当。k=ボタンやFROM欄に出る短い名前
+  const IR_PLACES = [
+    { k: "草加", client: "㈱島倉鉄工所　草加工場", addr: "埼玉県八潮市木曽根906", tel: "048-996-7311", tanto: "本村" },
+    { k: "SUS工場", client: "㈱島倉鉄工所SUS工場", addr: "埼玉県八潮市2-1034-1", tel: "048-997-0815", tanto: "直井" },
+    { k: "大森", client: "大森工業㈱野田工場", addr: "千葉県野田市二ツ塚23-1", tel: "04-7124-2112", tanto: "根上様" },
+    { k: "小山", client: "㈲小山産業", addr: "千葉県八千代市桑納318", tel: "047-450-0628", tanto: "谷邊様" },
+    { k: "川熱", client: "㈱川熱", addr: "神奈川県綾瀬市小園910-2", tel: "0467-76-5221", tanto: "平尾様" },
+    { k: "鈴正", client: "鈴正工業", addr: "埼玉県草加市青柳3-2-18", tel: "048-933-5300", tanto: "鈴木専務様" },
+    { k: "梶原", client: "梶原工業㈱東京工場", addr: "埼玉県越谷市増森工業団地（増森1544-1）", tel: "048-962-8881", tanto: "山賀様" },
+    { k: "日南", client: "日南機械㈱", addr: "埼玉県川越市的場1-14-1", tel: "049-234-8151", tanto: "鈴木様" },
+    { k: "フジシマ", client: "フジシマステンレス", addr: "埼玉県八潮市木曽根689-1", tel: "048-998-9130", tanto: "藤島様" },
+    { k: "丸井", client: "丸井亜鉛鍍金㈱　千葉県柏工場", addr: "千葉県柏市柏公園南8-3", tel: "04-7135-1031", tanto: "上田工場長様" },
+    { k: "メタリコン", client: "日本メタリコン㈱", addr: "埼玉県八潮市鶴ヶ曽根398", tel: "048-996-6775", tanto: "工藤様" },
+    { k: "柳沼", client: "柳沼製作所", addr: "埼玉県川口市江戸2-9-3", tel: "048-282-4684", tanto: "社長様" },
+    { k: "防蝕", client: "東京防蝕工業㈱", addr: "東京都大田区京浜島2-18-13", tel: "03-3790-8531", tanto: "若松様" },
+    { k: "アサヒ", client: "㈱アサヒ", addr: "神奈川県川崎市川崎区白石町5-1", tel: "044-366-1221", tanto: "島村様" },
+    { k: "NS", client: "NSガルバ㈱", addr: "千葉県八千代市大和田新田672-1", tel: "047-850-8124", tanto: "中村様" },
+    { k: "鏡板", client: "日本鏡板工業㈱　関東工場", addr: "茨城県稲敷市西代680", tel: "0299-78-3501", tanto: "" }
+  ];
+  const irPlace = k => IR_PLACES.find(x => x.k === k) || null;
+  const IR_SOKA = irPlace("草加"), IR_OM = irPlace("大森"), IR_KO = irPlace("小山");
   const IR_PRESETS = {
     omIn:   { carrier: "仲", name: "メッキ依頼", A: { ...IR_SOKA, kubunH: "持込" }, B: { ...IR_OM, kubunH: "卸し" } },
     omOut:  { carrier: "仲", name: "メッキ引取", A: { ...IR_OM, kubunH: "引取" }, B: { ...IR_SOKA, client: "㈱島倉鉄工所", kubunH: "卸し" } },
@@ -6184,18 +6207,37 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (site === "小山") return item === "持込" ? "koIn" : item === "引取" ? "koOut" : "";
     return "";
   }
+  // 区分が「横持」の行: 出発欄(草加→小山 のように→でつなぐ)の場所と、搬入先(会社・住所…)を、左から右へ並べる。2か所でも3か所以上でも
+  function irRouteBlocks(row) {
+    if (String(row.kubunH || "").trim() !== "横持") return null;
+    const names = String(row.from || "").split(/[→＞>]/).map(x => x.trim()).filter(Boolean);
+    if (!names.length) return null;
+    const note = [String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　");
+    const blocks = names.map(n => { const pl = irPlace(n); return pl ? { client: pl.client, addr: pl.addr, tel: pl.tel, tanto: pl.tanto } : { client: n, addr: "", tel: "", tanto: "" }; });
+    blocks.push({ client: row.client || "", addr: String(row.addr || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, ""), tel: row.tel || "", tanto: skkSama(row.tanto) });
+    const n = blocks.length;
+    blocks.forEach((b, i) => {
+      b.site = i === 0 ? (row.site || "") : ""; b.vclass = i === 0 ? (row.vclass || "") : ""; b.item = i === 0 ? (row.item || "") : ""; b.biko = i === 0 ? note : "";
+      b.when = i === n - 1 ? irWhen : (irLoadWhen || irWhen);
+      b.kubunH = i === n - 1 ? "卸し" : (i === 0 ? (String(blocks[0].client).includes("草加") ? "積込" : "引取") : "");
+    });
+    return blocks;
+  }
+  function irRenderBlocks(blocks, arrow) {
+    irMode = "two"; irArrow = arrow || "→";
+    const n = blocks.length;
+    document.getElementById("irHead2").innerHTML = '<th></th>' + blocks.map((b, i) => '<th style="text-align:left;font-weight:700;font-size:12px;">' + (i === 0 ? "積込・出発" : i === n - 1 ? "→ 搬入・到着" : "→ 中継") + '</th>').join("");
+    document.getElementById("irBody2").innerHTML = IR_ROWS.map(([lb, k]) => '<tr><th>' + lb + '</th>' + blocks.map((o, i) => '<td>' + (k === "biko"
+      ? '<textarea data-ir2="' + i + "." + k + '" rows="2">' + ich2Esc(o[k] || "") + '</textarea>' : '<input data-ir2="' + i + "." + k + '" value="' + ich2Esc(o[k] || "") + '">') + '</td>').join("") + '</tr>').join("");
+    document.getElementById("irTable1").hidden = true; document.getElementById("irTable2").hidden = false;
+    document.getElementById("irStamp").value = "";
+  }
   function irPreset(key) {
     const pr = IR_PRESETS[key], row = irRow; if (!pr || !row) return;
-    irMode = "two"; irArrow = key === "omBoth" ? "⇄" : "→";
     const note = [String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　");
     const a = Object.assign({ site: pr.name || "", when: irLoadWhen || irWhen, vclass: row.vclass || "", item: "", biko: note }, pr.A);
     const b = Object.assign({ site: "", when: irWhen, vclass: "", item: "", biko: "" }, pr.B);
-    document.getElementById("irBody2").innerHTML = IR_ROWS.map(([lb, k]) => {
-      const f = (side, o) => '<td>' + (k === "biko" ? '<textarea data-ir2="' + side + "." + k + '" rows="2">' : '<input data-ir2="' + side + "." + k + '" value="' + ich2Esc(o[k] || "") + '">') + (k === "biko" ? ich2Esc(o[k] || "") + '</textarea>' : "") + '</td>';
-      return '<tr><th>' + lb + '</th>' + f("A", a) + f("B", b) + '</tr>';
-    }).join("");
-    document.getElementById("irTable1").hidden = true; document.getElementById("irTable2").hidden = false;
-    document.getElementById("irStamp").value = "";
+    irRenderBlocks([a, b], key === "omBoth" ? "⇄" : "→");
   }
   // ================= 送付履歴(送った書類を、送ったときの中身のまま残す。PCにPDFを残さなくても出し直せる) =================
   // スプレッドシートの「送付履歴」シート: ID | 日時 | 種類 | 現場名 | 搬入日 | 宛先 | ファイル名 | FAX | 内容(印刷した書類そのもの)
@@ -6319,7 +6361,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     irFaxRender(false);
     document.getElementById("irWarn").textContent = row.irai ? "この出荷は " + row.irai + " に依頼書を出しています。" + (snap ? "前回から変わった欄に「前回：」を出しています。" : "") : "";
     document.getElementById("irOverlay").hidden = false;
-    const pk = irPresetKey(row); if (pk) irPreset(pk);
+    const pk = irPresetKey(row); if (pk) irPreset(pk); else { const bl = irRouteBlocks(row); if (bl) irRenderBlocks(bl, "→"); }
   }
   // FAX(送付)済の印:印刷を押したあと「○ 送った / × まだ」を選ぶ。送った内容(依頼内容)と一緒に記録する
   function irSnapOf(row) { try { return row && row.iraiSnap ? JSON.parse(row.iraiSnap) : null; } catch (e) { return null; } }
@@ -6363,14 +6405,15 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     let tblHtml;
     if (irMode === "two") {
       const t2 = {}; document.querySelectorAll("#irBody2 [data-ir2]").forEach(el => { t2[el.dataset.ir2] = el.value.trim(); });
-      const side = sd => '<table class="half">' + IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + e(t2[sd + "." + k] || "") + '</td></tr>').join("") + '</table>';
-      tblHtml = '<div class="two">' + side("A") + '<div class="ar">' + e(irArrow) + '</div>' + side("B") + '</div>';
-      fname = (dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + (t2["A.site"] || "依頼") + (t2["A.vclass"] || "");
+      const nb = new Set([...document.querySelectorAll("#irBody2 [data-ir2]")].map(el => el.dataset.ir2.split(".")[0])).size, wd = nb <= 2 ? 47 : nb === 3 ? 29 : 20;
+      const side = sd => '<table class="half" style="width:' + wd + '%">' + IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + e(t2[sd + "." + k] || "") + '</td></tr>').join("") + '</table>';
+      tblHtml = '<div class="two' + (nb > 2 ? " m" : "") + '">' + Array.from({ length: nb }, (_, q) => (q ? '<div class="ar">' + e(irArrow) + '</div>' : "") + side(q)).join("") + '</div>';
+      fname = (dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + (t2["0.site"] || "依頼") + (t2["0.vclass"] || "");
     } else {
       tblHtml = '<table>' + IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + cell(k) + '</td></tr>').join("") + '</table>';
     }
     const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>' + e(fname.replace(/[\\/:*?"<>|\s　]+/g, "")) + '</title><style>' +
-      '.two{display:flex;gap:1mm;align-items:center}.two table.half{width:47%}.two .ar{width:6%;text-align:center;font-size:28pt;font-weight:800;line-height:1}.two th{width:24%;font-size:10.5pt}.two td{font-size:11pt}' +
+      '.two{display:flex;gap:1mm;align-items:flex-start}.two table.half{width:47%}.two .ar{align-self:center;width:6%;flex:none;text-align:center;font-size:28pt;font-weight:800;line-height:1}.two th{width:24%;font-size:10.5pt}.two td{font-size:11pt}.two.m th{font-size:8pt;width:27%;padding:1px 1px;white-space:nowrap}.two.m td{font-size:9.5pt;padding:1px 3px}' +
       '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;color:#000;margin:0;padding:14mm 22mm 10mm}' +
       '.to{font-size:15pt}.fx{display:flex;justify-content:space-between;font-size:10pt;margin-top:4px}h1{text-align:center;font-size:18pt;margin:6px 0 4px}h1 span{border-bottom:2px solid #000}' +
       '.lead{font-size:10pt;margin-bottom:2px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;font-size:12pt;height:24px;padding:1px 6px;font-weight:500}' +
@@ -7825,6 +7868,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (!dst.value.trim()) { dst.value = skkAddrToDest(document.getElementById("skkf-addr").value); dst.dataset.auto = dst.value ? "1" : ""; }
     document.getElementById("skkModalDeleteBtn").hidden = !row;
     document.getElementById("skkPresets").hidden = !!row;   // 新規登録のときだけ
+    document.getElementById("skkRoute").hidden = true;
     document.getElementById("skkModalBackdrop").hidden = false;
     skkFjMark();
   }
@@ -7843,6 +7887,49 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     co.value = pr.carrier; skkFjMark();
     const dst = document.getElementById("skkf-dest"); dst.value = skkAddrToDest(to.addr); dst.dataset.auto = "1";
   }
+  // 横持・複数配送: 行き先を順に選ぶ(最後=搬入先)。出発欄には「草加→小山」のように、最後より前の場所を入れる
+  let skkRouteMulti = false;
+  function skkRouteRow(i, v) {
+    const opts = '<option value="">選んでください</option>' + IR_PLACES.map(x => '<option value="' + ich2Esc(x.k) + '"' + (x.k === v ? " selected" : "") + '>' + ich2Esc(x.k) + '</option>').join("") + '<option value="__o">その他(手入力)</option>';
+    return '<div data-rr style="display:flex;gap:6px;align-items:center;margin:2px 0;"><b data-rl style="width:52px;"></b><select data-rs style="font:inherit;padding:3px;">' + opts + '</select>' +
+      '<input data-rt placeholder="名前" hidden style="width:160px;font:inherit;padding:3px 6px;border:1px solid var(--color-neutral-400);"><button type="button" class="ts3-btn" data-rx' + (skkRouteMulti ? "" : " hidden") + '>×</button></div>';
+  }
+  function skkRouteLabels() {
+    const rows = [...document.querySelectorAll("#skkRouteRows [data-rr]")], n = rows.length;
+    rows.forEach((r, i) => { r.querySelector("[data-rl]").textContent = i === 0 ? "出発" : i === n - 1 ? "搬入先" : "中継"; });
+    document.getElementById("skkRouteAdd").hidden = !skkRouteMulti || n >= 5;
+  }
+  function skkRouteOpen(multi) {
+    skkRouteMulti = multi;
+    const box = document.getElementById("skkRouteRows");
+    box.innerHTML = skkRouteRow(0, "草加") + (multi ? skkRouteRow(1, "") : "") + skkRouteRow(2, "");
+    document.getElementById("skkRouteSite").value = multi ? "" : "製品横持";
+    skkRouteLabels(); document.getElementById("skkRoute").hidden = false;
+  }
+  function skkRouteGo() {
+    const rows = [...document.querySelectorAll("#skkRouteRows [data-rr]")];
+    const st = rows.map(r => { const v = r.querySelector("[data-rs]").value, t = r.querySelector("[data-rt]").value.trim(); return v === "__o" ? { k: "", name: t } : { k: v, name: v }; });
+    if (st.some(x => !x.k && !x.name)) { alert("行き先を、すべて選ぶか入れてください"); return; }
+    const last = st[st.length - 1], pl = last.k ? irPlace(last.k) : null, set = (id, v) => { document.getElementById("skkf-" + id).value = v; };
+    set("site", document.getElementById("skkRouteSite").value.trim());
+    set("from", st.slice(0, -1).map(x => x.name).join("→"));
+    set("client", pl ? pl.client : last.name); set("addr", pl ? pl.addr : ""); set("tel", pl ? pl.tel : ""); set("tanto", pl ? pl.tanto : "");
+    set("kubunH", "横持");   // 現場への出荷ではないので、一覧の出・搬入には写さない
+    const dst = document.getElementById("skkf-dest"); dst.value = pl ? skkAddrToDest(pl.addr) : ""; dst.dataset.auto = "1";
+    document.getElementById("skkRoute").hidden = true;
+  }
+  (function () {
+    const box = document.getElementById("skkRouteRows");
+    box.addEventListener("change", e => { if (e.target.matches("[data-rs]")) e.target.parentElement.querySelector("[data-rt]").hidden = e.target.value !== "__o"; });
+    box.addEventListener("click", e => { if (e.target.matches("[data-rx]")) { if (box.querySelectorAll("[data-rr]").length > 2) { e.target.parentElement.remove(); skkRouteLabels(); } } });
+    document.getElementById("skkRouteAdd").addEventListener("click", () => {
+      const rows = box.querySelectorAll("[data-rr]"), tmp = document.createElement("div"); tmp.innerHTML = skkRouteRow(0, "");
+      box.insertBefore(tmp.firstChild, rows[rows.length - 1]); skkRouteLabels();
+    });
+    document.getElementById("skkRouteGo").addEventListener("click", skkRouteGo);
+    document.getElementById("skkRouteCancel").addEventListener("click", () => { document.getElementById("skkRoute").hidden = true; });
+    document.querySelectorAll("[data-skkroute]").forEach(b => b.addEventListener("click", () => skkRouteOpen(b.dataset.skkroute === "3")));
+  })();
   function skkFjMark() { document.getElementById("skkModalBackdrop").classList.toggle("skk-fj", FJ_RE.test(document.getElementById("skkf-company").value || "")); }
   document.getElementById("skkf-company").addEventListener("change", skkFjMark);
   document.querySelectorAll("[data-skkpre]").forEach(b => b.addEventListener("click", () => skkPreset(b.dataset.skkpre)));
