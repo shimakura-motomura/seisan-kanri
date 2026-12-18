@@ -1582,9 +1582,12 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnOrder" title="選んだ行の注文書を作る" hidden>注文書</button>
-        <button type="button" class="ich2-selbar-primary" id="tsBtnKs" title="選んだ行の納品月の、小柴の納品書と請求書を作る" hidden>小柴</button>
         <button type="button" class="ich2-selbar-primary" onclick="hsOpen('')" title="これまでに出した注文書などを、出したときのまま見る・出し直す">送付履歴</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear">選択を解除</button>
+      </div>
+      <div class="ts3-bargrp" id="tsBarKs" hidden style="flex:0 0 auto;">
+        <span id="tsKsCnt" style="color:#fff;font-size:12px;white-space:nowrap;">小柴 未選択</span>
+        <button type="button" class="ich2-selbar-primary" id="tsBtnKs" title="酸洗・研磨でチェックした行をまとめて、小柴の納品書と請求書を作る">小柴</button>
       </div>
       <div class="ts3-bargrp" id="tsBarSub" hidden>
         <b class="ts3-barlbl" id="tsBarLbl2">研磨</b>
@@ -1594,7 +1597,6 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone2">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill2" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnOrder2" title="選んだ行の注文書を作る" hidden>注文書</button>
-        <button type="button" class="ich2-selbar-primary" id="tsBtnKs2" title="選んだ行の納品月の、小柴の納品書と請求書を作る" hidden>小柴</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear2">選択を解除</button>
       </div>
     </div>
@@ -5123,8 +5125,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   let tsBuiList = [];
   let tsProductMap = {};
   const TS_IDS = {
-    main: { search:"tsSearch", seg:"tsStatusFilter", stat:"tsListStatus", sort:"tsSort", vendor:"tsVendor", table:"tsListTable", cnt:"tsSelCount", edit:"tsBtnEdit", add:"tsBtnAdd", done:"tsBtnDone", bill:"tsBtnBill", order:"tsBtnOrder", ks:"tsBtnKs", clr:"tsBtnClear" },
-    sub:  { search:"tsSearch2", seg:"tsStatusFilter2", stat:"tsListStatus2", sort:"tsSort2", vendor:"tsVendor2", table:"tsListTable2", cnt:"tsSelCount2", edit:"tsBtnEdit2", add:"tsBtnAdd2", done:"tsBtnDone2", bill:"tsBtnBill2", order:"tsBtnOrder2", ks:"tsBtnKs2", clr:"tsBtnClear2" },
+    main: { search:"tsSearch", seg:"tsStatusFilter", stat:"tsListStatus", sort:"tsSort", vendor:"tsVendor", table:"tsListTable", cnt:"tsSelCount", edit:"tsBtnEdit", add:"tsBtnAdd", done:"tsBtnDone", bill:"tsBtnBill", order:"tsBtnOrder", clr:"tsBtnClear" },
+    sub:  { search:"tsSearch2", seg:"tsStatusFilter2", stat:"tsListStatus2", sort:"tsSort2", vendor:"tsVendor2", table:"tsListTable2", cnt:"tsSelCount2", edit:"tsBtnEdit2", add:"tsBtnAdd2", done:"tsBtnDone2", bill:"tsBtnBill2", order:"tsBtnOrder2", clr:"tsBtnClear2" },
   };
   // 酸洗(左)・研磨(右)それぞれが、自分の検索・絞り込み・並び順・選択を持つ
   const TSP = {
@@ -5154,7 +5156,6 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       tsEl(p, "done").addEventListener("click", () => tsDoneClick(p));
       tsEl(p, "bill").addEventListener("click", () => tsBillOpen(p));
       tsEl(p, "order").addEventListener("click", () => odOpen(p));
-      tsEl(p, "ks").addEventListener("click", () => ksFromSel(p));
       tsEl(p, "clr").addEventListener("click", () => { p.sel.clear(); tsSyncSelection(); });
     }
     window.addEventListener("resize", tsFit);
@@ -5635,9 +5636,9 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       tsEl(p, "edit").disabled = off || n === 0 || (n > 1 && [...p.sel].some(k => k.startsWith("過去:")));   // 2件以上は「まとめて編集」(過去シートの行は1件ずつ)
       tsEl(p, "done").disabled = off || n === 0 || [...p.sel].some(k => k.startsWith("過去:"));   // 過去シートの行は、まとめて完了にはできない(編集だけ)
       tsEl(p, "add").disabled = false;
-      tsEl(p, "ks").hidden = !KS_TABS.includes(p.tabKey); tsEl(p, "ks").disabled = n === 0;   // 小柴は酸洗・研磨だけ
       tsEl(p, "order").hidden = !OD_TABS.includes(p.tabKey); tsEl(p, "order").disabled = n === 0;   // 注文書はエポなど決まったタブだけ
     });
+    ksSyncBar();
   }
 
   function tsEditClick(p) {
@@ -6532,8 +6533,21 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function ksLsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 
   // 下のバーの「小柴」:選んだ行の納品月を開く(納品書はその月の納品日ごと、請求書はその月の分全部)
-  function ksFromSel(p) {
-    const objs = [...p.sel].map(k => p.all.concat(p.archAll || []).find(o => o.key === k)).filter(Boolean);
+  function ksPanes() { return [TSP.main, TSP.sub].filter(x => x && KS_TABS.includes(x.tabKey)); }
+  function ksSelObjs() {
+    const out = [];
+    ksPanes().forEach(p => [...p.sel].forEach(k => { const o = p.all.concat(p.archAll || []).find(x => x.key === k); if (o) out.push(o); }));
+    return out;
+  }
+  function ksSyncBar() {   // 小柴ボタンは酸洗・研磨の画面だけ。両方のチェック数を見せる
+    const g = document.getElementById("tsBarKs"); if (!g) return;
+    const ps = ksPanes(); g.hidden = ps.length === 0;
+    const n = ps.reduce((a, p) => a + p.sel.size, 0);
+    document.getElementById("tsKsCnt").textContent = n ? "小柴 " + ps.map(p => p.tabKey + " " + p.sel.size).join(" + ") : "小柴 未選択";
+    document.getElementById("tsBtnKs").disabled = n === 0;
+  }
+  function ksFromSel() {
+    const objs = ksSelObjs();
     const yms = objs.map(o => { const d = tsCalDate(String(o.get("完成納品") || "").trim()); return d ? ksYm(d) : 0; }).filter(Boolean);
     if (!yms.length) { alert("選んだ行に、「納品」の日付が入っていません。納品の日付を入れてから、もう一度押してください。"); return; }
     const miss = objs.length - yms.length;
@@ -6779,6 +6793,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     } catch (e) { st.textContent = ""; alert("ひな形を登録できませんでした: " + e.message); }
   }
   (function () {
+    document.getElementById("tsBtnKs").addEventListener("click", ksFromSel);
     document.getElementById("ksCloseBtn").addEventListener("click", () => { document.getElementById("ksOverlay").hidden = true; });
     document.getElementById("ksMonth").addEventListener("change", ksRender);
     document.getElementById("ksTplFile").addEventListener("change", e => { ksRegisterTpl(e.target.files[0]); e.target.value = ""; });
