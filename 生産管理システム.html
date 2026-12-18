@@ -6557,7 +6557,17 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
             price: parseFloat(g(r, "価格").replace(/[^0-9.]/g, "")) || 0 });
         });
       };
-      take(vals[0] || [], () => "酸洗"); take(vals[1] || [], () => "研磨");
+      // 酸洗・研磨は、いま塗装画面に出ている行をそのまま使う(画面と納品書がずれないように)。画面を開いていないときだけシートから読む
+      [["酸洗", 0], ["研磨", 1]].forEach(([tabName, vi]) => {
+        const pn = [TSP.main, TSP.sub].find(x => x && x.tabKey === tabName && x.all && x.all.length);
+        if (!pn) { take(vals[vi] || [], () => tabName); return; }
+        pn.all.forEach(o => {
+          if (!String(o.get("業者") || "").trim().includes(KS_VENDOR)) return;
+          const d = tsCalDate(String(o.get("完成納品") || "").trim()); if (!d) return;
+          rows.push({ tab: tabName, d, no: String(o.get("製造番号") || "").trim(), genba: String(o.get("現場名") || "").trim(), hinmei: String(o.get("品名") || "").trim(), shousai: String(o.get("寸法") || "").trim(),
+            price: parseFloat(String(o.get("価格") || "").replace(/[^0-9.]/g, "")) || 0 });
+        });
+      });
       take(vals[2] || [], (r, g) => KS_TABS.includes(g(r, "タブ")) ? g(r, "タブ") : "");
       ks.rows = rows;
       ks.extras = ((exVals && exVals[0]) || []).slice(1).filter(r => r[0]).map(r => ({ id: String(r[0]), d: tsCalDate(r[1]), genba: String(r[2] || ""), hinmei: String(r[3] || ""), shousai: String(r[4] || ""), price: parseFloat(String(r[5] || "").replace(/[^0-9.]/g, "")) || 0 })).filter(e => e.d);
