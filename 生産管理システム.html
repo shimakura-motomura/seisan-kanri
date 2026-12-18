@@ -6590,7 +6590,9 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("omSig").value = ksLsGet(REP_SIG_KEY) || "";
     document.getElementById("omSigBox").open = !ksLsGet(REP_SIG_KEY);
     document.getElementById("omStatus").textContent = "";
-    document.getElementById("omOverlay").hidden = false;
+    const ov = document.getElementById("omOverlay");
+    if (ov.parentElement !== document.body) document.body.appendChild(ov);   // 出荷画面の中にあると、塗装画面では隠れるので、外へ出す
+    ov.hidden = false;
   }
   async function omGo() {
     const rows = omRows;
