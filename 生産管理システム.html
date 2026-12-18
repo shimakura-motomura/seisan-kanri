@@ -850,8 +850,8 @@
   .menu-item:active { background: var(--color-accent-700); color: #fff; }
   .menu-item-content { display: flex; align-items: center; gap: 20px; }
   .menu-item-text { display: flex; flex-direction: column; gap: 6px; }
-  .menu-item-label { font-weight: 800; font-size: 28px; line-height: 1; letter-spacing: 0.02em; }
-  .menu-item-desc { font-family: "Noto Sans JP", sans-serif; font-weight: 400; font-size: 13px; line-height: 1.3; }
+  .menu-item-label { font-weight: 800; font-size: 28px; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }
+  .menu-item-desc { font-family: "Noto Sans JP", sans-serif; font-weight: 400; font-size: 13px; line-height: 1.3; white-space: nowrap; }
   .menu-item-en { font-family: var(--font-heading); font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
   .menu-filler { background: var(--color-bg); min-height: 132px; }
 
@@ -1152,7 +1152,7 @@
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M3 4h18v16H3z"></path><path d="M3 9h18"></path><path d="M6 13h7"></path><path d="M9 16h9"></path></svg>
           <span class="menu-item-text">
             <span class="menu-item-label">生産計画</span>
-            <span class="menu-item-desc">製作の予定・見込みの確認</span>
+            <span class="menu-item-desc">予定・見込み確認</span>
           </span>
         </span>
         <span class="menu-item-en">Schedule</span>
@@ -1163,7 +1163,7 @@
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
           <span class="menu-item-text">
             <span class="menu-item-label">工程表</span>
-            <span class="menu-item-desc">毎週の製造工程表(週ごと)</span>
+            <span class="menu-item-desc">週ごとの製造工程表</span>
           </span>
         </span>
         <span class="menu-item-en">Weekly</span>
@@ -1180,12 +1180,23 @@
         <span class="menu-item-en">Notice</span>
       </a>
 
+      <a class="menu-item" href="#" onclick="hsOpen('');return false;">
+        <span class="menu-item-content">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span class="menu-item-text">
+            <span class="menu-item-label">履歴</span>
+            <span class="menu-item-desc">送った書類を見る</span>
+          </span>
+        </span>
+        <span class="menu-item-en">History</span>
+      </a>
+
       <a class="menu-item" href="#" onclick="nav('setting');return false;">
         <span class="menu-item-content">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"></path><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.33-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.09A1.7 1.7 0 0 0 10 3.05V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"></path></svg>
           <span class="menu-item-text">
             <span class="menu-item-label">設定</span>
-            <span class="menu-item-desc">マスタ・利用者の設定</span>
+            <span class="menu-item-desc">マスタ・利用者</span>
           </span>
         </span>
         <span class="menu-item-en">Settings</span>
@@ -1239,7 +1250,7 @@
           <a href="#" class="active" onclick="return false;">一覧</a>
           <a href="#" onclick="nav('tosou');return false;">塗装</a>
           <a href="#" onclick="nav('shukka');return false;">出荷</a>
-        <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
+        <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a><a href="#" onclick="hsOpen('');return false;">履歴</a>
         </nav>
         <div class="ich2-today" id="ich2Today"></div>
       </header>
@@ -1526,7 +1537,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" class="active" onclick="return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
-      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
+      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a><a href="#" onclick="hsOpen('');return false;">履歴</a>
       </nav>
     </header>
     <div class="ts3-tabs" id="tsTabbar"></div>
@@ -1582,7 +1593,6 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnOrder" title="選んだ行の注文書を作る" hidden>注文書</button>
-        <button type="button" class="ich2-selbar-primary" onclick="hsOpen('')" title="これまでに出した注文書などを、出したときのまま見る・出し直す">送付履歴</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear">選択を解除</button>
       </div>
       <div class="ts3-bargrp" id="tsBarKs" hidden style="flex:0 0 auto;">
@@ -1832,7 +1842,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" class="active" onclick="return false;">出荷</a>
-      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
+      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a><a href="#" onclick="hsOpen('');return false;">履歴</a>
       </nav>
     </header>
     <div class="ts3-split two" id="skkSplit">
@@ -1873,7 +1883,6 @@
         <button type="button" class="ich2-selbar-primary" id="skkBtnEnv" disabled title="ドライバーに渡す封筒(長3)。選んだ出荷の数だけ印刷">封筒</button>
         <button type="button" class="ich2-selbar-primary" id="skkNewBtn">新規登録</button>
         <button type="button" class="ich2-selbar-primary" id="skkBillBtn" title="運送会社ごと・搬入月ごとに、請求済をつける">請求</button>
-        <button type="button" class="ich2-selbar-primary" id="skkHistBtn" title="これまでに送った依頼書などを、送ったときのまま見る・出し直す">送付履歴</button>
         <button type="button" class="ich2-selbar-primary" id="skkMailBtn" title="Gmailに転送した依頼書メールを今すぐ読む(10分おきにも自動で読みます)">依頼書メールを確認</button>
         <button type="button" class="ich2-selbar-clear" id="skkBtnClear" style="margin-left:auto">選択を解除</button>
       </div>
@@ -2007,7 +2016,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
-        <a href="#" class="active" onclick="return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
+        <a href="#" class="active" onclick="return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a><a href="#" onclick="hsOpen('');return false;">履歴</a>
       </nav>
     </header>
     <div class="kt-wrap">
@@ -2093,7 +2102,7 @@
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
         <a href="#" onclick="nav('koutei');return false;">生産計画</a>
-        <a href="#" class="active" onclick="return false;">工程表</a>
+        <a href="#" class="active" onclick="return false;">工程表</a><a href="#" onclick="hsOpen('');return false;">履歴</a>
       </nav>
     </header>
     <div class="wk-wrap">
@@ -2194,7 +2203,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
-      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
+      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a><a href="#" onclick="hsOpen('');return false;">履歴</a>
       </nav>
     </header>
     <h1>連絡</h1>
@@ -2222,7 +2231,7 @@
         <a href="#" onclick="nav('ichiran');return false;">一覧</a>
         <a href="#" onclick="nav('tosou');return false;">塗装</a>
         <a href="#" onclick="nav('shukka');return false;">出荷</a>
-      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a>
+      <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a><a href="#" onclick="hsOpen('');return false;">履歴</a>
       </nav>
     </header>
     <h1>設定</h1>
@@ -7235,7 +7244,6 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       skkSortCo = b.dataset.sort === "company"; document.querySelectorAll("#skkSort button").forEach(x => x.classList.toggle("active", x === b)); skkRenderDetail();
     }));
     document.getElementById("skkBillBtn").addEventListener("click", skkBillOpen);
-    document.getElementById("skkHistBtn").addEventListener("click", () => { const r = skkAll.find(x => skkSel.has(x.rowIndex)); hsOpen(r ? String(r.site || "") : ""); });
     document.getElementById("skkNewBtn").addEventListener("click", () => skkOpenModal(null));
     let skkDownOnBg = false;
     document.getElementById("skkModalBackdrop").addEventListener("mousedown", (e) => { skkDownOnBg = (e.target.id === "skkModalBackdrop"); });
