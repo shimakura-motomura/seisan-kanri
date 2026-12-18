@@ -1593,6 +1593,7 @@
         <button type="button" class="ich2-selbar-primary" id="tsBtnDone">完了にする</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnBill" title="納品月・業者ごとに、請求済みをチェックする">請求</button>
         <button type="button" class="ich2-selbar-primary" id="tsBtnOrder" title="選んだ行の注文書を作る" hidden>注文書</button>
+        <button type="button" class="ich2-selbar-primary" id="tsBtnOm" title="めっき(大森)の、未完の行から依頼予定表のExcelを作り、メールを開く" hidden>大森</button>
         <button type="button" class="ich2-selbar-clear" id="tsBtnClear">選択を解除</button>
       </div>
       <div class="ts3-bargrp" id="tsBarKs" hidden style="flex:0 0 auto;">
@@ -6543,6 +6544,43 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function ksLsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function ksLsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 
+  // ---- めっき(大森)の依頼予定表:未完の大森の行からExcelを作り、宛先・件名・本文入りのメールをOutlookで開く ----
+  const OM_MAIL = "negami@ohmori-kk.co.jp";
+  async function omMake() {
+    const pn = TSP.main && TSP.main.tabKey === "メッキ" ? TSP.main : null;
+    if (!pn) return;
+    const ser = d => d ? Math.round(Date.UTC(d.y, d.m - 1, d.d) / 86400000) + 25569 : null;
+    const rows = pn.all.filter(o => !tsIsDone(o) && String(o.get("業者") || "").includes("大森")).map(o => ({
+      no: String(o.get("製造番号") || "").trim(), genba: String(o.get("現場名") || "").trim(), hin: String(o.get("部位") || "").trim(), det: String(o.get("内容") || "").trim(),
+      mochi: tsCalDate(String(o.get("搬入予定") || "").trim()), hikitori: tsCalDate(String(o.get("完成日") || "").trim()) }));
+    if (!rows.length) { alert("大森の未完の行がありません。"); return; }
+    const key = d => d ? d.y * 10000 + d.m * 100 + d.d : 99999999;
+    rows.sort((a, b) => key(a.mochi) - key(b.mochi) || a.no.localeCompare(b.no, "ja", { numeric: true }));
+    const td = new Date(), md = (td.getMonth() + 1) + "/" + td.getDate(), ymd = String(td.getFullYear()).slice(2) + String(td.getMonth() + 1).padStart(2, "0") + String(td.getDate()).padStart(2, "0");
+    let zip;
+    try { zip = new (await ksLoadJsZip())(); } catch (e) { alert(e.message); return; }
+    const x = ksXmlEsc, str = (r, v, st) => '<c r="' + r + '" t="inlineStr"' + (st ? ' s="' + st + '"' : "") + '><is><t xml:space="preserve">' + x(v) + '</t></is></c>';
+    const num = (r, v, st) => v == null ? '<c r="' + r + '" s="' + st + '"/>' : '<c r="' + r + '" s="' + st + '"><v>' + v + '</v></c>';
+    let sd = '<row r="1">' + str("A1", md + "現在めっき依頼予定") + '</row><row r="2">' + ["№", "製造番号", "現場名", "品名", "詳細", "持込日", "引取日"].map((h, i) => str("ABCDEFG"[i] + "2", h, 1)).join("") + '</row>';
+    rows.forEach((o, i) => {
+      const r = i + 3;
+      sd += '<row r="' + r + '">' + num("A" + r, i + 1, 1) + str("B" + r, o.no, 1) + str("C" + r, o.genba, 1) + str("D" + r, o.hin, 1) + str("E" + r, o.det, 1) + num("F" + r, ser(o.mochi), 2) + num("G" + r, ser(o.hikitori), 2) + '</row>';
+    });
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    zip.file("[Content_Types].xml", head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+    zip.file("_rels/.rels", head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+    zip.file("xl/workbook.xml", head + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="1" sheetId="1" r:id="rId1"/></sheets></workbook>');
+    zip.file("xl/_rels/workbook.xml.rels", head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+    zip.file("xl/styles.xml", head + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="m/d;@"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Noto Sans JP"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/></cellXfs></styleSheet>');
+    zip.file("xl/worksheets/sheet1.xml", head + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols><col min="1" max="1" width="3.5" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="22" customWidth="1"/><col min="4" max="4" width="14" customWidth="1"/><col min="5" max="5" width="78" customWidth="1"/><col min="6" max="7" width="8" customWidth="1"/></cols><sheetData>' + sd + '</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>');
+    const blob = await zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const fname = ymd + "依頼予定.xlsx";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    const body = "根上様\r\n\r\nお世話になります。\r\n" + md + " 依頼予定送付します。\r\nよろしくお願いします。\r\n";
+    const m = document.createElement("a"); m.href = "mailto:" + OM_MAIL + "?subject=" + encodeURIComponent(md + "依頼予定") + "&body=" + encodeURIComponent(body);
+    setTimeout(() => { document.body.appendChild(m); m.click(); m.remove(); }, 600);
+  }
   // 下のバーの「小柴」:選んだ行の納品月を開く(納品書はその月の納品日ごと、請求書はその月の分全部)
   function ksPanes() { return [TSP.main, TSP.sub].filter(x => x && KS_TABS.includes(x.tabKey)); }
   function ksSelObjs() {
@@ -6551,6 +6589,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     return out;
   }
   function ksSyncBar() {   // 小柴ボタンは酸洗・研磨の画面だけ。両方のチェック数を見せる
+    const om = document.getElementById("tsBtnOm"); if (om) om.hidden = !(TSP.main && TSP.main.tabKey === "メッキ");   // 大森の依頼予定表はメッキ画面だけ
     const g = document.getElementById("tsBarKs"); if (!g) return;
     const ps = ksPanes(); g.hidden = ps.length === 0;
     const n = ps.reduce((a, p) => a + p.sel.size, 0);
@@ -6805,6 +6844,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   (function () {
     document.getElementById("tsBtnKs").addEventListener("click", ksFromSel);
+    document.getElementById("tsBtnOm").addEventListener("click", omMake);
     document.getElementById("ksCloseBtn").addEventListener("click", () => { document.getElementById("ksOverlay").hidden = true; });
     document.getElementById("ksMonth").addEventListener("change", ksRender);
     document.getElementById("ksTplFile").addEventListener("change", e => { ksRegisterTpl(e.target.files[0]); e.target.value = ""; });
