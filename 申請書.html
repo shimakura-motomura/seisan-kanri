@@ -3420,6 +3420,80 @@ async function hinaDownload(){
 
 
 /* ===================== PDF一式 ===================== */
+/* 画面のページ（.sheet）を、文字と線のPDFにする。画像にしない。
+   線＝各セルの罫線、文字＝1文字ずつ画面上の位置に書く。図（img・svg・canvas）だけは画像で貼る。
+   使い方：await vecSheet(el, doc, PG, M, F)  F={sans, serif}（埋め込み済みフォント） */
+async function vecSheet(el, doc, PG, M, F, opt){
+  opt = opt || {};
+  const R0 = el.getBoundingClientRect(), W = R0.width, H = R0.height;
+  const page = doc.addPage(PG);
+  const sc = opt.fill ? Math.min((PG[0] - 2 * M) / W, (PG[1] - 2 * M) / H) : Math.min((PG[0] - 2 * M) / W, (PG[1] - 2 * M) / H);
+  const ox = (PG[0] - W * sc) / 2, oy = PG[1] - M;
+  const X = x => ox + (x - R0.left) * sc, Y = y => oy - (y - R0.top) * sc;
+  const rgb = c => { const m = String(c).match(/rgba?\(([^)]+)\)/); if(!m) return null; const p = m[1].split(',').map(s => parseFloat(s)); return {r:p[0] / 255, g:p[1] / 255, b:p[2] / 255, a:p.length > 3 ? p[3] : 1}; };
+  const col = c => PDFLib.rgb(c.r, c.g, c.b);
+  const line = (x1, y1, x2, y2, w, c) => page.drawLine({start:{x:X(x1), y:Y(y1)}, end:{x:X(x2), y:Y(y2)}, thickness:Math.max(w * sc, 0.25), color:col(c)});
+  const all = [el, ...el.querySelectorAll('*')];
+  const figs = [];
+  for(const e of all){
+    const cs = getComputedStyle(e); if(cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const r = e.getBoundingClientRect(); if(r.width === 0 && r.height === 0) continue;
+    const tag = e.tagName;
+    if(tag === 'IMG' || tag === 'CANVAS' || tag === 'svg' || tag === 'SVG'){ figs.push([e, r]); continue; }
+    if(e !== el){
+      const bg = rgb(cs.backgroundColor);
+      if(bg && bg.a > 0.05 && !(bg.r > 0.98 && bg.g > 0.98 && bg.b > 0.98)) page.drawRectangle({x:X(r.left), y:Y(r.bottom), width:r.width * sc, height:r.height * sc, color:col(bg), opacity:bg.a});
+      const sides = [['Top', r.left, r.top, r.right, r.top, 0, 1], ['Bottom', r.left, r.bottom, r.right, r.bottom, 0, -1], ['Left', r.left, r.top, r.left, r.bottom, 1, 0], ['Right', r.right, r.top, r.right, r.bottom, -1, 0]];
+      for(const [s, x1, y1, x2, y2, nx, ny] of sides){
+        const st = cs['border' + s + 'Style'], w = parseFloat(cs['border' + s + 'Width']) || 0; if(st === 'none' || st === 'hidden' || w <= 0) continue;
+        const c = rgb(cs['border' + s + 'Color']) || {r:0, g:0, b:0};
+        if(st === 'double'){ const t = w / 3; line(x1 + nx * t * 0.5, y1 + ny * t * 0.5, x2 + nx * t * 0.5, y2 + ny * t * 0.5, t, c); line(x1 + nx * t * 2.5, y1 + ny * t * 2.5, x2 + nx * t * 2.5, y2 + ny * t * 2.5, t, c); }
+        else line(x1 + nx * w * 0.5, y1 + ny * w * 0.5, x2 + nx * w * 0.5, y2 + ny * w * 0.5, w, c);
+      }
+    }
+    // 文字（この要素の直下の文字だけ）
+    for(const n of e.childNodes){
+      if(n.nodeType !== 3 || !n.nodeValue || !n.nodeValue.trim()) continue;
+      const font = /mincho|serif/i.test(cs.fontFamily) && !/gothic/i.test(cs.fontFamily.split(',')[0]) && F.serif ? F.serif : F.sans;
+      const fs = parseFloat(cs.fontSize), c = rgb(cs.color) || {r:0, g:0, b:0}, bold = parseInt(cs.fontWeight) >= 600;
+      const rg = document.createRange(), s = n.nodeValue;
+      for(let k = 0; k < s.length; k++){
+        const ch = s[k]; if(/\s/.test(ch)) continue;
+        rg.setStart(n, k); rg.setEnd(n, k + 1); const q = rg.getClientRects()[0]; if(!q || (q.width === 0 && q.height === 0)) continue;
+        let gw = 0; try{ gw = font.widthOfTextAtSize(ch, fs * sc); }catch(_){ continue; }
+        const x = X(q.left) + (q.width * sc - gw) / 2, y = Y(q.top + q.height / 2) - 0.36 * fs * sc;
+        try{ page.drawText(ch, {x, y, size:fs * sc, font, color:col(c)}); if(bold) page.drawText(ch, {x:x + 0.3 * sc, y, size:fs * sc, font, color:col(c)}); }catch(_){}
+      }
+      if(/underline/.test(cs.textDecorationLine)){ rg.selectNodeContents(n); for(const q of rg.getClientRects()) line(q.left, q.bottom - 1, q.right, q.bottom - 1, Math.max(fs / 16, 0.7), c); }
+    }
+  }
+  // 図は画像で貼る
+  for(const [e, r] of figs){
+    try{
+      let url;
+      if(/^svg$/i.test(e.tagName)){   // 図（SVG）：そのまま画像にする（ロゴ・飾りの線など）
+        const cl = e.cloneNode(true); cl.setAttribute('width', r.width); cl.setAttribute('height', r.height); if(!cl.getAttribute('xmlns')) cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        const img = new Image(); await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(cl)); });
+        const cv = document.createElement('canvas'); cv.width = Math.round(r.width * 3); cv.height = Math.round(r.height * 3); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); url = cv.toDataURL('image/png');
+      } else url = (await html2canvas(e, {scale:3, backgroundColor:null})).toDataURL('image/png');
+      const png = await doc.embedPng(url);
+      page.drawImage(png, {x:X(r.left), y:Y(r.bottom), width:r.width * sc, height:r.height * sc});
+    }catch(_){}
+  }
+  return page;
+}
+
+/* ---- 文字と線のPDF（画像にしない）。日本語フォントは初回だけ読み込む（約6MB。2回目からはブラウザが覚えている） ---- */
+const VEC_FONT = 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-jp@0.4.4/400Regular/NotoSansJP_400Regular.ttf', VEC_KIT = 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js';
+let VEC_BYTES = null;
+async function prepVec(doc, prog){
+  try{
+    if(typeof fontkit === 'undefined') await new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = VEC_KIT; sc.onload = ok; sc.onerror = ng; document.head.appendChild(sc); });
+    doc.registerFontkit(fontkit);
+    if(!VEC_BYTES){ prog.textContent = '文字のフォントを読み込んでいます（初回だけ時間がかかります）…'; const r = await fetch(VEC_FONT); if(!r.ok) throw new Error('font ' + r.status); VEC_BYTES = await r.arrayBuffer(); }
+    return {sans:await doc.embedFont(VEC_BYTES, {subset:true}), serif:null};
+  }catch(e){ console.warn('文字のPDFにできないため画像で作ります', e); return null; }
+}
 async function makePdf(){
   const prog = $('#pdfProg'), btn = $('#makePdf');
   btn.disabled = true;
@@ -3427,8 +3501,18 @@ async function makePdf(){
     const {PDFDocument} = PDFLib;
     const out = await PDFDocument.create();
     const A4 = [595.28, 841.89], M = 28;
-    const addHtml = async (els, label) => {
+    const F = await prepVec(out, prog);
+    const addHtml = async (els, label, margin) => {
       for(let i = 0; i < els.length; i++){
+        if(F && els[i].getBoundingClientRect().width > 50){   // 文字と線のPDF（できないときだけ画像）
+          try{
+            prog.textContent = `${label}を作っています（${i+1}/${els.length}）…`;
+            let el = els[i], tmp = null;
+            if(el.classList.contains('kyoka')){ tmp = el.cloneNode(true); tmp.style.cssText = 'position:fixed;left:-5000px;top:0'; document.body.appendChild(tmp); tmp.querySelectorAll('tr,td').forEach(x => { x.style.height = ''; x.style.minHeight = ''; }); el = tmp; }   // 製造許可一覧は行の高さを内容に合わせ、横長にしてA4横いっぱいに近づける
+            try{ await vecSheet(el, out, els[i].classList.contains('land') ? [A4[1], A4[0]] : A4, margin ?? M, F); } finally { if(tmp) tmp.remove(); }
+            continue; }
+          catch(e){ console.warn('画像に切り替え', e); }
+        }
         prog.textContent = `${label}を画像にしています（${i+1}/${els.length}）…`;
         const cv = await html2canvas(els[i], {scale:3, backgroundColor:'#ffffff', onclone: doc => doc.querySelectorAll('.sheet').forEach(x => { x.style.border = 'none'; })});
         const png = await out.embedPng(cv.toDataURL('image/png'));
@@ -3456,7 +3540,7 @@ async function makePdf(){
     };
     // 順番：申請書 → 製造許可一覧表 → 構造計算書（表紙〜フランジ一覧） → 穴の補強 → 水圧・容量・安全弁 → 安全弁カタログ → 圧力計 → 本体図 → 溶接詳細図
     await addHtml([...document.querySelectorAll('#sheets .sheet')], '申請書');
-    await addHtml([...document.querySelectorAll('#kyokaPage .sheet')], '製造許可一覧表');
+    await addHtml([...document.querySelectorAll('#kyokaPage .sheet')], '製造許可一覧表', 14);
     await addHtml([...document.querySelectorAll('#calcPages .sheet[data-g="A"]')], '構造計算書');
     await addSlot('hole');
     await addHtml([...document.querySelectorAll('#calcPages .sheet[data-g="B"]')], '構造計算書');
