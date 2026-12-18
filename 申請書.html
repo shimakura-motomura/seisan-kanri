@@ -1822,7 +1822,7 @@ function calcPages(R){
     const x = R.shell[s]; if(!x) return;
     const joint = x.sj ? esc(x.sj.joint) : /STPG|SGP|TP/.test(x.mat) ? `${esc(x.mat)}使用` : '突合せ両側';
     x.rt = x.sj && (x.etaIn == null || x.etaIn === x.sj.eta) ? x.sj.rt : '－';
-    const cols = R.nozCols.filter(c => c.s === s).map(c => shellCol({basis:'外径', mat:c.n.mat, P:R.P[s], Di:c.Di, Do:c.Do, sa:c.sa, eta:1, a:c.a, tc:c.tc, t:c.t, ok:c.ok}, R.T[s], `ノズル<br>${esc(c.label)}<br>${c.n.A} A`, `${esc(c.n.mat)}使用`));
+    const cols = R.nozCols.filter(c => c.s === s).map(c => shellCol({basis:'外径', mat:c.n.mat, P:R.P[s], Di:Math.round((c.Do - 2 * c.t + 2 * c.a) * 10) / 10, Do:c.Do, sa:c.sa, eta:1, a:c.a, tc:c.tc, t:c.t, ok:c.ok}, R.T[s], `ノズル<br>${esc(c.label)}<br>${c.n.A} A`, `${esc(c.n.mat)}使用`));
     const chunks = []; for(let i = 0; i < cols.length; i += 4) chunks.push(cols.slice(i, i + 4));
     pages.A.push(cpage(`<div class="csec">内圧を受ける円筒胴の計算厚さ（${side(s)}）</div>
       <div class="cfm">規格：圧力容器構造規格 第12条、${R.std === 'old' ? 'JIS B 8265 附属書E.E.2.2(a)' : 'JIS B 8267:2022 附属書E E.2.2 a)'}　　P ≦ 0.385σaη の場合<br>内径基準：t ＝ PDi ／（2σaη − 1.2P）＋ α　　外径基準：t ＝ PDo ／（2σaη ＋ 0.8P）＋ α</div>
@@ -2012,7 +2012,7 @@ function calcBookPages(R){
     const rt = x.sj && (x.etaIn == null || x.etaIn === x.sj.eta) ? x.sj.rt : '-';
     items.push({head:'本体胴', basis:x.basis || '外径', mat:x.mat, P:x.P, Di:x.basis === '内径' ? x.Di : Math.round((x.Do - 2 * x.t + 2 * x.a) * 10) / 10, Do:x.Do, T:R.T[s], sa:x.sa,
       joint:x.sj ? (/使用$/.test(x.sj.joint) ? x.sj.joint.replace(/使用$/, '\n使用') : x.sj.joint) : '突合せ両側', rt:rt === '－' ? '-' : rt, eta:x.eta, a:x.a, tc:x.tc, t:x.t, ok:x.ok});
-    R.nozCols.filter(c => c.s === s).forEach(c => items.push({head:'ノズル', label:c.label, A:+c.n.A, basis:'外径', mat:c.n.mat, P:R.P[s], Di:c.Di, Do:c.Do, T:R.T[s], sa:c.sa, joint:pipeJoint(c.n.mat), rt:'-', eta:1, a:c.a, tc:c.tc, t:c.t, ok:c.ok}));
+    R.nozCols.filter(c => c.s === s).forEach(c => items.push({head:'ノズル', label:c.label, A:+c.n.A, basis:'外径', mat:c.n.mat, P:R.P[s], Di:Math.round((c.Do - 2 * c.t + 2 * c.a) * 10) / 10, Do:c.Do, T:R.T[s], sa:c.sa, joint:pipeJoint(c.n.mat), rt:'-', eta:1, a:c.a, tc:c.tc, t:c.t, ok:c.ok}));
     for(let i = 0; i < items.length; i += 2){
       const v = {F6:jis.shell};
       [[items[i], 13], [items[i + 1], 37]].forEach(([it, r0]) => {
@@ -3422,7 +3422,7 @@ async function makePdf(){
     const addHtml = async (els, label) => {
       for(let i = 0; i < els.length; i++){
         prog.textContent = `${label}を画像にしています（${i+1}/${els.length}）…`;
-        const cv = await html2canvas(els[i], {scale:2, backgroundColor:'#ffffff', onclone: doc => doc.querySelectorAll('.sheet').forEach(x => { x.style.border = 'none'; })});
+        const cv = await html2canvas(els[i], {scale:3, backgroundColor:'#ffffff', onclone: doc => doc.querySelectorAll('.sheet').forEach(x => { x.style.border = 'none'; })});
         const png = await out.embedPng(cv.toDataURL('image/png'));
         const PG = els[i].classList.contains('land') ? [A4[1], A4[0]] : A4;
         const page = out.addPage(PG);
