@@ -7698,7 +7698,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote","eigyo"];   // statusから後ろは、シートの見出し名で書く追加の項目
 
   // 車両・会社・区分はプルダウン。よく使う順に、これまでの出荷に出てくる値も並べる。「その他」で手入力もできる
-  const SKK_SEL_BASE = { vclass: ["2t", "2tﾕﾆｯｸ", "2tﾛﾝｸﾞ", "2tｼｮｰﾄ", "4t", "4t平", "4tﾕﾆｯｸ", "7tﾕﾆｯｸ", "10t", "10t平", "混載"], company: ["富士", "仲", "八洲", "ﾌｼﾞ梱"], kubunH: ["車上渡し", "降ろし方まで", "顧客引取"] };
+  const SKK_SEL_BASE = { vclass: ["2t", "2tﾕﾆｯｸ", "2tﾛﾝｸﾞ", "2tｼｮｰﾄ", "4t", "4t平", "4tﾕﾆｯｸ", "7tﾕﾆｯｸ", "10t", "10t平", "混載"], company: ["富士", "仲", "八洲", "ﾌｼﾞ梱"], kubunH: ["車上渡し", "降ろし方まで", "顧客引取", "横持"] };
   function skkFillSelects(row) {
     document.querySelectorAll("[data-skksel]").forEach(sel => {
       const k = sel.dataset.skksel, cnt = new Map();
@@ -7824,6 +7824,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   // 出荷の積込日・搬入日を、製番の一覧(「出」=出荷日、「搬入」=搬入日)にも入れる。日付として読めないもの(1/上旬など)は入れない
   async function skkSyncIchiran(pl) {
+    if (String(pl.kubunH || "").includes("横持")) return;   // 区分が「横持」(外注先への配送)は、現場への出荷ではないので一覧に写さない
     const nos = skkSeibanList(pl.seiban);
     if (!nos.length) return;
     const full = v => { const d = tsCalDate(v); return d ? d.y + "/" + d.m + "/" + d.d : ""; };
