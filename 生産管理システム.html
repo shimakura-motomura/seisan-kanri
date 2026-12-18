@@ -1739,7 +1739,7 @@
             <input id="irStampFree" style="width:160px" placeholder="" hidden>
           </div>
           <div class="od-warn" id="irWarn" style="background:none;border:none;padding:0 0 6px;"></div>
-          <table class="ir" id="irTable2" hidden><thead><tr><th></th><th style="text-align:left;font-weight:700;font-size:12px;">積込・出発</th><th style="text-align:left;font-weight:700;font-size:12px;">搬入・到着</th></tr></thead><tbody id="irBody2"></tbody></table>
+          <table class="ir" id="irTable2" hidden><thead><tr><th></th><th style="text-align:left;font-weight:700;font-size:12px;">積込・出発</th><th style="text-align:left;font-weight:700;font-size:12px;">→ 搬入・到着</th></tr></thead><tbody id="irBody2"></tbody></table>
           <table class="ir" id="irTable1"><thead><tr><th></th><th style="text-align:left;font-weight:400;font-size:11px;">内容(右の「目立たせる」にチェックした欄は、太い枠で囲んで前回の内容に取消線を付けます)</th><th style="width:72px;font-size:11px;">目立たせる</th></tr></thead><tbody id="irBody"></tbody></table>
           <div style="margin-top:8px;font-size:12px;">連絡事項(太い枠で大きく出します。変更・添付・注意など自由に)</div>
           <textarea id="irMsg" rows="3" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--color-neutral-400);"></textarea>
@@ -6165,7 +6165,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ===== 配送依頼書(運送会社へFAX) =====
   const IR_CARRIERS = [["富士", "㈱富士運輸倉庫　井樽様", "FAX048-984-5005"], ["仲", "有限会社仲運送　社長様", "FAX03-3879-7070"], ["八洲", "八洲運輸株式会社　長谷川様", "FAX　0474-04-2425"]];
   const IR_ROWS = [["名称", "site"], ["搬入日時", "when"], ["車種", "vclass"], ["会社", "client"], ["住所", "addr"], ["TEL", "tel"], ["担当", "tanto"], ["区分", "kubunH"], ["品物（寸法）", "item"], ["備考", "biko"]];
-  let irRow = null, irMode = "one", irWhen = "", irLoadWhen = "", irV = null;
+  let irRow = null, irArrow = "→", irMode = "one", irWhen = "", irLoadWhen = "", irV = null;
   // ボタン一つで入れる2か所形式(積込側→搬入側)。いただいたExcelと同じ並びと文言
   const IR_SOKA = { client: "㈱島倉鉄工所　草加工場", addr: "埼玉県八潮市木曽根906", tel: "048-996-7311", tanto: "本村" };
   const IR_OM = { client: "大森工業㈱野田工場", addr: "千葉県野田市二ツ塚23-1", tel: "04-7124-2112", tanto: "根上様" };
@@ -6186,7 +6186,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   function irPreset(key) {
     const pr = IR_PRESETS[key], row = irRow; if (!pr || !row) return;
-    irMode = "two";
+    irMode = "two"; irArrow = key === "omBoth" ? "⇄" : "→";
     const note = [String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　");
     const a = Object.assign({ site: pr.name || "", when: irLoadWhen || irWhen, vclass: row.vclass || "", item: "", biko: note }, pr.A);
     const b = Object.assign({ site: "", when: irWhen, vclass: "", item: "", biko: "" }, pr.B);
@@ -6364,13 +6364,13 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (irMode === "two") {
       const t2 = {}; document.querySelectorAll("#irBody2 [data-ir2]").forEach(el => { t2[el.dataset.ir2] = el.value.trim(); });
       const side = sd => '<table class="half">' + IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + e(t2[sd + "." + k] || "") + '</td></tr>').join("") + '</table>';
-      tblHtml = '<div class="two">' + side("A") + side("B") + '</div>';
+      tblHtml = '<div class="two">' + side("A") + '<div class="ar">' + e(irArrow) + '</div>' + side("B") + '</div>';
       fname = (dd ? String(dd.y).slice(-2) + String(dd.m).padStart(2, "0") + String(dd.d).padStart(2, "0") : "") + (t2["A.site"] || "依頼") + (t2["A.vclass"] || "");
     } else {
       tblHtml = '<table>' + IR_ROWS.map(([lb, k]) => '<tr' + (k === "biko" ? ' class="b"' : "") + '><th>' + lb + '</th><td>' + cell(k) + '</td></tr>').join("") + '</table>';
     }
     const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>' + e(fname.replace(/[\\/:*?"<>|\s　]+/g, "")) + '</title><style>' +
-      '.two{display:flex;gap:4mm}.two table.half{width:50%}.two th{width:24%;font-size:10.5pt}.two td{font-size:11pt}' +
+      '.two{display:flex;gap:1mm;align-items:center}.two table.half{width:47%}.two .ar{width:6%;text-align:center;font-size:28pt;font-weight:800;line-height:1}.two th{width:24%;font-size:10.5pt}.two td{font-size:11pt}' +
       '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;color:#000;margin:0;padding:14mm 22mm 10mm}' +
       '.to{font-size:15pt}.fx{display:flex;justify-content:space-between;font-size:10pt;margin-top:4px}h1{text-align:center;font-size:18pt;margin:6px 0 4px}h1 span{border-bottom:2px solid #000}' +
       '.lead{font-size:10pt;margin-bottom:2px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;font-size:12pt;height:24px;padding:1px 6px;font-weight:500}' +
