@@ -5320,7 +5320,11 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   const TS_FINISHED_BY_TAB = { "外装": ["アステラファーマ", "アステラ", "小田原市庁舎", "巣鴨"], "メッキ": ["全薬工業", "小田原庁舎", "小田原市庁舎"] };
   function tsNorm(x) { return String(x || "").normalize("NFKC").replace(/[‐-―−ーｰ]/g, "-").replace(/\s/g, ""); }
   function tsIsDone(o) {
-    if (o.get("完成納品")) return true;
+    if (o.get("完成納品")) {   // 納品の日付が今日より先なら、まだ「未完」
+      const d = tsCalDate(String(o.get("完成納品")).trim()), t = new Date();
+      if (d && d.y * 10000 + d.m * 100 + d.d > t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate()) return false;
+      return true;
+    }
     const site = tsNorm(o.get("現場名")) + "|" + tsNorm(o.get("品名"));
     return TS_FINISHED_SITES.concat(TS_FINISHED_BY_TAB[o.tab] || []).some(k => site.includes(tsNorm(k)));
   }
