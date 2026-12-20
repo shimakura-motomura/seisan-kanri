@@ -2008,6 +2008,7 @@
             <div class="ich2-edit-field fj-f"><label>搬入時間<span class="fj-t">→着日指定</span></label><input type="text" id="skkf-time"></div>
             <div class="ich2-edit-field fj-f"><label>台数<span class="fj-t">→個数</span></label><input type="text" id="skkf-units" inputmode="numeric"></div>
             <div class="ich2-edit-field"><label>出発</label><input type="text" id="skkf-from"></div>
+            <div class="ich2-edit-field"><label>各所の時間(出発|中継|着)</label><input type="text" id="skkf-stimes" placeholder="例 8:00|10:00|13:00"></div>
             <div class="ich2-edit-field s3"><label>現場名</label><input type="text" id="skkf-site"></div>
             <div class="ich2-edit-field fj-f s3"><label>品名<span class="fj-t">→品名・荷姿</span></label><input type="text" id="skkf-item"></div>
             <div class="ich2-edit-field"><label>車両(車格)</label><select id="skkf-vclass" data-skksel="vclass"></select></div>
@@ -6218,7 +6219,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const n = blocks.length;
     blocks.forEach((b, i) => {
       b.site = i === 0 ? (row.site || "") : ""; b.vclass = i === 0 ? (row.vclass || "") : ""; b.item = i === 0 ? (row.item || "") : ""; b.biko = i === 0 ? note : "";
-      b.when = i === n - 1 ? irWhen : (irLoadWhen || irWhen);
+      const tm = String(row.stimes || "").split("|")[i] || "";
+      b.when = i === n - 1 ? irWhen : ((irLoadWhen || irWhen.replace(/　.*$/, "")) + (tm ? "　" + tm : ""));
       b.kubunH = i === n - 1 ? "卸し" : (i === 0 ? (String(blocks[0].client).includes("草加") ? "積込" : "引取") : "");
     });
     return blocks;
@@ -7713,7 +7715,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
         driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || "",
         loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]), loadFull: skkFullDate(r[iLoadDate]), dateFull: skkFullDate(r[iDate]),
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
-        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), driverNote: ex(r, "ドライバーへ"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), iraiSnap: ex(r, "依頼内容"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
+        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), stimes: ex(r, "経由時間"), driverNote: ex(r, "ドライバーへ"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), iraiSnap: ex(r, "依頼内容"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).map(r => { if (!r.site) r.site = skkRouteName(r); return r; }).filter(r => r.site);   // 現場名が空でも、出発・搬入先があれば行き先で名前を補って残す
       // 搬入日が「12/12,13」のような年なしの文字で、積込日に年がある(古い行など)ときは、積込日の年に合わせる
       // (そうしないと2019年の行が今年の12/12として「これから」に出てしまう)
@@ -7808,7 +7810,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
 
   const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
-    "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote","eigyo"];   // statusから後ろは、シートの見出し名で書く追加の項目
+    "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote","eigyo","stimes"];   // statusから後ろは、シートの見出し名で書く追加の項目
 
   // 車両・会社・区分はプルダウン。よく使う順に、これまでの出荷に出てくる値も並べる。「その他」で手入力もできる
   const SKK_SEL_BASE = { vclass: ["2t", "2tﾕﾆｯｸ", "2tﾛﾝｸﾞ", "2tｼｮｰﾄ", "4t", "4t平", "4tﾕﾆｯｸ", "7tﾕﾆｯｸ", "10t", "10t平", "混載"], company: ["富士", "仲", "八洲", "ﾌｼﾞ梱"], kubunH: ["車上渡し", "降ろし方まで", "顧客引取", "横持"] };
@@ -7892,7 +7894,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function skkRouteRow(i, v) {
     const opts = '<option value="">選んでください</option>' + IR_PLACES.map(x => '<option value="' + ich2Esc(x.k) + '"' + (x.k === v ? " selected" : "") + '>' + ich2Esc(x.k) + '</option>').join("") + '<option value="__o">その他(手入力)</option>';
     return '<div data-rr style="display:flex;gap:6px;align-items:center;margin:2px 0;"><b data-rl style="width:52px;"></b><select data-rs style="font:inherit;padding:3px;">' + opts + '</select>' +
-      '<input data-rt placeholder="名前" hidden style="width:160px;font:inherit;padding:3px 6px;border:1px solid var(--color-neutral-400);"><button type="button" class="ts3-btn" data-rx' + (skkRouteMulti ? "" : " hidden") + '>×</button></div>';
+      '<input data-rt placeholder="名前" hidden style="width:160px;font:inherit;padding:3px 6px;border:1px solid var(--color-neutral-400);"><input data-rtm placeholder="時間" style="width:60px;font:inherit;padding:3px 6px;border:1px solid var(--color-neutral-400);"><button type="button" class="ts3-btn" data-rx' + (skkRouteMulti ? "" : " hidden") + '>×</button></div>';
   }
   function skkRouteLabels() {
     const rows = [...document.querySelectorAll("#skkRouteRows [data-rr]")], n = rows.length;
@@ -7912,6 +7914,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (st.some(x => !x.k && !x.name)) { alert("行き先を、すべて選ぶか入れてください"); return; }
     const last = st[st.length - 1], pl = last.k ? irPlace(last.k) : null, set = (id, v) => { document.getElementById("skkf-" + id).value = v; };
     set("site", document.getElementById("skkRouteSite").value.trim());
+    { const tm = rows.map(r => r.querySelector("[data-rtm]").value.trim().normalize("NFKC")); set("stimes", tm.some(Boolean) ? tm.join("|") : ""); if (tm[tm.length - 1]) set("time", tm[tm.length - 1]); }
     set("from", st.slice(0, -1).map(x => x.name).join("→"));
     set("client", pl ? pl.client : last.name); set("addr", pl ? pl.addr : ""); set("tel", pl ? pl.tel : ""); set("tanto", pl ? pl.tanto : "");
     set("kubunH", "横持");   // 現場への出荷ではないので、一覧の出・搬入には写さない
