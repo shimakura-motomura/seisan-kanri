@@ -7714,7 +7714,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
         loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]), loadFull: skkFullDate(r[iLoadDate]), dateFull: skkFullDate(r[iDate]),
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
         irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), driverNote: ex(r, "ドライバーへ"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), iraiSnap: ex(r, "依頼内容"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
-      })).filter(r => r.site);
+      })).map(r => { if (!r.site) r.site = skkRouteName(r); return r; }).filter(r => r.site);   // 現場名が空でも、出発・搬入先があれば行き先で名前を補って残す
       // 搬入日が「12/12,13」のような年なしの文字で、積込日に年がある(古い行など)ときは、積込日の年に合わせる
       // (そうしないと2019年の行が今年の12/12として「これから」に出てしまう)
       rows.slice(1).forEach((r, i) => {
@@ -7964,10 +7964,18 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     skkEditing = null;
   }
 
+  // 「草加→SUS工場→日南」のように、出発欄(→でつなぐ)と搬入先の会社から行き先の名前を作る
+  function skkRouteName(r) {
+    const f = String(r.from || "").trim(), c = String(r.client || "").trim();
+    if (!f && !c) return "";
+    const pl = IR_PLACES.find(x => x.client === c), last = pl ? pl.k : c;
+    return [f, last].filter(Boolean).join("→");
+  }
   function skkSave() {
     const val = id => document.getElementById("skkf-" + id).value.trim();
     const payload = { type: skkEditing ? "updateShukka" : "addShukka" };
     SKK_FIELDS.forEach(k => { payload[k] = val(k); });
+    if (!payload.site) payload.site = skkRouteName(payload);   // 名称が空なら、行き先(草加→SUS工場→日南)を現場名に入れる
     payload.loadDate = skkSaveDate(skkEditing, "loadDate", payload.loadDate); payload.date = skkSaveDate(skkEditing, "date", payload.date);
     if (skkEditing) payload.rowIndex = skkEditing.rowIndex;
     skkCloseModal();
