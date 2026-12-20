@@ -7759,6 +7759,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
         '<td class="r">' + (r.amount ? e(skkYen(r.amount)) : "") + '</td><td>' + e(r.driver) + '</td><td>' + e(r.plate) + '</td><td>' + e(r.phone) + '</td>' +
         '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e([r.irai ? r.irai + " に依頼書" : "", r.reported ? r.reported + " に報告" : ""].filter(Boolean).join(" / ")) + '">' + (r.irai ? (((irSnapOf(r) || {}).fax) ? '<b style="color:#1e7d3a" title="FAX済">✓</b>' : "✓") : "") + (r.reported ? "報" : "") + '</td></tr>';
     }).join("");
+    skkSel.forEach(k => { if (!skkAll.some(r => r.rowIndex === k)) skkSel.delete(k); });   // 消えた行の選択が残らないように
     const n = skkSel.size;
     document.getElementById("skkSelCount").textContent = n ? n + "件を選択中" : "未選択";
     document.getElementById("skkBtnEdit").disabled = n !== 1;
@@ -8034,6 +8035,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (!skkEditing) return;
     if (!confirm("この出荷案件を削除します。よろしいですか?")) return;
     const rowIndex = skkEditing.rowIndex;
+    skkSel.clear();   // 消したあとは行の番号がずれるので、選択もいったん外す
     skkCloseModal();
     bgSave("出荷の削除", async () => {
       const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "deleteShukka", rowIndex }) });
