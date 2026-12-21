@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 18:10</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 18:30</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -877,7 +877,7 @@ function coilExt({Do, t, L, T, mat, P, sa}){
   if(T == null){ r.err = '設計温度がない'; return r; }
   if(T <= cs[0][0]) r.B = Bat(cs[0]);
   else if(T <= cs[cs.length-1][0]){ let q = 1; while(T > cs[q][0]) q++; const b0 = Bat(cs[q-1]), b1 = Bat(cs[q]); r.B = b0 + (b1 - b0) * (T - cs[q-1][0]) / (cs[q][0] - cs[q-1][0]); }
-  else if(mk === 'C1220T-1/2H'){ const b0 = Bat(cs[0]), b1 = Bat(cs[1]), bx = Math.exp(Math.log(b0) + (Math.log(b1) - Math.log(b0)) * (T - cs[0][0]) / (cs[1][0] - cs[0][0])); r.B = Math.min(bx, 57.007); r.BWhy = r.B < bx ? `銅管は図E.10が${cs[1][0]}℃まで。設計温度${T}℃はそれを超えるので、2026年の原本（E37566・E37573・E37588）と同じ B＝57.007 を使う（A が違っても 57.007）` : `銅管は図E.10が${cs[1][0]}℃まで。${cs[0][0]}℃と${cs[1][0]}℃の値から${T}℃を対数で延長（03-1-1と同じ）`; }
+  else if(mk === 'C1220T-1/2H'){ const b0 = Bat(cs[0]), b1 = Bat(cs[1]), bx = Math.exp(Math.log(b0) + (Math.log(b1) - Math.log(b0)) * (T - cs[0][0]) / (cs[1][0] - cs[0][0])); r.B = 57.007; r.BWhy = true ? `銅管は図E.10が${cs[1][0]}℃まで。設計温度${T}℃はそれを超えるので、2026年の原本（E37566・E37573・E37588）と同じ B＝57.007 を使う（A が違っても 57.007）` : `銅管は図E.10が${cs[1][0]}℃まで。${cs[0][0]}℃と${cs[1][0]}℃の値から${T}℃を対数で延長（03-1-1と同じ）`; }
   else { r.err = `設計温度 ${T}℃ が ${mk} の曲線（〜${cs[cs.length-1][0]}℃）を超える`; return r; }
   r.B = Math.round(r.B * 1000) / 1000;
   if(r.DoT >= 10) r.Pa = Math.round(4 * r.B * t / (3 * Do) * 100) / 100;
