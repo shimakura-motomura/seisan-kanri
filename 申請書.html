@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 11:10</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 11:20</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -1294,9 +1294,10 @@ function syncFromCalc(R){
 /* ---------- ステップ2の画面 ---------- */
 const MATS = ['SUS304L','SUS304','SUSF304','SUS304TP-A','SUS316L','SUS444','STPG370-S','SS400','SM400A','SS400ボルト','S25Cボルト','S45Cボルト','SB410','SF440A','SGP-E','S25C','C1220T-1/2H','C1220T-O'];
 const CX_AUTO = ['cx_a_hi','cx_a_src','cx_sh_hi_eta','cx_sh_src_eta','cx_cv_a1','cx_cv_a2','cx_ts_a1','cx_T','cx_co_t1','cx_co_L','cx_sv_h1','cx_sv_gamma','cx_sv_alpha','cx_sf_m','cx_sf_y'];
-const CX_OPT = ['cx_hd2_Do','cx_hd2_t','cx_hd2_mat','cx_sv_kappa','cx_ts_space','cx_ts_layout','cx_ts_nC','cx_author'];
+const CX_OPT = ['cx_cv_in','cx_hd2_Do','cx_hd2_t','cx_hd2_mat','cx_sv_kappa','cx_ts_space','cx_ts_layout','cx_ts_nC','cx_author'];
 function cxBlankHint(k){
   if(CX_AUTO.includes(k)) return '自動';
+  if(k === 'cx_cv_in') return '非該当（SUS板貼りのときだけ）';
   if(CX_OPT.includes(k)) return '使うときだけ';
   if(k === 'cx_sf_C') return CUR.cx_sf_std === '規格外' ? '' : '自動（JISの表）';
   if(k === 'cx_sf_Dg' || k === 'cx_sf_B') return CUR.cx_sf_std === '規格外' ? '' : CUR.cx_sf_face === 'RF' ? '自動（JISの表）' : '使うときだけ';
