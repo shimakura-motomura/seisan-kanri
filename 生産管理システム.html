@@ -3176,12 +3176,13 @@
       return { main: m.slice(1), items: d.slice(1), oks: k.slice(1), roster: t.slice(1).filter(r => r[0]) };
     } catch (e) { return null; }   // シートがまだ無い
   }
-  const HK_KINDS = ["検査日","納期","完成日","製作部署","作業ストップ","その他"];
+  const HK_KINDS = ["検査日","納期","完成日","製作部署","架台の製作部署","作業ストップ","その他"];   // 架台の製作部署は、用紙だけに出す(一覧は書き換えない)
+  const HK_DEPT = ["製作部署", "架台の製作部署"];
   const HK_COL = { "納期": "納期", "検査日": "検完", "完成日": "完成日", "製作部署": "製" };   // 一覧のどの列を書き換えるか(ストップ・その他は書き換えない)
   const HK_NONEW = ["作業ストップ", "その他"];
   let hkTitleDirty = false;
   function hkAutoTitle(kinds) {
-    const d = ["納期", "検査日", "完成日", "製作部署"].filter(k => kinds.includes(k));
+    const d = ["納期", "検査日", "完成日", "製作部署", "架台の製作部署"].filter(k => kinds.includes(k));
     const parts = [];
     if (d.length) parts.push("下記製品、" + d.join("、") + "が変更になります");
     if (kinds.includes("作業ストップ")) parts.push(d.length ? "下記のうち作業ストップの製品は、変更の可能性がありますので作業ストップとしてください" : "下記製品、変更の可能性がありますので作業ストップとしてください");
@@ -3225,14 +3226,14 @@
     const info = tr.querySelector(".hk-info"), old = tr.querySelector(".hk-old"), nv = tr.querySelector(".hk-newv");
     const noNew = HK_NONEW.includes(kind);
     nv.disabled = noNew; if (noNew) nv.value = "";
-    nv.placeholder = noNew ? "(入力なし)" : (kind === "製作部署" ? "例 工藤" : "例 10/20");
+    nv.placeholder = noNew ? "(入力なし)" : (HK_DEPT.includes(kind) ? "例 杉原" : "例 10/20");
     if (!no) { info.textContent = ""; old.textContent = ""; old.dataset.k = ""; hkUpdateTitle(); return; }
     const r = hkLookup(no);
     if (!r) { info.innerHTML = '<span style="color:#c0392b">この製造番号は一覧にありません</span>'; old.textContent = ""; old.dataset.k = ""; hkUpdateTitle(); return; }
     const g = c => { const i = ich2Header.indexOf(c); return i === -1 ? "" : (r[i] || ""); };
     info.textContent = [g("現場名"), g("品名"), g("寸法")].filter(Boolean).join(" / ");
     const c = HK_COL[kind];
-    if (kind === "製作部署") {   // 旧の製作部署は、一覧を先に直したあとでも選べる・書き換えられる(候補は一覧にある製作部署)
+    if (HK_DEPT.includes(kind)) {   // 旧の製作部署は、一覧を先に直したあとでも選べる・書き換えられる(候補は一覧にある製作部署)
       const key = no + "|" + kind;
       if (old.dataset.k !== key) { old.dataset.k = key; old.innerHTML = '<input type="text" class="hk-oldv" list="hkDeptList" style="width:84px" value="' + hkEsc(g(c)) + '" placeholder="旧の部署">'; }
     } else { old.dataset.k = ""; old.textContent = noNew ? "—" : (hkShort(formatDateOnly(g(c))) || "(空)"); }
@@ -3284,6 +3285,7 @@
     if (hasK && hasC) extra.push({ h: "検査日", k: "検査日", t: "new", chg: 1 }, { h: "旧検査日", k: "検査日", t: "old" }, { h: "完成日", k: "完成日", t: "new", chg: 1 }, { h: "旧完成日", k: "完成日", t: "old" });
     else extra.push({ h: "検査/完成日", k: hasC ? "完成日" : "検査日", t: "new", chg: hasK || hasC }, { h: "旧検査/完成日", k: hasC ? "完成日" : "検査日", t: "old" });   // 検査日・完成日の欄は、作業ストップなどでも出す(空欄は手で書く)
     if (kinds.includes("製作部署")) extra.push({ h: "製作部署（旧→新）", k: "製作部署", t: "bu" });
+    if (kinds.includes("架台の製作部署")) extra.push({ h: "架台製作部署（旧→新）", k: "架台の製作部署", t: "bu" });
     if (kinds.includes("納期")) extra.push({ h: "旧納期", k: "納期", t: "old" });
     const baseW = [12, 13, 17, 13, 19], ew = Math.min(14, 26 / Math.max(extra.length, 1)), k = (100 - ew * extra.length) / 74;
     const cols = baseW.map(w => w * k).concat(extra.map(() => ew));
@@ -3377,13 +3379,13 @@
       seen.add(no + "|" + kind);
       let nv = "";
       if (!HK_NONEW.includes(kind)) {
-        nv = kind === "製作部署" ? raw.trim() : ich2TypedDate(raw);
-        if (!nv) { st.textContent = no + " の新しい" + (kind === "製作部署" ? "製作部署" : "日付") + "を入れてください"; return; }
+        nv = HK_DEPT.includes(kind) ? raw.trim() : ich2TypedDate(raw);
+        if (!nv) { st.textContent = no + " の新しい" + (HK_DEPT.includes(kind) ? "製作部署" : "日付") + "を入れてください"; return; }
       }
       const g = c => { const i = ich2Header.indexOf(c); return i === -1 ? "" : (r[i] || ""); };
       const c = HK_COL[kind];
       const oldIn = tr.querySelector(".hk-oldv");
-      const oldVal = c ? (kind === "製作部署" ? (oldIn ? oldIn.value.trim() : String(g(c))) : (formatDateOnly(g(c)) || "")) : "";
+      const oldVal = HK_DEPT.includes(kind) ? (oldIn ? oldIn.value.trim() : (c ? String(g(c)) : "")) : (c ? (formatDateOnly(g(c)) || "") : "");
       items.push({ seizou: no, genba: g("現場名"), hinmei: g("品名"), sunpou: g("寸法"), kind, oldVal, newVal: nv });
     }
     const title = (document.getElementById("hkTitle").value || "").trim();
