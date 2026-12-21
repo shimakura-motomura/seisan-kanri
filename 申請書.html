@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 17:30</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 17:50</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -1448,9 +1448,11 @@ function cxQuestions(){
     Q.push({id:'q_vl_' + v.name, label:`${v.name}の長さ`, q:`容量計算：${esc(v.name)}の長さは <b>${esc(v.L)}mm</b> ですか？（図面の寸法から推定）`, why:String(v.src || ''), cur:String(v.L), input:true, apply:x => { v.L = x; }}); });
   dw.forEach(w => { let m = w.match(/^強め板：図中「(.+?)」を (.+?)（(.+?)）に付けました（幅(\d+)・厚さ(\d+)・材料(.+?)）/);
     if(m){ const nos = m[2].split('・');
-      Q.push({id:'q_pad_' + nos.join(''), label:`強め板 ${m[2]}`, q:`強め板：図中「${esc(m[1])}」を <b>${esc(m[2])}</b>（${esc(m[3])}）に付けますか？（幅${m[4]}・厚さ${m[5]}・材料${esc(m[6])}）`, cur:'付ける', choices:[['付ける','はい、付ける'], ['なし','付けない']], apply:x => { if(x === 'なし') nos.forEach(no => { const z = (d.cx_noz || []).find(y => y.no === no); if(z){ z.te = ''; z.pw = ''; z.pmat = ''; } }); }}); return; }
+      Q.push({id:'q_pad_' + nos.join(''), label:`強め板 ${m[2]}`, q:`強め板：図中「${esc(m[1])}」を <b>${esc(m[2])}</b>（${esc(m[3])}）に付けますか？（幅${m[4]}・厚さ${m[5]}・材料${esc(m[6])}）`, cur:'付ける', choices:[['付ける','付ける'], ['なし','付けない']], apply:x => { if(x === 'なし') nos.forEach(no => { const z = (d.cx_noz || []).find(y => y.no === no); if(z){ z.te = ''; z.pw = ''; z.pmat = ''; } }); }}); return; }
+    m = w.match(/^平面座（RF）のガスケット座の外径：表の値 φ(\d+(?:\.\d+)?) が詳細図に見つかりません（図面の値：(.+?)）/);
+    if(m){ Q.push({id:'q_gasket', label:'ガスケット座の外径', q:`平面座（RF）のガスケット座の外径は <b>φ${m[1]}</b> でよいですか？（図面の詳細図には ${esc(m[2])} が書いてあります）`, why:'呼び径と規格の表（JIS B 2220）から決めた値です。図面と違うときは、システムの表と合わないので、そのまま報告してください', cur:'はい', choices:[['はい','φ'+m[1]+' でよい']], apply:x => {}}); return; }
     m = w.match(/^強め板：(N-\d+)（(.+?)）は(.+?)に付いていて (N-\d+)（(.+?)）と取付け位置が違うので/);
-    if(m) Q.push({id:'q_padx_' + m[1], label:`強め板 ${m[1]}`, q:`強め板：${esc(m[1])}（${esc(m[2])}）は${esc(m[3])}に付いていて、${esc(m[4])}（${esc(m[5])}）と取付け位置が違うので、<b>強め板なし</b>で計算します。よいですか？`, why:'違うときは、3 数値確認のノズル表の「強め厚・強め幅・強め材料」に入れてください', cur:'はい', choices:[['はい','はい、強め板なし']], apply:x => {}}); });
+    if(m) Q.push({id:'q_padx_' + m[1], label:`強め板 ${m[1]}`, q:`強め板：${esc(m[1])}（${esc(m[2])}）は${esc(m[3])}に付いていて、${esc(m[4])}（${esc(m[5])}）と取付け位置が違うので、<b>強め板なし</b>で計算します。よいですか？`, why:'違うときは、3 数値確認のノズル表の「強め厚・強め幅・強め材料」に入れてください', cur:'はい', choices:[['はい','強め板なし']], apply:x => {}}); });
   { const w = dw.find(w => /^熱源が高温水なので/.test(w)); if(w && !blank(d.cx_T)) Q.push({id:'q_hotT', label:'熱源側の設計温度', q:`熱源が高温水です。熱源側の設計温度は <b>${esc(d.cx_T)}℃</b> ですか？（仕様欄の入口温度）`, why:w, cur:String(d.cx_T), input:true, apply:x => { d.cx_T = x; }}); }
   dw.forEach(w => { const m = w.match(/^(N-\d+)（(.+?)）のネック厚さは、ノズル表の「Sch(\S+?)」から ([\d.]+)mm/); if(!m) return; const z = (d.cx_noz || []).find(y => y.no === m[1]); if(!z) return;
     Q.push({id:'q_neck_' + m[1], label:`${m[1]} のネック厚さ`, q:`${esc(m[1])}（${esc(m[2])}）のネック厚さは <b>${esc(z.t)}mm</b> ですか？（ノズル表の Sch${esc(m[3])}）`, why:w, cur:String(z.t), input:true, apply:x => { z.t = x; }}); });
@@ -1778,7 +1780,7 @@ function cxConfirmList(R){
   // 決め事（図面に書いていないので決まりどおりにしたこと）は1行にまとめて、チェックは1回（2026-12-14）。図面から読んで判断したことは1行ずつ
   const kime = [];
   ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので|の取付け位置（胴か鏡か）を図面で確かめてください|は鏡に付いていると図面から判断しました/.test(w)).forEach(w => {
-    if(/^強め板：|^ふた板の材料|^ふた板は SUS.*(の埋込み|板貼り)|^熱源が高温水なので|のネック厚さは、ノズル表の「Sch|^容量計算：ノズルの長さを図面の寸法から推定|本体フランジのボルト材料が図面に書いてない|継目無（-S）か溶接（-A）かが図面にない/.test(w)) return;   // 質問（はい／違う→値）で聞く
+    if(/^強め板：|^平面座（RF）のガスケット座の外径|^ふた板の材料|^ふた板は SUS.*(の埋込み|板貼り)|^熱源が高温水なので|のネック厚さは、ノズル表の「Sch|^容量計算：ノズルの長さを図面の寸法から推定|本体フランジのボルト材料が図面に書いてない|継目無（-S）か溶接（-A）かが図面にない/.test(w)) return;   // 質問（はい／違う→値）で聞く
     if(KIME_RE.test(w)) kime.push(w.replace(/\s*図面で確かめてください。?/g, '').trim()); else L.push({lv:2, tag:'図面', msg:w}); });
   if(kime.length) L.push({lv:5, tag:'決め事', msg:'図面に書いていないので、決まりどおりにしたこと：' + kime.join(' ／ '), items:kime});
   (R.err || []).filter(w => !/^安全弁：弁のメーカー・型式と流出面積S/.test(w)).forEach(w => /^コイルの外圧：支持間隔 L が空/.test(w) ? (CUR.cx_dxf && CUR.cx_dxf.got ? L.push({lv:3, tag:'入力', lIn:true, msg:'DXFを読みましたが、コイルの長さ L が図面から出せませんでした。図面を見て、ストレート部（図面の寸法）だけ入れてください。最外Rは管板の段から計算済みです。L の計算はシステムがします。'}) : L.push({lv:3, tag:'DXF', msg:'DXFが読み込まれていません。コイルの長さ L はDXFから自動で計算します。「1 基本情報」に戻って、DXFを読み込み直してください。'})) : L.push({lv:3, tag:'計算', msg:w}));   // 安全弁の型式・Sは図面と見比べる項目ではないので、図面確認には出さない（数値確認の計算結果に出る）
