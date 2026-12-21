@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 16:30</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 17:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -3479,11 +3479,26 @@ async function vecSheet(el, doc, PG, M, F, opt){
   };
   const all = [el, ...el.querySelectorAll('*')];
   const figs = [];
+  for(const e of all){ const cs = getComputedStyle(e); if(cs.display === 'none' || cs.visibility === 'hidden') continue; const r = e.getBoundingClientRect(); if(r.width === 0 && r.height === 0) continue; if(/^(IMG|CANVAS|svg)$/i.test(e.tagName)) figs.push([e, r]); }
+  // 図は先に貼る（あとから文字と線を重ねる。図の白い地が文字を隠さないように）
+  for(const [e, r] of figs){
+    try{
+      let url;
+      if(/^svg$/i.test(e.tagName)){   // 図（SVG）：そのまま画像にする（ロゴ・飾りの線など）
+        const cl = e.cloneNode(true); cl.setAttribute('width', r.width); cl.setAttribute('height', r.height); if(!cl.getAttribute('xmlns')) cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        const img = new Image(); await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(cl)); });
+        const cv = document.createElement('canvas'); cv.width = Math.round(r.width * 3); cv.height = Math.round(r.height * 3); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); url = cv.toDataURL('image/png');
+      } else url = (await html2canvas(e, {scale:3, backgroundColor:null})).toDataURL('image/png');
+      const png = await doc.embedPng(url);
+      page.drawImage(png, {x:X(r.left), y:Y(r.bottom), width:r.width * sc, height:r.height * sc});
+    }catch(_){}
+  }
+
   for(const e of all){
     const cs = getComputedStyle(e); if(cs.display === 'none' || cs.visibility === 'hidden') continue;
     const r = e.getBoundingClientRect(); if(r.width === 0 && r.height === 0) continue;
     const tag = e.tagName;
-    if(tag === 'IMG' || tag === 'CANVAS' || tag === 'svg' || tag === 'SVG'){ figs.push([e, r]); continue; }
+    if(tag === 'IMG' || tag === 'CANVAS' || tag === 'svg' || tag === 'SVG') continue;
     if(e !== el){
       const bg = rgb(cs.backgroundColor);
       if(bg && bg.a > 0.05 && !(bg.r > 0.98 && bg.g > 0.98 && bg.b > 0.98)) page.drawRectangle({x:X(r.left), y:Y(r.bottom), width:r.width * sc, height:r.height * sc, color:col(bg), opacity:bg.a});
@@ -3491,8 +3506,8 @@ async function vecSheet(el, doc, PG, M, F, opt){
       for(const [s, x1, y1, x2, y2, nx, ny] of sides){
         const st = cs['border' + s + 'Style'], w = parseFloat(cs['border' + s + 'Width']) || 0; if(st === 'none' || st === 'hidden' || w <= 0) continue;
         const c = rgb(cs['border' + s + 'Color']) || {r:0, g:0, b:0};
-        // 線の太さは3段階にそろえる（細1px＝0.8、中2px＝1.4、太3px以上＝2.0）。二重線も1本の線にする（原本は同じ場所でも細い線・太い線・二重線がまちまちで、そのまま描くとガタガタに見えるため）
-        const we = w <= 1.5 ? 0.8 : w <= 2.5 ? 1.4 : 2.0;
+        // 線の太さは2段階にそろえる（細1px＝0.8、2px以上＝1.3）。二重線も1本の線にする（原本は同じ場所でも細い線・太い線・二重線がまちまちで、そのまま描くとガタガタに見えるため）
+        const we = w <= 1.5 ? 0.8 : 1.3;
         bline(x1 + nx * we * 0.5, y1 + ny * we * 0.5, x2 + nx * we * 0.5, y2 + ny * we * 0.5, we, c);
       }
     }
@@ -3506,26 +3521,15 @@ async function vecSheet(el, doc, PG, M, F, opt){
         const ch = s[k]; if(/\s/.test(ch)) continue;
         rg.setStart(n, k); rg.setEnd(n, k + 1); const q = rg.getClientRects()[0]; if(!q || (q.width === 0 && q.height === 0)) continue;
         let gw = 0; try{ gw = font.widthOfTextAtSize(ch, fs * sc); }catch(_){ continue; }
-        const x = X(q.left) + (q.width * sc - gw) / 2, y = Y(q.top + q.height / 2) - 0.36 * fs * sc;
+        let x = X(q.left) + (q.width * sc - gw) / 2; const narrow = q.width * sc < gw * 0.85;   // 画面の字（幅の細い字）より日本語フォントの括弧が広いとき、線や隣の字にぶつからないよう、字の絵の側に寄せる
+        if(narrow && /[（〔［｛「『【《〈(]/.test(ch)) x = X(q.right) - gw; else if(narrow && /[）〕］｝」』】》〉、。，．)]/.test(ch)) x = X(q.left);
+        const y = Y(q.top + q.height / 2) - 0.36 * fs * sc;
         try{ page.drawText(ch, {x, y, size:fs * sc, font, color:col(c)}); if(bold) page.drawText(ch, {x:x + 0.3 * sc, y, size:fs * sc, font, color:col(c)}); }catch(_){}
       }
       if(/underline/.test(cs.textDecorationLine)){ rg.selectNodeContents(n); for(const q of rg.getClientRects()) line(q.left, q.bottom - 1, q.right, q.bottom - 1, Math.max(fs / 16, 0.7), c); }
     }
   }
   flushSegs();
-  // 図は画像で貼る
-  for(const [e, r] of figs){
-    try{
-      let url;
-      if(/^svg$/i.test(e.tagName)){   // 図（SVG）：そのまま画像にする（ロゴ・飾りの線など）
-        const cl = e.cloneNode(true); cl.setAttribute('width', r.width); cl.setAttribute('height', r.height); if(!cl.getAttribute('xmlns')) cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-        const img = new Image(); await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(cl)); });
-        const cv = document.createElement('canvas'); cv.width = Math.round(r.width * 3); cv.height = Math.round(r.height * 3); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); url = cv.toDataURL('image/png');
-      } else url = (await html2canvas(e, {scale:3, backgroundColor:null})).toDataURL('image/png');
-      const png = await doc.embedPng(url);
-      page.drawImage(png, {x:X(r.left), y:Y(r.bottom), width:r.width * sc, height:r.height * sc});
-    }catch(_){}
-  }
   return page;
 }
 
