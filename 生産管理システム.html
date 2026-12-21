@@ -1985,6 +1985,7 @@
         <div class="ich2-edit-foot">
           <span class="ich2-edit-status" id="hsStatus" style="margin-right:auto;"></span>
           <button type="button" class="ich2-edit-cancel" id="hsCloseBtn">閉じる</button>
+          <button type="button" class="ich2-edit-cancel" id="hsDelBtn" disabled style="margin-right:auto;">この書類を削除</button>
           <button type="button" class="ich2-edit-save" id="hsPrintBtn" disabled>印刷・PDF</button>
         </div>
       </div>
@@ -6303,7 +6304,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("hsCount").textContent = "読み込み中...";
     try {
       const [rows] = await ich2FetchSheetsRanges(["送付履歴!A2:H"]);
-      hsRows = (rows || []).map((r, i) => ({ id: String(r[0] || ""), at: String(r[1] || ""), kind: String(r[2] || ""), site: String(r[3] || ""), date: String(r[4] || ""), to: String(r[5] || ""), fname: String(r[6] || ""), fax: String(r[7] || ""), row: i + 2 })).filter(r => r.id);
+      hsRows = (rows || []).map((r, i) => ({ id: String(r[0] || ""), at: String(r[1] || ""), kind: String(r[2] || ""), site: String(r[3] || ""), date: String(r[4] || ""), to: String(r[5] || ""), fname: String(r[6] || ""), fax: String(r[7] || ""), row: i + 2 })).filter(r => r.id).filter((r, i, arr) => arr.findIndex(x => x.id === r.id) === i);   // 同じ書類が二重に保存されていたら1件にまとめる
     } catch (e) { hsRows = []; }
     hsRender();
   }
@@ -6322,6 +6323,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function hsShowPrev(html) {
     const fr = document.getElementById("hsPrev"), wrap = document.getElementById("hsPrevWrap");
     document.getElementById("hsPrintBtn").disabled = !html;
+    document.getElementById("hsDelBtn").disabled = !hsCur;
     if (!html) { fr.style.display = "none"; document.getElementById("hsPrevMsg").style.display = ""; return; }
     document.getElementById("hsPrevMsg").style.display = "none";
     fr.style.display = ""; fr.srcdoc = html;
@@ -6344,6 +6346,16 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("hsTbody").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-id]"); if (tr) hsPick(tr.dataset.id); });
     document.getElementById("hsCloseBtn").addEventListener("click", () => { document.getElementById("hsOverlay").hidden = true; });
     document.getElementById("hsPrintBtn").addEventListener("click", () => { if (hsCur && hsCur.html) pfPrintDoc(hsCur.html); });
+    document.getElementById("hsDelBtn").addEventListener("click", () => {
+      const r = hsCur; if (!r) return;
+      if (!confirm("この書類を履歴から削除します。元に戻せません。\n\n" + r.at + "  " + r.kind + "  " + r.site + "  " + r.date + "\n\nよろしいですか？")) return;
+      hsRows = hsRows.filter(x => x.id !== r.id); hsLocal = hsLocal.filter(x => x.id !== r.id);
+      hsCur = null; hsShowPrev(null); hsRender();
+      bgSave("送付履歴の削除", async () => {
+        const res = await (await gasPostRetry({ type: "deleteHistory", id: r.id })).json();
+        if (!res || res.result !== "success") throw new Error((res && res.message) || "削除できませんでした");
+      });
+    });
   })();
 
   function irOpen(row) {
