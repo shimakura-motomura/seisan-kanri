@@ -1604,6 +1604,7 @@
       <div class="ts3-bargrp" id="tsBarKs" hidden style="flex:0 0 auto;">
         <span id="tsKsCnt" style="color:#fff;font-size:12px;white-space:nowrap;">小柴 未選択</span>
         <button type="button" class="ich2-selbar-primary" id="tsBtnKs" title="酸洗・研磨でチェックした行をまとめて、小柴の納品書と請求書を作る">小柴</button>
+        <button type="button" class="ich2-selbar-primary" id="tsBtnKanai" title="酸洗・研磨の未完の分を、金井さんに渡すリストにして印刷する(履歴に残る)">金井さん用</button>
       </div>
       <div class="ts3-bargrp" id="tsBarSub" hidden>
         <b class="ts3-barlbl" id="tsBarLbl2">研磨</b>
@@ -1964,13 +1965,14 @@
         <div class="ich2-edit-head"><span class="ttl">送付履歴</span><span class="sub">送った書類を、送ったときのまま見られます。印刷・PDFにもできます</span></div>
         <div class="ich2-edit-body" style="flex-direction:row;gap:14px;align-items:flex-start;">
           <div style="width:560px;flex:none;">
+            <div id="hsTabs" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;"></div>
             <div style="display:flex;gap:8px;margin-bottom:8px;">
               <input type="text" id="hsSearch" placeholder="現場名・宛先・日付で探す" style="flex:1;height:32px;padding:0 8px;font-size:13px;border:1px solid var(--color-divider);">
               <span class="ts3-count-label" id="hsCount" style="align-self:center;"></span>
             </div>
             <div style="height:56vh;overflow:auto;border:1px solid var(--color-divider);background:#fff;">
               <table class="kt-tbl" style="min-width:0;">
-                <colgroup><col style="width:26px"><col style="width:92px"><col style="width:52px"><col style="width:160px"><col style="width:56px"><col style="width:120px"><col style="width:60px"></colgroup>
+                <colgroup><col style="width:26px"><col style="width:84px"><col style="width:86px"><col style="width:148px"><col style="width:44px"><col style="width:104px"><col style="width:44px"></colgroup>
                 <thead><tr><th><input type="checkbox" id="hsChkAll" title="いま出ている書類を、全部チェック"></th><th>作成</th><th>種類</th><th>現場名</th><th>日付</th><th>宛先</th><th>FAX</th></tr></thead>
                 <tbody id="hsTbody"></tbody>
               </table>
@@ -6280,9 +6282,63 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const b = Object.assign({ site: "", when: irWhen, vclass: "", item: "", biko: "" }, pr.B);
     irRenderBlocks([a, b], key === "omBoth" ? "⇄" : "→");
   }
+  // ================= 金井さんに渡す「酸洗・研磨リスト」(未完の分を、A4横1枚に) =================
+  async function kanaiHtml() {
+    const e = ich2Esc, md = v => { const d = tsCalDate(String(v == null ? "" : v).trim()); return d ? d.m + "/" + d.d : String(v == null ? "" : v).trim(); };
+    const heads = ["", "製造番号", "納期", "現場名", "品名", "寸法", "完成", "区", "製作", "vol", "材質", "価格", "予定", "納品", "社名", "備考"];
+    const widths = [2.2, 7, 4, 11.5, 8.8, 14, 4, 2.4, 4.4, 2.8, 5, 5.2, 4, 4, 5.2, 15.5];
+    const secs = [];
+    for (const key of ["酸洗", "研磨"]) {
+      const tab = TOSOU_TABS.find(t => t.key === key);
+      const list = (await tsFetchRows(tab)).list.filter(o => !tsIsDone(o));
+      list.sort((a, b) => (tsDateVal(a.get("納期")) - tsDateVal(b.get("納期"))) || String(a.get("製造番号")).localeCompare(String(b.get("製造番号")), "ja", { numeric: true }) || a.rowIndex - b.rowIndex);
+      secs.push({ key, list });
+    }
+    const n = secs.reduce((t, x) => t + x.list.length, 0);
+    const rh = Math.max(3.2, Math.min(5.2, 162 / (n + 2) - 0.3));   // 行の高さ(mm)。件数が多いほど詰めて、1枚に収める
+    const fs = Math.max(6.5, Math.min(8.5, rh * 1.75));
+    const price = v => { const t = String(v == null ? "" : v).trim(); if (!/^[¥￥\s]*[\d,]+(\.\d+)?\s*円?$/.test(t)) return t; return Number(t.replace(/[^0-9.]/g, "")).toLocaleString(); };
+    const table = sec => '<h2>' + sec.key + '</h2><table><colgroup>' + widths.map(w => '<col style="width:' + w + '%">').join("") + '</colgroup><tr>' + heads.map(h => '<th>' + h + '</th>').join("") + '</tr>' +
+      (sec.list.map((o, i) => {
+        const prod = tsProductMap[o.get("製造番号")] || {};
+        const c = [i + 1, o.get("製造番号"), md(o.get("納期")), o.get("現場名"), o.get("品名"), o.get("寸法"), md(prod.juken || ""), prod.ku || "", ich2SeisakuLabel(prod.seisaku || ""), o.get("vol"), o.get("材質"), price(o.get("価格")), md(o.get("搬入予定")), md(o.get("完成納品")), o.get("業者"), o.get("備考")];
+        return '<tr>' + c.map((v, k) => '<td class="' + (k === 11 ? "r" : ([3, 4, 5, 15].includes(k) ? "" : "c")) + '">' + e(String(v == null ? "" : v)) + '</td>').join("") + '</tr>';
+      }).join("") || '<tr><td colspan="' + heads.length + '" class="c">ありません</td></tr>') + '</table>';
+    const t = new Date(), ymd = t.getFullYear() + "/" + (t.getMonth() + 1) + "/" + t.getDate();
+    const title = "酸洗研磨リスト" + String(t.getFullYear()).slice(2) + String(t.getMonth() + 1).padStart(2, "0") + String(t.getDate()).padStart(2, "0");
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=block"><title>' + title + '</title><style>' +
+      '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;padding:7mm 8mm}' +
+      '.hd{display:flex;justify-content:space-between;align-items:flex-end;font-size:11pt}.hd .r{text-align:right;line-height:1.5}h2{font-size:10.5pt;margin:2mm 0 1mm}' +
+      'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;padding:0 2px;font-size:' + fs.toFixed(1) + 'pt;height:' + rh.toFixed(2) + 'mm;line-height:1.1;white-space:nowrap;overflow:hidden}' +
+      'th{background:#d9d9d9;font-weight:700}td.c{text-align:center}td.r{text-align:right}tr{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '</style></head><body><div class="hd"><div>金井様→酸洗、研磨リスト更新いたしました。ご確認よろしくお願いいたします。</div><div class="r">' + ymd + '<br>業務課</div></div>' +
+      secs.map(table).join("") + '</body></html>';
+    return { html, title, count: n, date: (t.getMonth() + 1) + "/" + t.getDate(), detail: secs.map(x => x.key + " " + x.list.length + "件").join("・") };
+  }
+  async function kanaiPrint() {
+    const btn = document.getElementById("tsBtnKanai"); if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const k = await kanaiHtml();
+      if (!k.count) { alert("未完の酸洗・研磨がありません"); return; }
+      hsAdd("金井リスト", { site: k.detail, date: k.date, to: "金井様" }, k.html, k.title);   // 送付履歴に残す
+      pfPrintDoc(k.html);
+    } catch (err) { alert("リストを作れませんでした: " + err.message); }
+    finally { btn.disabled = false; }
+  }
+  document.getElementById("tsBtnKanai").addEventListener("click", kanaiPrint);
+
   // ================= 送付履歴(送った書類を、送ったときの中身のまま残す。PCにPDFを残さなくても出し直せる) =================
   // スプレッドシートの「送付履歴」シート: ID | 日時 | 種類 | 現場名 | 搬入日 | 宛先 | ファイル名 | FAX | 内容(印刷した書類そのもの)
-  let hsRows = [], hsLocal = [], hsCur = null, hsChk = new Set(), hsLastChk = null;
+  let hsRows = [], hsLocal = [], hsCur = null, hsChk = new Set(), hsLastChk = null, hsKind = "";
+  // 書類の種類ごとのタブ(並び順と、画面に出す名前)
+  const HS_KINDS = [["依頼書","依頼書"],["注文書","注文書"],["納品書","納品書"],["小柴納品","小柴納品書"],["金井リスト","金井リスト"]];
+  function hsKindName(k) { const f = HS_KINDS.find(x => x[0] === k); return f ? f[1] : k; }
+  function hsRenderTabs() {
+    const all = hsAll(), kinds = HS_KINDS.map(x => x[0]);
+    all.forEach(r => { if (r.kind && !kinds.includes(r.kind)) kinds.push(r.kind); });
+    document.getElementById("hsTabs").innerHTML = [""].concat(kinds).map(k => '<button type="button" data-kind="' + ich2Esc(k) + '" style="height:28px;padding:0 9px;font-size:12px;cursor:pointer;border:1px solid var(--color-divider);' + (k === hsKind ? 'background:#e8482f;color:#fff;font-weight:700;' : 'background:#fff;') + '">' + ich2Esc(k ? hsKindName(k) : "すべて") + " " + (k ? all.filter(r => r.kind === k).length : all.length) + '</button>').join("");
+  }
   function hsNow() { const d = new Date(); return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); }
   // 書類を印刷したときに呼ぶ。IDを返す(FAX済を付けるときに使う)
   function hsAdd(kind, meta, html, fname) {
@@ -6322,7 +6378,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const ov = document.getElementById("hsOverlay");
     if (ov.parentNode !== document.body) document.body.appendChild(ov);
     document.getElementById("hsSearch").value = q || "";
-    hsCur = null; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null);
+    hsCur = null; hsKind = ""; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null);
     ov.hidden = false;
     document.getElementById("hsCount").textContent = "読み込み中...";
     try {
@@ -6337,11 +6393,12 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   function hsRender() {
     const q = document.getElementById("hsSearch").value.trim().normalize("NFKC").toLowerCase();
-    const list = hsAll().filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind).normalize("NFKC").toLowerCase().includes(q));
+    hsRenderTabs();
+    const list = hsAll().filter(r => !hsKind || r.kind === hsKind).filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind).normalize("NFKC").toLowerCase().includes(q));
     const e = ich2Esc;
     document.getElementById("hsCount").textContent = list.length + "件";
     hsLastChk = null;
-    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td>' + e(r.kind) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td>' + e(r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
+    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td title="' + e(hsKindName(r.kind)) + '">' + e(hsKindName(r.kind)) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td>' + e(r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
       '<tr><td colspan="6" style="text-align:center;color:#888;height:50px;">' + (hsRows.length || hsLocal.length ? "見つかりません" : "まだ履歴はありません(これから印刷した書類が残ります)") + '</td></tr>';
   }
   function hsDelLabel() {   // 削除ボタンの表示:チェックがあればその件数、なければ見ている1件
@@ -6372,6 +6429,10 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   (function () {
     document.getElementById("hsSearch").addEventListener("input", hsRender);
+    document.getElementById("hsTabs").addEventListener("click", ev => {   // 種類を替えたら、チェックは外す(見えない書類を消さないように)
+      const b = ev.target.closest("button[data-kind]"); if (!b) return;
+      hsKind = b.dataset.kind; hsCur = null; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null); hsRender();
+    });
     document.getElementById("hsTbody").addEventListener("click", ev => { if (ev.target.classList && ev.target.classList.contains("hs-chk")) {
         const cs = [...document.querySelectorAll("#hsTbody .hs-chk")], me = ev.target, on = me.checked;
         if (ev.shiftKey && hsLastChk && hsLastChk !== me && cs.includes(hsLastChk)) {   // シフトを押しながら:前に押したところから、ここまでをまとめて同じ状態にする
