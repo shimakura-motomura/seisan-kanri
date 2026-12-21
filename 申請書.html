@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 18:30</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 19:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -2035,20 +2035,24 @@ function calcBookPages(R){
     items.push({head:'本体胴', basis:x.basis || '外径', mat:x.mat, P:x.P, Di:x.basis === '内径' ? x.Di : Math.round((x.Do - 2 * x.t + 2 * x.a) * 10) / 10, Do:x.Do, T:R.T[s], sa:x.sa,
       joint:x.sj ? (/使用$/.test(x.sj.joint) ? x.sj.joint.replace(/使用$/, '\n使用') : x.sj.joint) : '突合せ両側', rt:rt === '－' ? '-' : rt, eta:x.eta, a:x.a, tc:x.tc, t:x.t, ok:x.ok});
     R.nozCols.filter(c => c.s === s).forEach(c => items.push({head:'ノズル', label:c.label, A:+c.n.A, basis:'外径', mat:c.n.mat, P:R.P[s], Di:Math.round((c.Do - 2 * c.t + 2 * c.a) * 10) / 10, Do:c.Do, T:R.T[s], sa:c.sa, joint:pipeJoint(c.n.mat), rt:'-', eta:1, a:c.a, tc:c.tc, t:c.t, ok:c.ok}));
-    for(let i = 0; i < items.length; i += 2){
+    // 原本どおり：上の表に本体胴、下の表にノズルを横に並べる（1つの表に最大4列：O・T・Y・AD）。ノズルが4つを超えたら次のページの上下に続ける
+    const GC = ['O', 'T', 'Y', 'AD'], GU = ['S', 'X', 'AC', 'AH'], pagesN = [];
+    pagesN.push({up:[items[0]], lo:items.slice(1, 5)});
+    for(let k = 5; k < items.length; k += 8) pagesN.push({up:items.slice(k, k + 4), lo:items.slice(k + 4, k + 8)});
+    pagesN.forEach(pg => {
       const v = {F6:jis.shell};
-      [[items[i], 13], [items[i + 1], 37]].forEach(([it, r0]) => {
-        const o = r0 - 13, put = (row, val) => { v['O' + (row + o)] = val; };
-        if(!it){ if(r0 === 37) v.O37 = ''; return; }
-        // 上の表（O13:S15 は1つのセル）にノズルを入れるときは「ノズル／N-3,4／80 A」を3行で書く
+      [[pg.up, 13], [pg.lo, 37]].forEach(([arr, r0]) => arr.forEach((it, g) => {
+        const o = r0 - 13, put = (row, val) => { v[GC[g] + (row + o)] = val; };
+        // 上の表（13〜15行は1つのセル）にノズルを入れるときは「ノズル／N-3,4／80 A」を3行で書く
         if(r0 === 13) put(13, it.head === 'ノズル' ? `ノズル\n${it.label}\n${it.A}　A` : it.head);
-        else { put(13, it.head); put(14, it.label); put(15, it.A); v.S39 = 'A'; }
+        else { put(13, it.head); put(14, it.label); put(15, it.A); v[GU[g] + 39] = 'A'; }
         put(16, it.basis); put(17, it.mat); put(18, it.P); put(19, it.Di); put(20, it.Do); put(21, it.T); put(22, it.sa); put(24, it.joint); put(26, it.rt); put(27, it.eta);
         put(28, 0.385 * it.sa * (it.basis === '外径' ? 1 : it.eta));   // 外径基準（管）は許容応力の欄が σaη なので η を掛けない（原本：SGP-E 62 → 23.87）
         put(29, it.a); put(30, it.tc); put(32, it.t); put(34, okng(it.ok));
-      });
+      }));
+      if(!pg.lo.length) v.O37 = '';
       add(s === 'hi' ? '胴(被加熱)' : '胴(熱源)', v);
-    }
+    });
   });
   // 鏡板
   [[R.head, '熱源側'], [R.head2, '被加熱側']].forEach(([h, lab]) => { if(!h) return;
