@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 11:20</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 12:20</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -3454,6 +3454,22 @@ async function vecSheet(el, doc, PG, M, F, opt){
   const rgb = c => { const m = String(c).match(/rgba?\(([^)]+)\)/); if(!m) return null; const p = m[1].split(',').map(s => parseFloat(s)); return {r:p[0] / 255, g:p[1] / 255, b:p[2] / 255, a:p.length > 3 ? p[3] : 1}; };
   const col = c => PDFLib.rgb(c.r, c.g, c.b);
   const line = (x1, y1, x2, y2, w, c) => page.drawLine({start:{x:X(x1), y:Y(y1)}, end:{x:X(x2), y:Y(y2)}, thickness:Math.max(w * sc, 0.25), color:col(c)});
+  // 罫線：隣り合うセルが同じ線を2回描くと太く見えるので、いったんためて、重なる線は1本にまとめて描く
+  const segs = [];
+  const bline = (x1, y1, x2, y2, w, c) => { if(Math.abs(x1 - x2) < 0.01) segs.push({v:1, p:x1, a:Math.min(y1, y2), b:Math.max(y1, y2), w, c}); else if(Math.abs(y1 - y2) < 0.01) segs.push({v:0, p:y1, a:Math.min(x1, x2), b:Math.max(x1, x2), w, c}); else line(x1, y1, x2, y2, w, c); };
+  const flushSegs = () => {
+    for(const vert of [0, 1]){
+      const L = segs.filter(q => q.v === vert).sort((p, q) => p.p - q.p), used = new Set();
+      for(let i = 0; i < L.length; i++){ if(used.has(i)) continue;
+        const cl = [i]; used.add(i); for(let j = i + 1; j < L.length; j++){ if(L[j].p - L[i].p > 1.6) break; if(!used.has(j)){ cl.push(j); used.add(j); } }
+        const G = cl.map(k => L[k]), bp = [...new Set(G.flatMap(q => [q.a, q.b]))].sort((p, q) => p - q);
+        let run = null;
+        const emit = () => { if(run){ const q = run; vert ? line(q.p, q.a, q.p, q.b, q.w, q.c) : line(q.a, q.p, q.b, q.p, q.w, q.c); run = null; } };
+        for(let k = 0; k < bp.length - 1; k++){ const m = (bp[k] + bp[k + 1]) / 2, cov = G.filter(q => q.a <= m && q.b >= m); if(!cov.length){ emit(); continue; }
+          const top = cov.reduce((p, q) => q.w > p.w ? q : p), pos = cov.reduce((t, q) => t + q.p, 0) / cov.length;
+          if(run && Math.abs(run.w - top.w) < 0.01 && Math.abs(run.p - pos) < 0.2 && Math.abs(run.b - bp[k]) < 0.01) run.b = bp[k + 1]; else { emit(); run = {p:pos, a:bp[k], b:bp[k + 1], w:top.w, c:top.c}; } }
+        emit(); } }
+  };
   const all = [el, ...el.querySelectorAll('*')];
   const figs = [];
   for(const e of all){
@@ -3468,8 +3484,9 @@ async function vecSheet(el, doc, PG, M, F, opt){
       for(const [s, x1, y1, x2, y2, nx, ny] of sides){
         const st = cs['border' + s + 'Style'], w = parseFloat(cs['border' + s + 'Width']) || 0; if(st === 'none' || st === 'hidden' || w <= 0) continue;
         const c = rgb(cs['border' + s + 'Color']) || {r:0, g:0, b:0};
-        if(st === 'double'){ const t = w / 3; line(x1 + nx * t * 0.5, y1 + ny * t * 0.5, x2 + nx * t * 0.5, y2 + ny * t * 0.5, t, c); line(x1 + nx * t * 2.5, y1 + ny * t * 2.5, x2 + nx * t * 2.5, y2 + ny * t * 2.5, t, c); }
-        else line(x1 + nx * w * 0.5, y1 + ny * w * 0.5, x2 + nx * w * 0.5, y2 + ny * w * 0.5, w, c);
+        // 線の太さは3段階にそろえる（細1px＝0.8、中2px＝1.4、太3px以上＝2.0）。二重線も1本の線にする（原本は同じ場所でも細い線・太い線・二重線がまちまちで、そのまま描くとガタガタに見えるため）
+        const we = w <= 1.5 ? 0.8 : w <= 2.5 ? 1.4 : 2.0;
+        bline(x1 + nx * we * 0.5, y1 + ny * we * 0.5, x2 + nx * we * 0.5, y2 + ny * we * 0.5, we, c);
       }
     }
     // 文字（この要素の直下の文字だけ）
@@ -3488,6 +3505,7 @@ async function vecSheet(el, doc, PG, M, F, opt){
       if(/underline/.test(cs.textDecorationLine)){ rg.selectNodeContents(n); for(const q of rg.getClientRects()) line(q.left, q.bottom - 1, q.right, q.bottom - 1, Math.max(fs / 16, 0.7), c); }
     }
   }
+  flushSegs();
   // 図は画像で貼る
   for(const [e, r] of figs){
     try{
