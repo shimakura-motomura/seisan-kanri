@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 17:50</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 18:10</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -2164,6 +2164,8 @@ function calcBookHtml(pg){
     tpl.content.querySelectorAll('svg [data-a1]').forEach(e => { const row = +e.dataset.a1.split(',')[2] + r1 - 1; if(hs.has(row)) e.remove(); });
     const cn = a => a.replace(/\d+/g, '').split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
     tpl.content.querySelectorAll('td[data-a]').forEach(td => { const a = td.dataset.a, r = +a.replace(/\D/g, ''), c = cn(a); if(hs.has(r) && c >= 5 && c <= 34) td.style.border = 'none'; }); }
+  // 水圧試験圧力：「Ｐ」「×」の下に出る余分な線は消す（原本は分数の線（σn／σa）だけ）
+  if(pg.tpl === '水圧') tpl.content.querySelectorAll('td[data-a]').forEach(td => { if(/^(Ｐ|×)$/.test(td.textContent.trim())) td.style.borderBottom = 'none'; });
   // 本体フランジの形状図（Excel ではグラフで描いている。ここでは同じ寸法の入った図を描く）
   if(pg.fig){ const xs = tpl.content.querySelector('.xs'); if(xs) xs.insertAdjacentHTML('beforeend', flangeFigSvg(T.html, pg.fig)); }
   return `<div class="sheet hs cb"${pg.book === 'flange' ? ' data-fl="1"' : ''}>${tpl.innerHTML}</div>`;
@@ -3524,14 +3526,17 @@ async function vecSheet(el, doc, PG, M, F, opt){
       const font = /mincho|serif/i.test(cs.fontFamily) && !/gothic/i.test(cs.fontFamily.split(',')[0]) && F.serif ? F.serif : F.sans;
       const fs = parseFloat(cs.fontSize), c = rgb(cs.color) || {r:0, g:0, b:0}, bold = parseInt(cs.fontWeight) >= 600;
       const rg = document.createRange(), s = n.nodeValue;
+      const supAt = new Set(); { const re = /(?:(?<![A-Za-z])(?:mm|m)|× D)([23])(?![0-9A-Za-z])/g; let mm; while((mm = re.exec(s))) supAt.add(mm.index + mm[0].length - 1); }   // 原本は m² m³ D² と上付き（元の表は小さな「2」「3」のまま）
       for(let k = 0; k < s.length; k++){
-        const ch = s[k]; if(/\s/.test(ch)) continue;
+        let ch = s[k]; if(/\s/.test(ch)) continue;
+        if(ch === '≒') ch = '≈';   // フォントに「≒」が無い
         rg.setStart(n, k); rg.setEnd(n, k + 1); const q = rg.getClientRects()[0]; if(!q || (q.width === 0 && q.height === 0)) continue;
         let gw = 0; try{ gw = font.widthOfTextAtSize(ch, fs * sc); }catch(_){ continue; }
         let x = X(q.left) + (q.width * sc - gw) / 2; const narrow = q.width * sc < gw * 0.85;   // 画面の字（幅の細い字）より日本語フォントの括弧が広いとき、線や隣の字にぶつからないよう、字の絵の側に寄せる
         if(narrow && /[（〔［｛「『【《〈(]/.test(ch)) x = X(q.right) - gw; else if(narrow && /[）〕］｝」』】》〉、。，．)]/.test(ch)) x = X(q.left);
-        const y = Y(q.top + q.height / 2) - 0.36 * fs * sc;
-        try{ page.drawText(ch, {x, y, size:fs * sc, font, color:col(c)}); if(bold) page.drawText(ch, {x:x + 0.3 * sc, y, size:fs * sc, font, color:col(c)}); }catch(_){}
+        let y = Y(q.top + q.height / 2) - 0.36 * fs * sc; let fz = fs * sc;
+        if(supAt.has(k)){ fz = fs * sc * 0.68; y += 0.34 * fs * sc; try{ gw = font.widthOfTextAtSize(ch, fz); }catch(_){} x = X(q.left) + (q.width * sc - gw) / 2; }
+        try{ page.drawText(ch, {x, y, size:fz, font, color:col(c)}); if(bold) page.drawText(ch, {x:x + 0.3 * sc, y, size:fz, font, color:col(c)}); }catch(_){}
       }
       if(/underline/.test(cs.textDecorationLine)){ rg.selectNodeContents(n); for(const q of rg.getClientRects()) line(q.left, q.bottom - 1, q.right, q.bottom - 1, Math.max(fs / 16, 0.7), c); }
     }
