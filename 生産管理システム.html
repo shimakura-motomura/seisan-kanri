@@ -6259,7 +6259,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   // ================= 送付履歴(送った書類を、送ったときの中身のまま残す。PCにPDFを残さなくても出し直せる) =================
   // スプレッドシートの「送付履歴」シート: ID | 日時 | 種類 | 現場名 | 搬入日 | 宛先 | ファイル名 | FAX | 内容(印刷した書類そのもの)
-  let hsRows = [], hsLocal = [], hsCur = null, hsChk = new Set();
+  let hsRows = [], hsLocal = [], hsCur = null, hsChk = new Set(), hsLastChk = null;
   function hsNow() { const d = new Date(); return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); }
   // 書類を印刷したときに呼ぶ。IDを返す(FAX済を付けるときに使う)
   function hsAdd(kind, meta, html, fname) {
@@ -6317,6 +6317,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const list = hsAll().filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind).normalize("NFKC").toLowerCase().includes(q));
     const e = ich2Esc;
     document.getElementById("hsCount").textContent = list.length + "件";
+    hsLastChk = null;
     document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td>' + e(r.kind) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td>' + e(r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
       '<tr><td colspan="6" style="text-align:center;color:#888;height:50px;">' + (hsRows.length || hsLocal.length ? "見つかりません" : "まだ履歴はありません(これから印刷した書類が残ります)") + '</td></tr>';
   }
@@ -6348,7 +6349,14 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   (function () {
     document.getElementById("hsSearch").addEventListener("input", hsRender);
-    document.getElementById("hsTbody").addEventListener("click", ev => { if (ev.target.classList && ev.target.classList.contains("hs-chk")) { if (ev.target.checked) hsChk.add(ev.target.dataset.id); else hsChk.delete(ev.target.dataset.id); hsDelLabel(); return; } const tr = ev.target.closest("tr[data-id]"); if (tr) hsPick(tr.dataset.id); });
+    document.getElementById("hsTbody").addEventListener("click", ev => { if (ev.target.classList && ev.target.classList.contains("hs-chk")) {
+        const cs = [...document.querySelectorAll("#hsTbody .hs-chk")], me = ev.target, on = me.checked;
+        if (ev.shiftKey && hsLastChk && hsLastChk !== me && cs.includes(hsLastChk)) {   // シフトを押しながら:前に押したところから、ここまでをまとめて同じ状態にする
+          const i = cs.indexOf(hsLastChk), j = cs.indexOf(me);
+          cs.slice(Math.min(i, j), Math.max(i, j) + 1).forEach(c => { c.checked = on; if (on) hsChk.add(c.dataset.id); else hsChk.delete(c.dataset.id); });
+        } else { if (on) hsChk.add(me.dataset.id); else hsChk.delete(me.dataset.id); }
+        hsLastChk = me; hsDelLabel(); return;
+      } const tr = ev.target.closest("tr[data-id]"); if (tr) hsPick(tr.dataset.id); });
     document.getElementById("hsChkAll").addEventListener("change", ev => { document.querySelectorAll("#hsTbody .hs-chk").forEach(c => { c.checked = ev.target.checked; if (ev.target.checked) hsChk.add(c.dataset.id); else hsChk.delete(c.dataset.id); }); hsDelLabel(); });
     document.getElementById("hsCloseBtn").addEventListener("click", () => { document.getElementById("hsOverlay").hidden = true; });
     document.getElementById("hsPrintBtn").addEventListener("click", () => { if (hsCur && hsCur.html) pfPrintDoc(hsCur.html); });
