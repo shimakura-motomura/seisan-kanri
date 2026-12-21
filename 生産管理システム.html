@@ -2008,7 +2008,7 @@
             <div class="ich2-edit-field fj-f"><label>搬入時間<span class="fj-t">→着日指定</span></label><input type="text" id="skkf-time"></div>
             <div class="ich2-edit-field fj-f"><label>台数<span class="fj-t">→個数</span></label><input type="text" id="skkf-units" inputmode="numeric"></div>
             <div class="ich2-edit-field"><label>出発</label><input type="text" id="skkf-from"></div>
-            <div class="ich2-edit-field"><label>各所の時間(出発|中継|着)</label><input type="text" id="skkf-stimes" placeholder="例 8:00|10:00|13:00"></div>
+            <div class="ich2-edit-field"><label id="skkStimesLb">各所の時間(出発|中継|着)</label><input type="text" id="skkf-stimes" placeholder="例 8:00|10:00|13:00"><input type="hidden" id="skkf-vias"></div>
             <div class="ich2-edit-field s3"><label>現場名</label><input type="text" id="skkf-site"></div>
             <div class="ich2-edit-field fj-f s3"><label>品名<span class="fj-t">→品名・荷姿</span></label><input type="text" id="skkf-item"></div>
             <div class="ich2-edit-field"><label>車両(車格)</label><select id="skkf-vclass" data-skksel="vclass"></select></div>
@@ -6214,7 +6214,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const names = String(row.from || "").split(/[→＞>]/).map(x => x.trim()).filter(Boolean);
     if (!names.length) return null;
     const note = [String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　");
-    const blocks = names.map(n => { const pl = irPlace(n); return pl ? { client: pl.client, addr: pl.addr, tel: pl.tel, tanto: pl.tanto } : { client: n, addr: "", tel: "", tanto: "" }; });
+    let vias = {}; try { vias = JSON.parse(row.vias || "{}") || {}; } catch (e) {}
+    const blocks = names.map(n => { const pl = irPlace(n), v = vias[n]; return pl ? { client: pl.client, addr: pl.addr, tel: pl.tel, tanto: pl.tanto } : { client: n, addr: v ? v.a || "" : "", tel: v ? v.t || "" : "", tanto: v ? skkSama(v.p) : "" }; });
     blocks.push({ client: row.client || "", addr: String(row.addr || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, ""), tel: row.tel || "", tanto: skkSama(row.tanto) });
     const n = blocks.length;
     blocks.forEach((b, i) => {
@@ -6237,7 +6238,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function irPreset(key) {
     const pr = IR_PRESETS[key], row = irRow; if (!pr || !row) return;
     const note = [String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　");
-    const a = Object.assign({ site: pr.name || "", when: irLoadWhen || irWhen, vclass: row.vclass || "", item: "", biko: note }, pr.A);
+    const tl = String(row.stimes || "").split("|"), t0 = (tl[0] || "").trim();
+    const a = Object.assign({ site: pr.name || "", when: (irLoadWhen || irWhen.replace(/　.*$/, "")) + (t0 ? "　" + t0 : ""), vclass: row.vclass || "", item: "", biko: note }, pr.A);
     const b = Object.assign({ site: "", when: irWhen, vclass: "", item: "", biko: "" }, pr.B);
     irRenderBlocks([a, b], key === "omBoth" ? "⇄" : "→");
   }
@@ -7715,7 +7717,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
         driver: r[iDriver] || "", hired: r[iHired] || "", plate: r[iPlate] || "", phone: r[iPhone] || "", note: r[iNote] || "",
         loadVal: skkDateVal(r[iLoadDate]), dateVal: skkDateVal(r[iDate]), loadFull: skkFullDate(r[iLoadDate]), dateFull: skkFullDate(r[iDate]),
         status: ex(r, "状態") || ((r[iVclass] && r[iCompany]) ? "確定" : "予定"),   // 状態が空の古い行は、車両と会社が入っていれば確定
-        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), stimes: ex(r, "経由時間"), driverNote: ex(r, "ドライバーへ"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), iraiSnap: ex(r, "依頼内容"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
+        irai: ex(r, "依頼日"), reported: ex(r, "報告"), replyTo: ex(r, "返信宛先"), replyCc: ex(r, "返信CC"), replySubj: ex(r, "返信件名"), eigyo: ex(r, "営業"), stimes: ex(r, "経由時間"), vias: ex(r, "経由先"), driverNote: ex(r, "ドライバーへ"), billed: ex(r, "請求済"), billDate: ex(r, "請求日"), iraiSnap: ex(r, "依頼内容"), client: ex(r, "顧客"), tanto: ex(r, "担当"), tel: ex(r, "TEL"), addr: ex(r, "住所"), kubunH: ex(r, "区分"), from: ex(r, "出発"), dest: ex(r, "目的地"), seiban: ex(r, "製番")
       })).map(r => { if (!r.site) r.site = skkRouteName(r); return r; }).filter(r => r.site);   // 現場名が空でも、出発・搬入先があれば行き先で名前を補って残す
       // 搬入日が「12/12,13」のような年なしの文字で、積込日に年がある(古い行など)ときは、積込日の年に合わせる
       // (そうしないと2019年の行が今年の12/12として「これから」に出てしまう)
@@ -7811,7 +7813,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
 
   const SKK_FIELDS = ["loadDate","date","time","site","item","vclass","units","company","amount","driver","hired","plate","phone","note",
-    "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote","eigyo","stimes"];   // statusから後ろは、シートの見出し名で書く追加の項目
+    "status","client","tanto","tel","addr","kubunH","from","dest","seiban","driverNote","eigyo","stimes","vias"];   // statusから後ろは、シートの見出し名で書く追加の項目
 
   // 車両・会社・区分はプルダウン。よく使う順に、これまでの出荷に出てくる値も並べる。「その他」で手入力もできる
   const SKK_SEL_BASE = { vclass: ["2t", "2tﾕﾆｯｸ", "2tﾛﾝｸﾞ", "2tｼｮｰﾄ", "4t", "4t平", "4tﾕﾆｯｸ", "7tﾕﾆｯｸ", "10t", "10t平", "混載"], company: ["富士", "仲", "八洲", "ﾌｼﾞ梱"], kubunH: ["車上渡し", "降ろし方まで", "顧客引取", "横持"] };
@@ -7871,7 +7873,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (!dst.value.trim()) { dst.value = skkAddrToDest(document.getElementById("skkf-addr").value); dst.dataset.auto = dst.value ? "1" : ""; }
     document.getElementById("skkModalDeleteBtn").hidden = !row;
     document.getElementById("skkPresets").hidden = !!row;   // 新規登録のときだけ
-    document.getElementById("skkRoute").hidden = true;
+    document.getElementById("skkRoute").hidden = true; setTimeout(skkStimesLabel, 0);
     document.getElementById("skkModalBackdrop").hidden = false;
     skkFjMark();
   }
@@ -7889,13 +7891,16 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (![...co.options].some(o => o.value === pr.carrier)) { const o = document.createElement("option"); o.value = pr.carrier; o.textContent = pr.carrier; co.insertBefore(o, co.lastElementChild); }
     co.value = pr.carrier; skkFjMark();
     const dst = document.getElementById("skkf-dest"); dst.value = skkAddrToDest(to.addr); dst.dataset.auto = "1";
+    skkStimesLabel();
   }
   // 横持・複数配送: 行き先を順に選ぶ(最後=搬入先)。出発欄には「草加→小山」のように、最後より前の場所を入れる
   let skkRouteMulti = false;
   function skkRouteRow(i, v) {
     const opts = '<option value="">選んでください</option>' + IR_PLACES.map(x => '<option value="' + ich2Esc(x.k) + '"' + (x.k === v ? " selected" : "") + '>' + ich2Esc(x.k) + '</option>').join("") + '<option value="__o">その他(手入力)</option>';
-    return '<div data-rr style="display:flex;gap:6px;align-items:center;margin:2px 0;"><b data-rl style="width:52px;"></b><select data-rs style="font:inherit;padding:3px;">' + opts + '</select>' +
-      '<input data-rt placeholder="名前" hidden style="width:160px;font:inherit;padding:3px 6px;border:1px solid var(--color-neutral-400);"><input data-rtm placeholder="時間" style="width:60px;font:inherit;padding:3px 6px;border:1px solid var(--color-neutral-400);"><button type="button" class="ts3-btn" data-rx' + (skkRouteMulti ? "" : " hidden") + '>×</button></div>';
+    const ip = (a, ph, w) => '<input ' + a + ' placeholder="' + ph + '" style="width:' + w + 'px;font:inherit;padding:3px 6px;border:1px solid var(--color-neutral-400);">';
+    return '<div data-rr style="margin:2px 0;"><div style="display:flex;gap:6px;align-items:center;"><b data-rl style="width:52px;"></b><select data-rs style="font:inherit;padding:3px;">' + opts + '</select>' +
+      ip("data-rtm", "時間", 60) + '<button type="button" class="ts3-btn" data-rx' + (skkRouteMulti ? "" : " hidden") + '>×</button></div>' +
+      '<div data-rfree hidden style="display:flex;gap:6px;margin:2px 0 4px 58px;flex-wrap:wrap;">' + ip("data-rt", "名前(会社)", 170) + ip("data-ra", "住所", 280) + ip("data-rtl", "TEL", 110) + ip("data-rp", "担当", 90) + '</div></div>';
   }
   function skkRouteLabels() {
     const rows = [...document.querySelectorAll("#skkRouteRows [data-rr]")], n = rows.length;
@@ -7909,23 +7914,32 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("skkRouteSite").value = multi ? "" : "製品横持";
     skkRouteLabels(); document.getElementById("skkRoute").hidden = false;
   }
+  // 「各所の時間」の欄の名前に、いまの行き先の並び(草加|小山 など)を出す
+  function skkStimesLabel() {
+    const v = id => (document.getElementById("skkf-" + id).value || "").trim();
+    const names = v("from").split(/[→＞>]/).map(x => x.trim()).filter(Boolean), c = v("client"), pl = IR_PLACES.find(x => x.client === c);
+    if (c) names.push(pl ? pl.k : c);
+    document.getElementById("skkStimesLb").textContent = "各所の時間" + (names.length ? "(" + names.join(" | ") + " の順)" : "(出発|中継|着)");
+  }
   function skkRouteGo() {
     const rows = [...document.querySelectorAll("#skkRouteRows [data-rr]")];
-    const st = rows.map(r => { const v = r.querySelector("[data-rs]").value, t = r.querySelector("[data-rt]").value.trim(); return v === "__o" ? { k: "", name: t } : { k: v, name: v }; });
+    const g = (r, q) => r.querySelector(q).value.trim();
+    const st = rows.map(r => { const v = g(r, "[data-rs]"); return v === "__o" ? { k: "", name: g(r, "[data-rt]"), a: g(r, "[data-ra]"), t: g(r, "[data-rtl]"), p: g(r, "[data-rp]") } : { k: v, name: v }; });
     if (st.some(x => !x.k && !x.name)) { alert("行き先を、すべて選ぶか入れてください"); return; }
     const last = st[st.length - 1], pl = last.k ? irPlace(last.k) : null, set = (id, v) => { document.getElementById("skkf-" + id).value = v; };
     set("site", document.getElementById("skkRouteSite").value.trim());
     { const tm = rows.map(r => r.querySelector("[data-rtm]").value.trim().normalize("NFKC")); set("stimes", tm.some(Boolean) ? tm.join("|") : ""); if (tm[tm.length - 1]) set("time", tm[tm.length - 1]); }
     set("from", st.slice(0, -1).map(x => x.name).join("→"));
-    set("client", pl ? pl.client : last.name); set("addr", pl ? pl.addr : ""); set("tel", pl ? pl.tel : ""); set("tanto", pl ? pl.tanto : "");
+    set("client", pl ? pl.client : last.name); set("addr", pl ? pl.addr : (last.a || "")); set("tel", pl ? pl.tel : (last.t || "")); set("tanto", pl ? pl.tanto : (last.p || ""));
+    { const vi = {}; st.slice(0, -1).forEach(x => { if (!x.k && (x.a || x.t || x.p)) vi[x.name] = { a: x.a, t: x.t, p: x.p }; }); set("vias", Object.keys(vi).length ? JSON.stringify(vi) : ""); }
     set("kubunH", "横持");   // 現場への出荷ではないので、一覧の出・搬入には写さない
-    const dst = document.getElementById("skkf-dest"); dst.value = pl ? skkAddrToDest(pl.addr) : ""; dst.dataset.auto = "1";
-    document.getElementById("skkRoute").hidden = true;
+    const dst = document.getElementById("skkf-dest"); dst.value = pl ? skkAddrToDest(pl.addr) : skkAddrToDest(last.a || ""); dst.dataset.auto = "1";
+    document.getElementById("skkRoute").hidden = true; skkStimesLabel();
   }
   (function () {
     const box = document.getElementById("skkRouteRows");
-    box.addEventListener("change", e => { if (e.target.matches("[data-rs]")) e.target.parentElement.querySelector("[data-rt]").hidden = e.target.value !== "__o"; });
-    box.addEventListener("click", e => { if (e.target.matches("[data-rx]")) { if (box.querySelectorAll("[data-rr]").length > 2) { e.target.parentElement.remove(); skkRouteLabels(); } } });
+    box.addEventListener("change", e => { if (e.target.matches("[data-rs]")) e.target.closest("[data-rr]").querySelector("[data-rfree]").hidden = e.target.value !== "__o"; });
+    box.addEventListener("click", e => { if (e.target.matches("[data-rx]")) { if (box.querySelectorAll("[data-rr]").length > 2) { e.target.closest("[data-rr]").remove(); skkRouteLabels(); } } });
     document.getElementById("skkRouteAdd").addEventListener("click", () => {
       const rows = box.querySelectorAll("[data-rr]"), tmp = document.createElement("div"); tmp.innerHTML = skkRouteRow(0, "");
       box.insertBefore(tmp.firstChild, rows[rows.length - 1]); skkRouteLabels();
@@ -7934,6 +7948,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("skkRouteCancel").addEventListener("click", () => { document.getElementById("skkRoute").hidden = true; });
     document.querySelectorAll("[data-skkroute]").forEach(b => b.addEventListener("click", () => skkRouteOpen(b.dataset.skkroute === "3")));
   })();
+  ["from", "client", "stimes"].forEach(k => document.getElementById("skkf-" + k).addEventListener("input", skkStimesLabel));
   function skkFjMark() { document.getElementById("skkModalBackdrop").classList.toggle("skk-fj", FJ_RE.test(document.getElementById("skkf-company").value || "")); }
   document.getElementById("skkf-company").addEventListener("change", skkFjMark);
   document.querySelectorAll("[data-skkpre]").forEach(b => b.addEventListener("click", () => skkPreset(b.dataset.skkpre)));
@@ -7979,6 +7994,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const val = id => document.getElementById("skkf-" + id).value.trim();
     const payload = { type: skkEditing ? "updateShukka" : "addShukka" };
     SKK_FIELDS.forEach(k => { payload[k] = val(k); });
+    { const tl = String(payload.stimes || "").split("|"); const lt = (tl[tl.length - 1] || "").trim(); if (lt && !payload.time) payload.time = lt; }   // 最後の場所の時間は、搬入時間にも入れる
     if (!payload.site) payload.site = skkRouteName(payload);   // 名称が空なら、行き先(草加→SUS工場→日南)を現場名に入れる
     payload.loadDate = skkSaveDate(skkEditing, "loadDate", payload.loadDate); payload.date = skkSaveDate(skkEditing, "date", payload.date);
     if (skkEditing) payload.rowIndex = skkEditing.rowIndex;
