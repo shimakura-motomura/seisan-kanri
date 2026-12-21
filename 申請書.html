@@ -1750,7 +1750,7 @@ function panZoom(view, kind){
 
 /* 確認すること：つじつま確認（赤）・図面を読んだときの注意（黄）・計算の注意（青）。1つずつチェックしないと「確認した」にできない */
 const KIME_RE = /ボルト材料が図面に書いてない|^ふた板は SUS.*(の埋込み|板貼り)|ネック厚さは、ノズル表の「Sch|^熱源が高温水なので|継目無（-S）か溶接（-A）かが図面にない|^ふた板の材料が仕様欄にないので/;
-const cfmMsgHtml = x => x.items ? `<span>図面に書いていないので、決まりどおりにしたこと（読んで、図面に別の指定がなければチェック）<ul class="kime">${x.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></span>` : x.lIn ? `<span>${esc(x.msg)}<span style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:6px"><label style="display:flex;flex-direction:column;font-size:12px">コイルのストレート部（1本）mm<input data-k="cx_co_S" inputmode="decimal" style="width:110px;background:#fff7d6" value="${esc(CUR.cx_co_S ?? '')}" placeholder="例 378"></label><label style="display:flex;flex-direction:column;font-size:12px">最外のR mm<input data-k="cx_co_Ro" inputmode="decimal" style="width:80px;background:#fff7d6" value="${esc(CUR.cx_co_Ro ?? '')}" placeholder="例 30"></label><span style="font-size:12px">または</span><label style="display:flex;flex-direction:column;font-size:12px">最内のR mm<input data-k="cx_co_Ri" inputmode="decimal" style="width:80px;background:#fff7d6" value="${esc(CUR.cx_co_Ri ?? '')}" placeholder="例 30"></label><label style="display:flex;flex-direction:column;font-size:12px">段のRの差 mm（隣の段との差）<input data-k="cx_co_P" inputmode="decimal" style="width:110px;background:#fff7d6" value="${esc(CUR.cx_co_P ?? '')}" placeholder="例 21.6"></label><label style="display:flex;flex-direction:column;font-size:12px">コイル段数<input data-k="cx_co_N" inputmode="decimal" style="width:60px;background:#fff7d6" value="${esc(CUR.cx_co_N ?? '')}" placeholder="例 4"></label></span>${CUR.cx_co_L ? `<span style="display:block;margin-top:4px">→ 計算した L ＝ <b>${esc(CUR.cx_co_L)}</b> mm（ストレート部×2＋最外Rの半円）</span>` : ''}</span>` : `<span>${esc(String(x.msg).replace(/\s*図面で確かめてください。?\s*$/, ''))}</span>`;
+const cfmMsgHtml = x => x.items ? `<span>図面に書いていないので、決まりどおりにしたこと（読んで、図面に別の指定がなければチェック）<ul class="kime">${x.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></span>` : x.lIn ? `<span>${esc(x.msg)}<span style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:6px"><label style="display:flex;flex-direction:column;font-size:12px">コイルのストレート部（1本）mm<input data-k="cx_co_S" inputmode="decimal" style="width:150px;background:#fff7d6" value="${esc(CUR.cx_co_S ?? '')}" placeholder="例 378"></label><label style="display:flex;flex-direction:column;font-size:12px">最外のR mm（計算済み）<input data-k="cx_co_Ro" inputmode="decimal" style="width:150px;background:#fff7d6" value="${esc(CUR.cx_co_Ro ?? '')}" placeholder="例 94.8"></label></span>${CUR.cx_co_L ? `<span style="display:block;margin-top:4px">→ 計算した L ＝ <b>${esc(CUR.cx_co_L)}</b> mm（ストレート部×2＋最外Rの半円）</span>` : ''}</span>` : `<span>${esc(String(x.msg).replace(/\s*図面で確かめてください。?\s*$/, ''))}</span>`;
 function cxConfirmList(R){
   const L = [];
   (R.chk || []).forEach(c => L.push({lv:1, tag:'つじつま', msg:c.msg, k:c.k}));
@@ -1762,7 +1762,7 @@ function cxConfirmList(R){
   ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので|の取付け位置（胴か鏡か）を図面で確かめてください|は鏡に付いていると図面から判断しました/.test(w)).forEach(w => {
     if(KIME_RE.test(w)) kime.push(w.replace(/\s*図面で確かめてください。?/g, '').trim()); else L.push({lv:2, tag:'図面', msg:w}); });
   if(kime.length) L.push({lv:5, tag:'決め事', msg:'図面に書いていないので、決まりどおりにしたこと：' + kime.join(' ／ '), items:kime});
-  (R.err || []).filter(w => !/^安全弁：弁のメーカー・型式と流出面積S/.test(w)).forEach(w => /^コイルの外圧：支持間隔 L が空/.test(w) ? (CUR.cx_dxf && CUR.cx_dxf.got ? L.push({lv:3, tag:'入力', lIn:true, msg:'DXFを読みましたが、コイルの長さ L が図面から出せませんでした。図面を見て、下の欄に入れてください（Lの計算はシステムがします）：ストレート部と最外R、または 最内R・段のRの差・段数。'}) : L.push({lv:3, tag:'DXF', msg:'DXFが読み込まれていません。コイルの長さ L はDXFから自動で計算します。「1 基本情報」に戻って、DXFを読み込み直してください。'})) : L.push({lv:3, tag:'計算', msg:w}));   // 安全弁の型式・Sは図面と見比べる項目ではないので、図面確認には出さない（数値確認の計算結果に出る）
+  (R.err || []).filter(w => !/^安全弁：弁のメーカー・型式と流出面積S/.test(w)).forEach(w => /^コイルの外圧：支持間隔 L が空/.test(w) ? (CUR.cx_dxf && CUR.cx_dxf.got ? L.push({lv:3, tag:'入力', lIn:true, msg:'DXFを読みましたが、コイルの長さ L が図面から出せませんでした。図面を見て、ストレート部（図面の寸法）だけ入れてください。最外Rは管板の段から計算済みです。L の計算はシステムがします。'}) : L.push({lv:3, tag:'DXF', msg:'DXFが読み込まれていません。コイルの長さ L はDXFから自動で計算します。「1 基本情報」に戻って、DXFを読み込み直してください。'})) : L.push({lv:3, tag:'計算', msg:w}));   // 安全弁の型式・Sは図面と見比べる項目ではないので、図面確認には出さない（数値確認の計算結果に出る）
   L.forEach(x => { let h = 0; for(const ch of x.tag + x.msg) h = (h * 31 + ch.charCodeAt(0)) | 0; x.id = 'a' + (h >>> 0).toString(36); });
   return L;
 }
@@ -2501,6 +2501,10 @@ function dxfToCx(items){
       const dm = items.filter(e => e.type === 'DIMENSION' && e.m > 100 && ((e.d13 != null && Math.abs(e.d13 - cx0) < 1.5) || (e.d14 != null && Math.abs(e.d14 - cx0) < 1.5))).sort((p, q) => q.m - p.m)[0];
       if(dm) best = {R0, dm}; });
     if(best){ const {R0, dm} = best, Lc = Math.round((2 * dm.m + Math.PI * R0) * 10) / 10; set('cx_co_L', Lc, `図面：直管部 ${Math.round(dm.m * 10) / 10}×2＋最外U字 R${Math.round(R0 * 10) / 10} の半円 ${Math.round(Math.PI * R0 * 10) / 10}`, dm); } }
+  // 半円の線から L が出せなかったとき：最外R＝最内R（図中「R30～」）＋段の間隔×（段数−1）。段の間隔・段数は管板の穴の並びから（ストレート部だけは手入力）
+  if(coilRow && coilV && !got.cx_co_L && got._rowY && got._rowY.length >= 1 && got.cx_co_R){
+    const ys = got._rowY, n = ys.length, step = n > 1 ? Math.abs(ys[n - 1] - ys[0]) / (n - 1) : 0, Ro = Math.round((+got.cx_co_R.v + step * (n - 1)) * 10) / 10;
+    set('cx_co_Ro', Ro, `管板の図：コイルは ${n} 段、段の間隔 ${Math.round(step * 10) / 10}、最内R ${got.cx_co_R.v} → 最外R ＝ ${got.cx_co_R.v}＋${Math.round(step * 10) / 10}×${n - 1}`); }
   // 交換熱量・温水出口温度（安全弁の計算）
   const q = find(/^交換熱量$/); if(q) set('cx_sv_kW', numIn(q.s.find(s => /\d/.test(s))), '仕様欄 交換熱量');
   const tw = find(/^温水温度$/); if(tw){ const m = tw.j.match(/出口\s*([\d.]+)/); if(m) set('cx_sv_Tw', m[1], '仕様欄 温水温度（出口）'); }
@@ -2638,6 +2642,7 @@ function dxfToCx(items){
         if(dm){ space = +dm.m.toFixed(1); pSide = e === rws[0] ? -1 : 1; break; }
       }
       const rowsTxt = (pSide === 1 ? rws.slice().reverse() : rws).map(r => r.n).join('・');
+      got._rowY = (pSide === 1 ? rws.slice().reverse() : rws).map(r => r.y);
       if(space != null){
         const ord = pSide === -1 ? rws : rws.slice().reverse(), yp = pSide === -1 ? rws[0].y - space : rws[rws.length - 1].y + space;
         const R = ord.map(r => [r.x1, r.y]), L = ord.map(r => [r.x0, r.y]).reverse(), m = q => [q[0], 2 * yp - q[1]];
@@ -3633,11 +3638,10 @@ document.addEventListener('change', e => {
   if(t.dataset.ack && CUR){ (CUR.cx_ack = CUR.cx_ack || {})[t.dataset.ack] = t.checked; save(); const c = $('#cxConfirm'); if(c) c.innerHTML = cxConfirmHtml(); if(document.querySelector('#cfmBg.on')) cfmQRender(); return; }
   if(t.dataset.k !== undefined && CUR){ CUR[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if(t.dataset.k === 'welder') CUR.welder_auto = false;
     if(t.dataset.k === 'd_juken' && /^\d{4}-\d\d-\d\d$/.test(t.value) && (blank(CUR.m_seizo) || CUR.m_seizo === CUR.m_seizo_auto)){ CUR.m_seizo = t.value.slice(0, 7); CUR.m_seizo_auto = CUR.m_seizo; renderStep(); }   // 製造年月は受検月。受検希望日を入れたら入る（手で直した値は変えない）
-    if(/^cx_co_(S|Ro|Ri|P|N)$/.test(t.dataset.k)){   // コイルの長さ L は、ストレート部と最外R（または最内R・段のRの差・段数）からシステムが計算する
-      const S = nf(CUR.cx_co_S), N = nf(CUR.cx_co_N), Ri = nf(CUR.cx_co_Ri), P = nf(CUR.cx_co_P); let Ro = nf(CUR.cx_co_Ro);
-      if(Ro == null && Ri != null && P != null && N != null) Ro = Ri + P * (N - 1);
+    if(/^cx_co_(S|Ro)$/.test(t.dataset.k)){   // コイルの長さ L ＝ ストレート部×2＋最外Rの半円（システムが計算）
+      const S = nf(CUR.cx_co_S), Ro = nf(CUR.cx_co_Ro);
       CUR.cx_co_L = (S != null && Ro != null) ? String(Math.round((2 * S + Math.PI * Ro) * 10) / 10) : ''; }
-    save(); if(t.type === 'checkbox' || t.dataset.k === 'kyoka_override' || t.dataset.k === 'welder' || /^cx_co_(S|Ro|Ri|P|N)$/.test(t.dataset.k)) renderStep(); }
+    save(); if(t.type === 'checkbox' || t.dataset.k === 'kyoka_override' || t.dataset.k === 'welder' || /^cx_co_(S|Ro)$/.test(t.dataset.k)) renderStep(); }
   if(t.dataset.arr !== undefined && CUR){ CUR[t.dataset.arr][+t.dataset.i][t.dataset.f] = t.value; save(); refreshCx(); }
   if(t.dataset.k && /^cx_/.test(t.dataset.k)) refreshCx();
   if(t.dataset.shelfpick && CUR){ CUR['shelf_' + t.dataset.shelfpick] = t.value; if(t.dataset.shelfpick === 'gauge' && t.value && t.value !== 'none'){ S.lastGauge = t.value; } save(); renderStep(); return; }
