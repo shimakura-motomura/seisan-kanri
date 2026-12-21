@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 19:20</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 08:45</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -2680,8 +2680,15 @@ function dxfToCx(items){
         const R = ord.map(r => [r.x1, r.y]), L = ord.map(r => [r.x0, r.y]).reverse(), m = q => [q[0], 2 * yp - q[1]];
         const P = [...R, ...L, ...L.slice().reverse().map(m), ...R.slice().reverse().map(m)];
         let A2 = 0, C = 0; for(let i = 0; i < P.length; i++){ const a = P[i], b = P[(i + 1) % P.length]; A2 += a[0] * b[1] - b[0] * a[1]; C += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+        // 原本の数え方（承認済み原本の A・C と一致）：段の幅をピッチの数で数え、段の高さは正三角形（四角配置はピッチ）。
+        // 外側の管を隣の管へ1ピッチずつたどる（幅が大きく変わる段は、広い方の段を横に進んでから斜めに結ぶ）。図面の段の間隔の丸めは使わない
+        const Pt = got.cx_ts_Pt ? +got.cx_ts_Pt.v : 0;
+        if(Pt){ const w = ord.map(r => Math.round((r.x1 - r.x0) / Pt)), h = Math.abs(Math.abs(ord[ord.length - 1].y - ord[0].y) / (ord.length - 1 || 1) - Pt) < 0.3 ? Pt : Pt * Math.sqrt(3) / 2;
+          let half = w[0] * Pt * space, links = 0;
+          for(let i = 1; i < w.length; i++){ const d = w[i] - w[i - 1], k = Math.max(1, Math.round((Math.abs(d) + 1) / 2)), lo = d < -1 ? w[i - 1] - 2 * (k - 1) : w[i - 1], hi = d > 1 ? w[i] - 2 * (k - 1) : w[i]; half += (lo + hi) / 2 * Pt * h; links += k; }
+          A2 = 4 * half; C = 2 * Pt * (w[w.length - 1] + 2 * links) + 4 * space; }
         const A = Math.abs(A2) / 2;
-        set('cx_ts_A', A.toFixed(2), `管板の図：外側の管の中心を段ごとにたどった多角形（${rowsTxt}、計 ${holes.length} 本。仕切りまで ${space}、上下対称）の面積`);
+        set('cx_ts_A', A.toFixed(2), `管板の図：外側の管の中心を隣どうし結んでたどった多角形（${rowsTxt}、計 ${holes.length} 本。仕切りまで ${space}、上下対称）の面積`);
         set('cx_ts_C', C.toFixed(1), `同じ多角形の辺の長さの合計`);
         set('cx_ts_space', String(space), `管板の図：いちばん外の段から仕切りまでの寸法 ${space}`);
       } else warn.push(`管板の図（管 ${holes.length} 本、${rowsTxt}）で「仕切りまでの寸法」が見つかりません。管板の面積A・辺の長さCは手で入れてください。`);
