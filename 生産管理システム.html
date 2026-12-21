@@ -1969,8 +1969,8 @@
             </div>
             <div style="height:56vh;overflow:auto;border:1px solid var(--color-divider);background:#fff;">
               <table class="kt-tbl" style="min-width:0;">
-                <colgroup><col style="width:92px"><col style="width:52px"><col style="width:160px"><col style="width:56px"><col style="width:120px"><col style="width:60px"></colgroup>
-                <thead><tr><th>作成</th><th>種類</th><th>現場名</th><th>日付</th><th>宛先</th><th>FAX</th></tr></thead>
+                <colgroup><col style="width:26px"><col style="width:92px"><col style="width:52px"><col style="width:160px"><col style="width:56px"><col style="width:120px"><col style="width:60px"></colgroup>
+                <thead><tr><th><input type="checkbox" id="hsChkAll" title="いま出ている書類を、全部チェック"></th><th>作成</th><th>種類</th><th>現場名</th><th>日付</th><th>宛先</th><th>FAX</th></tr></thead>
                 <tbody id="hsTbody"></tbody>
               </table>
             </div>
@@ -6259,7 +6259,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   // ================= 送付履歴(送った書類を、送ったときの中身のまま残す。PCにPDFを残さなくても出し直せる) =================
   // スプレッドシートの「送付履歴」シート: ID | 日時 | 種類 | 現場名 | 搬入日 | 宛先 | ファイル名 | FAX | 内容(印刷した書類そのもの)
-  let hsRows = [], hsLocal = [], hsCur = null;
+  let hsRows = [], hsLocal = [], hsCur = null, hsChk = new Set();
   function hsNow() { const d = new Date(); return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); }
   // 書類を印刷したときに呼ぶ。IDを返す(FAX済を付けるときに使う)
   function hsAdd(kind, meta, html, fname) {
@@ -6299,7 +6299,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const ov = document.getElementById("hsOverlay");
     if (ov.parentNode !== document.body) document.body.appendChild(ov);
     document.getElementById("hsSearch").value = q || "";
-    hsCur = null; hsShowPrev(null);
+    hsCur = null; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null);
     ov.hidden = false;
     document.getElementById("hsCount").textContent = "読み込み中...";
     try {
@@ -6317,13 +6317,18 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const list = hsAll().filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind).normalize("NFKC").toLowerCase().includes(q));
     const e = ich2Esc;
     document.getElementById("hsCount").textContent = list.length + "件";
-    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td>' + e(r.kind) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td>' + e(r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
+    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td>' + e(r.kind) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td>' + e(r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
       '<tr><td colspan="6" style="text-align:center;color:#888;height:50px;">' + (hsRows.length || hsLocal.length ? "見つかりません" : "まだ履歴はありません(これから印刷した書類が残ります)") + '</td></tr>';
+  }
+  function hsDelLabel() {   // 削除ボタンの表示:チェックがあればその件数、なければ見ている1件
+    const b = document.getElementById("hsDelBtn"), n = hsChk.size;
+    b.textContent = n ? "チェックした " + n + " 件を削除" : "この書類を削除";
+    b.disabled = !(n || hsCur);
   }
   function hsShowPrev(html) {
     const fr = document.getElementById("hsPrev"), wrap = document.getElementById("hsPrevWrap");
     document.getElementById("hsPrintBtn").disabled = !html;
-    document.getElementById("hsDelBtn").disabled = !hsCur;
+    hsDelLabel();
     if (!html) { fr.style.display = "none"; document.getElementById("hsPrevMsg").style.display = ""; return; }
     document.getElementById("hsPrevMsg").style.display = "none";
     fr.style.display = ""; fr.srcdoc = html;
@@ -6343,18 +6348,20 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   (function () {
     document.getElementById("hsSearch").addEventListener("input", hsRender);
-    document.getElementById("hsTbody").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-id]"); if (tr) hsPick(tr.dataset.id); });
+    document.getElementById("hsTbody").addEventListener("click", ev => { if (ev.target.classList && ev.target.classList.contains("hs-chk")) { if (ev.target.checked) hsChk.add(ev.target.dataset.id); else hsChk.delete(ev.target.dataset.id); hsDelLabel(); return; } const tr = ev.target.closest("tr[data-id]"); if (tr) hsPick(tr.dataset.id); });
+    document.getElementById("hsChkAll").addEventListener("change", ev => { document.querySelectorAll("#hsTbody .hs-chk").forEach(c => { c.checked = ev.target.checked; if (ev.target.checked) hsChk.add(c.dataset.id); else hsChk.delete(c.dataset.id); }); hsDelLabel(); });
     document.getElementById("hsCloseBtn").addEventListener("click", () => { document.getElementById("hsOverlay").hidden = true; });
     document.getElementById("hsPrintBtn").addEventListener("click", () => { if (hsCur && hsCur.html) pfPrintDoc(hsCur.html); });
     document.getElementById("hsDelBtn").addEventListener("click", () => {
-      const r = hsCur; if (!r) return;
-      if (!confirm("この書類を履歴から削除します。元に戻せません。\n\n" + r.at + "  " + r.kind + "  " + r.site + "  " + r.date + "\n\nよろしいですか？")) return;
-      hsRows = hsRows.filter(x => x.id !== r.id); hsLocal = hsLocal.filter(x => x.id !== r.id);
-      hsCur = null; hsShowPrev(null); hsRender();
-      bgSave("送付履歴の削除", async () => {
-        const res = await (await gasPostRetry({ type: "deleteHistory", id: r.id })).json();
+      const all = hsAll(), ids = hsChk.size ? [...hsChk] : (hsCur ? [hsCur.id] : []);
+      const targets = all.filter(x => ids.includes(x.id)); if (!targets.length) return;
+      if (!confirm("次の " + targets.length + " 件を、履歴から削除します。元に戻せません。\n\n" + targets.map(r => r.at + "  " + r.kind + "  " + r.site + "  " + r.date).join("\n") + "\n\nよろしいですか？")) return;
+      hsRows = hsRows.filter(x => !ids.includes(x.id)); hsLocal = hsLocal.filter(x => !ids.includes(x.id));
+      hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsCur = null; hsShowPrev(null); hsRender();
+      ids.forEach(id => bgSave("送付履歴の削除", async () => {
+        const res = await (await gasPostRetry({ type: "deleteHistory", id })).json();
         if (!res || res.result !== "success") throw new Error((res && res.message) || "削除できませんでした");
-      });
+      }));
     });
   })();
 
