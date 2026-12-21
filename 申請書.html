@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 12:20</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 16:30</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -526,6 +526,7 @@ function openCase(seiban){
   CUR = S.cases[seiban]; CUR._sample = !!c.sample; if(c.fileId) CUR.fileId = c.fileId;
   if(c.kensa){ if(blank(CUR.d_juken)) CUR.d_juken = c.kensa; if(blank(CUR.m_seizo)) CUR.m_seizo = c.kensa.slice(0, 7); if(blank(CUR.kensa)) CUR.kensa = c.kensa; }   // 検査日が入っていれば、空の受検希望日・製造年月に入れる（入っている値は変えない） if(c.koji && c.fromSheet) CUR.koji = c.koji;
   setTimeout(() => pdfReadAuto(), 0);
+  attLoad(seiban).then(n => { if(n && CUR && CUR.seiban === seiban && typeof renderStep === 'function') renderStep(); });
   if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[seiban] || cxBlank())); CUR.cx_init = true; }
   syncFromCalc(runCalc(CUR)); save();
   STEP = 0;
@@ -3131,7 +3132,7 @@ function step4(){
       <div><b>${esc(s.title)}</b> <span class="tag ${s.need==='必須' ? 'need' : 'auto'}">${esc(s.need)}</span><br><span class="src">${esc(s.hint)}</span>
         ${sf ? `<div class="file">✓ ${esc(sf.file.name)}（${fsize(sf.file.size)}）　<span class="src">${esc(sf.from)}</span></div>` : ''}${shelfSel(s.id)}${regBox(s.id)}</div>
       <div><input type="file" data-slot="${s.id}" accept=".pdf,.png,.jpg,.jpeg">${own ? ` <button class="mini" data-unslot="${s.id}">外す</button>` : ''}</div></div>`; }).join('')}
-    <p class="note">案件ごとに添付したファイルは、このページを閉じると消えます。棚に登録した資料は、このパソコンのブラウザに残ります。</p></div>
+    <p class="note">添付したファイルは、このパソコンのブラウザに残ります（別のパソコンでは出ません）。外すときは各行の「外す」を押してください。</p></div>
    <div class="card"><h2>資料の棚 <span class="tag auto">${SHELF.length} 件</span></h2>
     ${SHELF_OK ? (SHELF.length ? `<div class="tw"><table class="list"><colgroup><col style="width:200px"><col style="width:200px"><col><col style="width:90px"><col style="width:70px"></colgroup>
       <thead><tr><th>種類</th><th>型式</th><th>ファイル</th><th>大きさ</th><th></th></tr></thead>
@@ -3149,6 +3150,12 @@ function step4(){
    試作ではこのパソコンのブラウザ（IndexedDB）に保存。本番では社内サーバーに置く。 */
 const SHELF_KINDS = {safety:'安全弁メーカーの資料', gauge:'圧力計・温度計のカタログ'};
 let SHELF = [], SHELF_OK = false;
+/* 案件ごとの添付ファイル（本体図・溶接詳細図など）を、このパソコンのブラウザに残す */
+function attDb(){ return new Promise((ok, ng) => { try{ const r = indexedDB.open('ichiatsu-att', 1); r.onupgradeneeded = () => r.result.createObjectStore('f', {keyPath:'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); } catch(e){ ng(e); } }); }
+async function attPut(sb, slot, f){ try{ const db = await attDb(); await new Promise((ok, ng) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put({id:sb + '|' + slot, sb, slot, file:f, name:f.name, type:f.type, at:Date.now()}); t.oncomplete = ok; t.onerror = () => ng(t.error); }); }catch(e){} }
+async function attDel(sb, slot){ try{ const db = await attDb(); await new Promise((ok, ng) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').delete(sb + '|' + slot); t.oncomplete = ok; t.onerror = () => ng(t.error); }); }catch(e){} }
+async function attLoad(sb){ try{ const db = await attDb(); const all = await new Promise((ok, ng) => { const q = db.transaction('f').objectStore('f').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ng(q.error); });
+  const F = (FILES[sb] = FILES[sb] || {}); let n = 0; all.filter(d => d.sb === sb).forEach(d => { if(!F[d.slot]){ F[d.slot] = (d.file instanceof File) ? d.file : new File([d.file], d.name || d.slot, {type:d.type || ''}); n++; } }); return n; }catch(e){ return 0; } }
 function shelfDb(){ return new Promise((ok, ng) => { try{ const r = indexedDB.open('ichiatsu-shelf', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('docs', {keyPath:'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); } catch(e){ ng(e); } }); }
 async function shelfLoad(){ try{ const db = await shelfDb(); SHELF = await new Promise((ok, ng) => { const q = db.transaction('docs').objectStore('docs').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ng(q.error); }); SHELF_OK = true; } catch(e){ SHELF = []; SHELF_OK = false; } }
@@ -3616,7 +3623,7 @@ function attAssign(files){
     got[k] = f;
   });
   const F = (FILES[CUR.seiban] = FILES[CUR.seiban] || {});
-  Object.entries(got).forEach(([k, f]) => { F[k] = f; });
+  Object.entries(got).forEach(([k, f]) => { F[k] = f; attPut(CUR.seiban, k, f); });
   const T = {safety:'安全弁メーカーの資料', gauge:'圧力計・温度計のカタログ', hontai:'本体図', yosetsu:'溶接詳細図'};
   const ok = Object.entries(got).map(([k, f]) => `<li>${esc(T[k])} ← ${esc(f.name)}</li>`).join('');
   const ng = [other.length ? `振り分けできなかった（必要なら各行に入れてください）：${other.map(esc).join('、')}` : '', dup.length ? `同じ行に当たるファイルが複数あったので、最初の1つだけ使いました。使わなかった：${dup.map(esc).join('、')}` : '', skip.length ? `PDF・画像ではないので入れませんでした：${skip.map(esc).join('、')}` : ''].filter(Boolean).map(x => `<div class="attng">${x}</div>`).join('');
@@ -3631,7 +3638,7 @@ document.addEventListener('drop', e => {
   const fs = [...e.dataTransfer.files]; if(!fs.length || !CUR) return;
   if(z.id === 'attDrop') return attAssign(fs);
   const f = fs.find(x => /\.(pdf|png|jpe?g)$/i.test(x.name)); if(!f) return alert('PDFか画像（JPG・PNG）をドラッグしてください');
-  (FILES[CUR.seiban] = FILES[CUR.seiban] || {})[z.dataset.dropslot] = f; ATT_MSG = ''; renderStep(); toast('添付しました');
+  (FILES[CUR.seiban] = FILES[CUR.seiban] || {})[z.dataset.dropslot] = f; attPut(CUR.seiban, z.dataset.dropslot, f); ATT_MSG = ''; renderStep(); toast('添付しました');
 });
 document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z){ e.preventDefault(); z.classList.add('over'); } });
 document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z) z.classList.remove('over'); });
@@ -3678,7 +3685,7 @@ document.addEventListener('change', e => {
   if(t.dataset.shelfpick && CUR){ CUR['shelf_' + t.dataset.shelfpick] = t.value; if(t.dataset.shelfpick === 'gauge' && t.value && t.value !== 'none'){ S.lastGauge = t.value; } save(); renderStep(); return; }
   if(t.dataset.pick && CUR && t.value !== ''){ const key = t.dataset.pick.replace(/_(hi|src)$/,''); const c = ((CALC_FOUND || {})[key] || [])[+t.value]; if(!c) return; CUR[t.dataset.pick] = String(c.val); (CUR._pick = CUR._pick || {})[t.dataset.pick] = +t.value; if(/^(mat|eff)_/.test(t.dataset.pick)){ CUR.joint_hi = jointFrom(CUR.mat_hi, CUR.eff_hi); CUR.joint_src = jointFrom(CUR.mat_src, CUR.eff_src); } save(); renderStep(); }
   if(t.dataset.attall && t.files.length){ attAssign(t.files); return; }
-  if(t.dataset.slot && CUR && t.files[0]){ (FILES[CUR.seiban] = FILES[CUR.seiban] || {})[t.dataset.slot] = t.files[0]; renderStep(); toast('添付しました'); }
+  if(t.dataset.slot && CUR && t.files[0]){ (FILES[CUR.seiban] = FILES[CUR.seiban] || {})[t.dataset.slot] = t.files[0]; attPut(CUR.seiban, t.dataset.slot, t.files[0]); renderStep(); toast('添付しました'); }
 });
 document.addEventListener('click', e => {
   { const b = e.target.closest && e.target.closest('[data-ansq]'); if(b && CUR){ cxAnswer(b.dataset.ansq, b.dataset.v); return; } }
@@ -3693,7 +3700,7 @@ document.addEventListener('click', e => {
     shelfPut(doc).then(() => { CUR['shelf_' + id] = ''; if(id === 'gauge'){ S.lastGauge = doc.id; } save(); renderStep(); toast('棚に登録しました'); }).catch(() => toast('棚に登録できませんでした'));
     return; }
   if(b.dataset.shelfdel){ if(!confirm('棚から削除しますか？')) return; shelfDel(b.dataset.shelfdel).then(() => { renderStep(); toast('削除しました'); }); return; }
-  if(b.dataset.unslot){ delete (FILES[CUR.seiban] || {})[b.dataset.unslot]; renderStep(); return; }
+  if(b.dataset.unslot){ delete (FILES[CUR.seiban] || {})[b.dataset.unslot]; attDel(CUR.seiban, b.dataset.unslot); renderStep(); return; }
 });
 $('#wizPrev').onclick = () => { if(STEP > 0){ STEP--; NAVSYNC = true; renderStep(); } };
 $('#wizNext').onclick = () => { if(STEP < STEPS.length - 1){ STEP++; NAVSYNC = true; renderStep(); } else closeWiz(); };
