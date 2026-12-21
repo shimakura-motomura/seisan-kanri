@@ -6216,7 +6216,11 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const note = [String(row.driverNote || "").includes(String(row.note || "").trim()) ? "" : row.note, row.driverNote].filter(Boolean).join("　");
     let vias = {}; try { vias = JSON.parse(row.vias || "{}") || {}; } catch (e) {}
     const blocks = names.map(n => { const pl = irPlace(n), v = vias[n]; return pl ? { client: pl.client, addr: pl.addr, tel: pl.tel, tanto: pl.tanto } : { client: n, addr: v ? v.a || "" : "", tel: v ? v.t || "" : "", tanto: v ? skkSama(v.p) : "" }; });
-    blocks.push({ client: row.client || "", addr: String(row.addr || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, ""), tel: row.tel || "", tanto: skkSama(row.tanto) });
+    { const lb = { client: row.client || "", addr: String(row.addr || "").replace(/^\s*〒?\s*\d{3}[-－ー]?\d{4}\s*/, ""), tel: row.tel || "", tanto: skkSama(row.tanto) };
+      // 行にTELなどが入っていないときは、同じ場所(住所が同じ、または名前に大森・小山などを含む)の登録分で補う
+      const pl = IR_PLACES.find(x => lb.addr && x.addr === lb.addr) || IR_PLACES.find(x => x.k !== "草加" && lb.client && (String(lb.client).includes(x.k) || String(x.client).includes(String(lb.client))));
+      if (pl) { if (!lb.tel) lb.tel = pl.tel; if (!lb.addr) lb.addr = pl.addr; if (!lb.tanto) lb.tanto = pl.tanto; }
+      blocks.push(lb); }
     const n = blocks.length;
     blocks.forEach((b, i) => {
       b.site = i === 0 ? (row.site || "") : ""; b.vclass = i === 0 ? (row.vclass || "") : ""; b.item = i === 0 ? (row.item || "") : ""; b.biko = i === 0 ? note : "";
