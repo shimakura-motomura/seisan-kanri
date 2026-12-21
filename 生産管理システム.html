@@ -689,6 +689,7 @@
   .ich2-colh.tz.tz-on { background: #ec3013; color: #fff; font-weight: 700; }
   .ich2-nowrap { white-space: nowrap; }
   .skk-st { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 3px; }
+  .skk-st.ca { background: #e5e5e5; color: #666; } #screen-shukka tr.skk-cancel td:not(.col-status):not(.r):not(.ts3-chk) { color: #999; text-decoration: line-through; }
   .skk-st.ok { background: #e1f5ee; color: #0f6e56; } .skk-st.yo { background: #faeeda; color: #854f0b; }
   .ich2-ellipsis { overflow: hidden; text-overflow: ellipsis; }
   .ich2-tabular { font-variant-numeric: tabular-nums; }
@@ -2002,7 +2003,7 @@
               <button type="button" class="ts3-btn" id="skkRouteAdd">行き先を足す</button><button type="button" class="ts3-btn" id="skkRouteGo" style="font-weight:700;">入れる</button><button type="button" class="ts3-btn" id="skkRouteCancel">やめる</button></div></div>
           <div class="skk-fjnote" id="skkFjNote">会社(運送)がﾌｼﾞ梱のとき、オレンジの欄が<b>送り状</b>に載ります(→のあとが、送り状のどこに載るか)</div>
           <div class="ich2-edit-grid skk-grid">
-            <div class="ich2-edit-field"><label>状態</label><select id="skkf-status"><option value="予定">予定(未確定)</option><option value="確定">確定</option></select></div>
+            <div class="ich2-edit-field"><label>状態</label><select id="skkf-status"><option value="予定">予定(未確定)</option><option value="確定">確定</option><option value="キャンセル">キャンセル</option></select></div>
             <div class="ich2-edit-field fj-f"><label>積込日<span class="fj-t">→発送日</span></label><input type="text" id="skkf-loadDate"></div>
             <div class="ich2-edit-field fj-f"><label>搬入日<span class="fj-t">→着日指定</span></label><input type="text" id="skkf-date"></div>
             <div class="ich2-edit-field fj-f"><label>搬入時間<span class="fj-t">→着日指定</span></label><input type="text" id="skkf-time"></div>
@@ -5900,7 +5901,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("tsBillStatus").textContent = "";
     const MAP = { "製造番号": "seiban", "現場名": "site", "品名": "item", "寸法": "vclass", "完成納品": "dateFull", "業者": "company", "価格": "amount", "請求済": "billed", "請求日": "billDate" };
     tsBillSel.clear();
-    tsBillRows = skkAll.filter(r => r.status === "確定" && String(r.company || "").trim()).map(r => ({
+    tsBillRows = skkAll.filter(r => (r.status === "確定" || (r.status === "キャンセル" && Number(r.amount) > 0)) && String(r.company || "").trim()).map(r => ({
       key: "skk" + r.rowIndex, r, ym: r.dateVal === 99999999 ? 0 : Math.floor(r.dateVal / 100),
       get: k => k === "完成納品" ? (r.dateFull || r.date) : r[MAP[k]], set: (k, v) => { r[MAP[k]] = v; }
     }));
@@ -7748,7 +7749,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function skkFilteredRows() {
     const q = skkQuery.toLowerCase();
     let rows = skkAll.filter(r => !q || (r.site + r.item + r.company + r.seiban).toLowerCase().includes(q));
-    if (!skkShowAll) { const t = skkTodayVal(); rows = rows.filter(r => r.status !== "確定" || Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal) >= t); }   // 済んだ出荷は隠す
+    if (!skkShowAll) { const t = skkTodayVal(); rows = rows.filter(r => (r.status !== "確定" && r.status !== "キャンセル") || Math.max(r.loadVal === 99999999 ? 0 : r.loadVal, r.dateVal === 99999999 ? 0 : r.dateVal) >= t); }   // 済んだ出荷は隠す
     rows = rows.slice().sort((a, b) => (skkSortCo ? (!String(a.company || "").trim() - !String(b.company || "").trim()) || String(a.company || "").localeCompare(String(b.company || ""), "ja") : 0)
       || (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time || "").localeCompare(String(b.time || "")));
     return rows;
@@ -7765,9 +7766,9 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("skkCountLabel").textContent = rows.length + "件";
     document.getElementById("skkDetailTbody").innerHTML = rows.map(r => {
       const sel = skkSel.has(r.rowIndex);
-      return '<tr data-skkrow="' + r.rowIndex + '"' + (sel ? ' class="selected"' : "") + '>' +
+      return '<tr data-skkrow="' + r.rowIndex + '"' + (sel || r.status === "キャンセル" ? ' class="' + (sel ? "selected " : "") + (r.status === "キャンセル" ? "skk-cancel" : "") + '"' : "") + '>' +
         '<td class="ts3-chk"><input type="checkbox" data-skkrow="' + r.rowIndex + '"' + (sel ? " checked" : "") + '></td>' +
-        '<td><span class="skk-st ' + (r.status === "確定" ? "ok" : "yo") + '">' + e(r.status) + '</span></td>' +
+        '<td><span class="skk-st ' + (r.status === "確定" ? "ok" : r.status === "キャンセル" ? "ca" : "yo") + '">' + e(r.status) + '</span></td>' +
         '<td>' + e(r.loadDate) + '</td><td>' + e(r.date) + '</td><td>' + e(r.time) + '</td>' +
         '<td title="' + e(r.site + (r.seiban ? "\n製番:" + r.seiban : "")) + '">' + e(r.site) + '</td><td title="' + e(r.item) + '">' + e(r.item) + '</td>' +
         '<td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td><td title="' + e(r.hired) + '">' + e(r.hired) + '</td>' +
@@ -7794,7 +7795,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const ahead = r => { const v = r.loadVal !== 99999999 ? r.loadVal : r.dateVal; return v === 99999999 || v >= t; };
     const fixed = all.filter(r => r.status === "確定" && ahead(r) && !(r.loadVal === 99999999 && r.dateVal === 99999999))
       .sort((a, b) => (a.loadVal - b.loadVal) || (a.dateVal - b.dateVal) || String(a.time).localeCompare(String(b.time)));
-    const yotei = all.filter(r => r.status !== "確定" && ahead(r)).sort((a, b) => (a.dateVal - b.dateVal) || (a.loadVal - b.loadVal));
+    const yotei = all.filter(r => r.status !== "確定" && r.status !== "キャンセル" && ahead(r)).sort((a, b) => (a.dateVal - b.dateVal) || (a.loadVal - b.loadVal));
     const groups = new Map();
     fixed.forEach(r => { const k = (String(r.loadDate || "").match(/\d{1,2}\/\d{1,2}/) || [r.loadDate || "積込日未定"])[0]; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const nd = new Date();
@@ -8039,6 +8040,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   // 出荷の積込日・搬入日を、製番の一覧(「出」=出荷日、「搬入」=搬入日)にも入れる。日付として読めないもの(1/上旬など)は入れない
   async function skkSyncIchiran(pl) {
+    if (pl.status === "キャンセル") return;   // キャンセルは一覧の出・搬入に写さない
     if (String(pl.kubunH || "").includes("横持")) return;   // 区分が「横持」(外注先への配送)は、現場への出荷ではないので一覧に写さない
     const nos = skkSeibanList(pl.seiban);
     if (!nos.length) return;
