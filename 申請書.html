@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 10:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 10:30</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -1437,6 +1437,13 @@ function cxQuestions(){
   num('cx_cv_t', 'ふた板厚さ', 'mm'); num('cx_ts_t', '管板厚さ', 'mm');
   num('len_hi', '被加熱側 胴の長さ（明細書）', 'mm', 's'); num('len_src', '熱源側 胴の長さ（明細書）', 'mm', 's');
   num('cx_co_mat', 'コイル管の材料', '', 'm');
+  // 図面から取った・推定した・決まりどおりにした値は、チェックではなく「はい／違う→値」で聞く（2026-12-21）
+  const dw = ((d.cx_dxf || {}).warn || []), dwHas = re => dw.some(w => re.test(w));
+  if(dwHas(/^ふた板の材料/) && !blank(d.cx_cv_mat)){ const w = dw.find(w => /^ふた板の材料：/.test(w)) || dw.find(w => /^ふた板の材料/.test(w));
+    Q.push({id:'q_cv_mat', label:'ふた板の材料', q:`ふた板の材料は <b>${esc(d.cx_cv_mat)}</b> ですか？`, why:got.cx_cv_mat ? ((got.cx_cv_mat.why || '') + (w ? '／' + w.replace(/\s*図面で確かめてください。?/g, '') : '')) : '', cur:String(d.cx_cv_mat), input:true, apply:x => { d.cx_cv_mat = x; }}); }
+  if(dwHas(/本体フランジのボルト材料が図面に書いてない/)) Q.push({id:'q_bmat', label:'フランジのボルト材料', q:`本体フランジのボルト材料は <b>${esc(d.cx_sf_bmat || 'SS400ボルト')}</b> ですか？（図面に書いていないので、決まりどおり SS400 で計算）`, cur:String(d.cx_sf_bmat || 'SS400ボルト'), input:true, apply:x => { d.cx_sf_bmat = x; }});
+  if(dwHas(/^容量計算：ノズルの長さを図面の寸法から推定/)) (d.cx_vol || []).filter(v => /推定/.test(v.src || '')).forEach(v => {
+    Q.push({id:'q_vl_' + v.name, label:`${v.name}の長さ`, q:`容量計算：${esc(v.name)}の長さは <b>${esc(v.L)}mm</b> ですか？（図面の寸法から推定）`, why:String(v.src || ''), cur:String(v.L), input:true, apply:x => { v.L = x; }}); });
   (d.cx_noz || []).filter(z => /圧力計|温度計|空気抜|エアー抜/.test(z.name) && !/水高/.test(z.name)).forEach(z => {
     Q.push({id:'q_side_' + z.no, label:`${z.no} の側`, q:`${esc(z.no)}（${esc(z.name)}）はどちら側？`, cur:z.side, choices:[['被加熱','被加熱側'],['熱源','熱源側']], apply:x => { z.side = x; }}); });
   (d.cx_noz || []).filter(z => /掃除口|検査口/.test(z.name)).forEach(z => { const pz = pnoz.find(y => String(y.no).replace(/\s/g, '') === z.no), b = pz && pz.qty != null ? nf(pz.qty) : null, a = nf(z.qty || 1);
@@ -1760,6 +1767,7 @@ function cxConfirmList(R){
   // 決め事（図面に書いていないので決まりどおりにしたこと）は1行にまとめて、チェックは1回（2026-12-14）。図面から読んで判断したことは1行ずつ
   const kime = [];
   ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので|の取付け位置（胴か鏡か）を図面で確かめてください|は鏡に付いていると図面から判断しました/.test(w)).forEach(w => {
+    if(/^ふた板の材料|^容量計算：ノズルの長さを図面の寸法から推定|本体フランジのボルト材料が図面に書いてない|継目無（-S）か溶接（-A）かが図面にない/.test(w)) return;   // 質問（はい／違う→値）で聞く
     if(KIME_RE.test(w)) kime.push(w.replace(/\s*図面で確かめてください。?/g, '').trim()); else L.push({lv:2, tag:'図面', msg:w}); });
   if(kime.length) L.push({lv:5, tag:'決め事', msg:'図面に書いていないので、決まりどおりにしたこと：' + kime.join(' ／ '), items:kime});
   (R.err || []).filter(w => !/^安全弁：弁のメーカー・型式と流出面積S/.test(w)).forEach(w => /^コイルの外圧：支持間隔 L が空/.test(w) ? (CUR.cx_dxf && CUR.cx_dxf.got ? L.push({lv:3, tag:'入力', lIn:true, msg:'DXFを読みましたが、コイルの長さ L が図面から出せませんでした。図面を見て、ストレート部（図面の寸法）だけ入れてください。最外Rは管板の段から計算済みです。L の計算はシステムがします。'}) : L.push({lv:3, tag:'DXF', msg:'DXFが読み込まれていません。コイルの長さ L はDXFから自動で計算します。「1 基本情報」に戻って、DXFを読み込み直してください。'})) : L.push({lv:3, tag:'計算', msg:w}));   // 安全弁の型式・Sは図面と見比べる項目ではないので、図面確認には出さない（数値確認の計算結果に出る）
