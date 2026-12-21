@@ -2852,7 +2852,7 @@
       return (
         '<tr style="--rowbg:' + (checked ? "var(--color-accent-100)" : "var(--color-bg)") + ';">' +
         '<td class="ich2-sticky-col center" style="left:0;"><input type="checkbox" class="ich2-row-check" data-key="'+ich2Esc(key)+'" '+(checked?"checked":"")+' style="width:13px;height:13px;accent-color:var(--color-accent);"></td>' +
-        '<td class="ich2-sticky-col" style="left:24px;">'+(zumen ? '<button type="button" class="ich2-no-btn" onclick="openZumenPreview(\''+ich2Esc(zumen).replace(/'/g,"&#39;")+'\')" title="図面をプレビュー">'+ich2Esc(r[iSeizou])+'</button>' : ich2Esc(r[iSeizou]))+'</td>' +
+        '<td class="ich2-sticky-col" style="left:24px;">'+(zumen ? '<button type="button" class="ich2-no-btn" data-genba="'+ich2Esc(r[iGenba])+'" onclick="openZumenPreview(\''+ich2Esc(zumen).replace(/'/g,"&#39;")+'\', this.dataset.genba)" title="図面をプレビュー">'+ich2Esc(r[iSeizou])+'</button>' : ich2Esc(r[iSeizou]))+'</td>' +
         '<td class="ich2-sticky-col ich2-tabular" style="left:84px;" title="'+ich2Esc(ich2FullDate(r[iNouki], ich2RowRef(r, progIdx)))+'">'+ich2Esc(formatDateShort(r[iNouki]))+'</td>' +
         '<td class="ich2-sticky-col ich2-nowrap ich2-ellipsis" style="left:122px;">'+ich2Esc(r[iGenba])+'</td>' +
         '<td class="ich2-sticky-col ich2-muted ich2-nowrap ich2-ellipsis grp-end" style="left:218px;">'+ich2Esc(r[iHinmei])+'</td>' +
@@ -5583,7 +5583,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
           td.className = "ts3-sticky after-chk";
           if (prod.zumen) {
             const a = document.createElement("button"); a.type = "button"; a.className = "ts3-no-link"; a.title = "図面をプレビュー";
-            a.addEventListener("click", () => openZumenPreview(prod.zumen)); a.textContent = v; td.appendChild(a);
+            a.addEventListener("click", () => openZumenPreview(prod.zumen, o.get("現場名") || prod.genbaMei)); a.textContent = v; td.appendChild(a);
           } else td.textContent = v;
         } else if (label === "製作") {
           td.textContent = ich2SeisakuLabel(v);
@@ -8196,7 +8196,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
 
   // 図面プレビュー(Googleドライブの重いフル画面ビューアではなく、軽量な埋め込みプレビューをその場で開く)
-  function openZumenPreview(url) {
+  function openZumenPreview(url, genba) {   // genba=現場名(印刷してPDFにするときのファイル名)
     if (!url) return;
     const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
     const fileId = m ? m[1] : null;
@@ -8223,11 +8223,12 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("zumenIframe").src = src;
     document.getElementById("zumenOpenNewTab").href = url;
     const pb = document.getElementById("zumenPrintBtn");
-    pb.onclick = () => zumenPrint(fileId, pb);
+    pb.onclick = () => zumenPrint(fileId, pb, genba);
     pb.style.display = fileId ? "" : "none";
   }
 
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
+  let zumenOrigTitle = "";
   const PDFJS_BASE = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
   let pdfjsReady = null;
   function loadPdfJs() {
@@ -8249,7 +8250,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     pdfjsReady.catch(() => { pdfjsReady = null; });
     return pdfjsReady;
   }
-  async function zumenPrint(fileId, btn) {
+  async function zumenPrint(fileId, btn, genba) {
     if (!fileId || btn.disabled) return;
     const label = btn.textContent;
     btn.disabled = true; btn.textContent = "準備中...";
@@ -8281,7 +8282,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       document.body.appendChild(fr);
       const d = fr.contentWindow.document;
       d.open();
-      d.write('<!doctype html><html><head><meta charset="utf-8"><title>図面</title><style>' +
+      d.write('<!doctype html><html><head><meta charset="utf-8"><title>' + ich2Esc(String(genba || "").trim() || "図面") + '</title><style>' +
         '@page{size:' + (landscape ? "landscape" : "portrait") + ';margin:6mm}' +
         'html,body{margin:0;padding:0;background:#fff}' +
         '.pg{width:100%;height:100vh;display:flex;align-items:center;justify-content:center;page-break-after:always;break-after:page;overflow:hidden}' +
@@ -8292,6 +8293,15 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       const imgEls = Array.from(d.images);
       await Promise.all(imgEls.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
       fr.contentWindow.focus();
+      // PDFで保存するときのファイル名は、画面側の題名が使われるので、印刷の間だけ現場名にする
+      const name = String(genba || "").trim();
+      if (name) {
+        const orig = zumenOrigTitle || (zumenOrigTitle = document.title);
+        document.title = name;
+        const back = () => { document.title = orig; };
+        fr.contentWindow.addEventListener("afterprint", back);
+        setTimeout(back, 120000);
+      }
       fr.contentWindow.print();
       setTimeout(() => fr.remove(), 120000);
     } catch (e) {
