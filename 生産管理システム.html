@@ -5169,12 +5169,17 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (!confirm("この買入品を、一覧から削除します。\n\n" + [g("区分"), g("型式"), "数 " + g("数"), g("現場名")].filter(Boolean).join("  ") + "\n\n消した内容は、スプレッドシートの「削除済み」シートに残ります。\nよろしいですか？")) return;
     const rowNo = ed.rowNo, model = g("型式");
     document.getElementById("bkOverlay").hidden = true; bkEditing = null;
-    ich2Selected.delete("buy:" + rowNo);
+    // 先に画面から消す(保存は裏で)。下の行はシートの行番号が1つ繰り上がるので、番号もそろえる
+    const ix = ich2BuyRowNo.indexOf(rowNo);
+    if (ix !== -1) { ich2BuyAll.splice(ix, 1); ich2BuyRowNo.splice(ix, 1); }
+    ich2BuyRowNo = ich2BuyRowNo.map(n => n > rowNo ? n - 1 : n);
+    const keep = [...ich2Selected].filter(k => k !== "buy:" + rowNo).map(k => { const m = k.match(/^buy:(\d+)$/); return m && Number(m[1]) > rowNo ? "buy:" + (Number(m[1]) - 1) : k; });
+    ich2Selected.clear(); keep.forEach(k => ich2Selected.add(k));
+    ich2RenderAll();
     bgSave("買入品の削除(" + model + ")", async () => {
       const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ type: "deleteBuy", rowIndex: rowNo, model }) });
       const data = await res.json();
       if (data.result !== "success") throw new Error(data.message || "削除に失敗しました");
-      await bkReloadList();
     }, () => { bkReloadList(); });
   });
 
