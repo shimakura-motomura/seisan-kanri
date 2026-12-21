@@ -3201,6 +3201,7 @@
       <td class="hk-old" style="width:90px"></td>
       <td style="width:110px"><input type="text" class="hk-newv" placeholder="例 10/20"></td></tr>`;
   }
+  function hkDeptList() { const i = ich2Header.indexOf("製"); return i === -1 ? [] : [...new Set(ich2All.map(r => String(r[i] || "").trim()).filter(Boolean))]; }
   function hkRenderNew() {
     const rows = [];
     const n = Math.max(5, hkPre.length);
@@ -3208,6 +3209,7 @@
     document.getElementById("hkBody").innerHTML = `
       <div style="font-size:13px;font-weight:700">作成者:本村</div>
       <table class="hk-table"><thead><tr><th>製造番号</th><th>現場名 / 品名 / 寸法</th><th>変更の種類</th><th>旧</th><th>新(変更後)</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+      <datalist id="hkDeptList">${hkDeptList().map(v => `<option value="${hkEsc(v)}">`).join("")}</datalist>
       <div><button type="button" class="hk-mini" id="hkAddRow">＋行を追加</button> <span style="font-size:12px;color:#555">同じ製品で2つ変えるときは、行を2つにします(例:納期と検査日)</span></div>
       <div class="ich2-edit-field"><label>用紙の文面(自動で入ります。直せます)</label><input type="text" id="hkTitle"></div>
       <div class="ich2-edit-field"><label>備考(任意。表の下に出ます)</label><input type="text" id="hkBiko"></div>`;
@@ -3224,13 +3226,16 @@
     const noNew = HK_NONEW.includes(kind);
     nv.disabled = noNew; if (noNew) nv.value = "";
     nv.placeholder = noNew ? "(入力なし)" : (kind === "製作部署" ? "例 工藤" : "例 10/20");
-    if (!no) { info.textContent = ""; old.textContent = ""; hkUpdateTitle(); return; }
+    if (!no) { info.textContent = ""; old.textContent = ""; old.dataset.k = ""; hkUpdateTitle(); return; }
     const r = hkLookup(no);
-    if (!r) { info.innerHTML = '<span style="color:#c0392b">この製造番号は一覧にありません</span>'; old.textContent = ""; hkUpdateTitle(); return; }
+    if (!r) { info.innerHTML = '<span style="color:#c0392b">この製造番号は一覧にありません</span>'; old.textContent = ""; old.dataset.k = ""; hkUpdateTitle(); return; }
     const g = c => { const i = ich2Header.indexOf(c); return i === -1 ? "" : (r[i] || ""); };
     info.textContent = [g("現場名"), g("品名"), g("寸法")].filter(Boolean).join(" / ");
     const c = HK_COL[kind];
-    old.textContent = noNew ? "—" : (kind === "製作部署" ? (g(c) || "(空)") : (hkShort(formatDateOnly(g(c))) || "(空)"));
+    if (kind === "製作部署") {   // 旧の製作部署は、一覧を先に直したあとでも選べる・書き換えられる(候補は一覧にある製作部署)
+      const key = no + "|" + kind;
+      if (old.dataset.k !== key) { old.dataset.k = key; old.innerHTML = '<input type="text" class="hk-oldv" list="hkDeptList" style="width:84px" value="' + hkEsc(g(c)) + '" placeholder="旧の部署">'; }
+    } else { old.dataset.k = ""; old.textContent = noNew ? "—" : (hkShort(formatDateOnly(g(c))) || "(空)"); }
     hkUpdateTitle();
   }
   async function hkRenderList() {
@@ -3377,7 +3382,8 @@
       }
       const g = c => { const i = ich2Header.indexOf(c); return i === -1 ? "" : (r[i] || ""); };
       const c = HK_COL[kind];
-      const oldVal = c ? (kind === "製作部署" ? String(g(c)) : (formatDateOnly(g(c)) || "")) : "";
+      const oldIn = tr.querySelector(".hk-oldv");
+      const oldVal = c ? (kind === "製作部署" ? (oldIn ? oldIn.value.trim() : String(g(c))) : (formatDateOnly(g(c)) || "")) : "";
       items.push({ seizou: no, genba: g("現場名"), hinmei: g("品名"), sunpou: g("寸法"), kind, oldVal, newVal: nv });
     }
     const title = (document.getElementById("hkTitle").value || "").trim();
