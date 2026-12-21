@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 19:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月21日 19:20</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -2073,7 +2073,7 @@ function calcBookPages(R){
       AC35:`${R.flange.A}A`, AC37:c.P, AC39:R.T.hi, AC41:c.mat, AC43:c.sa, AC45:c.sa0, AC47:1, AC49:c.d, AC51:c.C, AC53:L.Wm1, AC55:L.Wg, AC57:c.hG, AC59:L.H, AC61:L.HP, AC63:L.b, AC65:R.flange.m, AC67:c.a1, AC69:c.a2}); }
   // 規格フランジ使用一覧表
   { const fl = [];
-    (d.cx_noz || []).filter(n => n.conn !== 'ソケット').forEach(n => { fl.push([n.no, n.A, n.conn.replace(/F$/, ''), 'SOP.FF.', n.fmat]); if(n.blind) fl.push([n.no, n.A, n.conn.replace(/F$/, ''), 'BL.FF.', n.fmat]); });
+    (d.cx_noz || []).filter(n => n.conn !== 'ソケット').forEach(n => { fl.push([n.no, n.A, n.conn.replace(/F$/, ''), /16K/.test(n.conn) ? 'SOH.FF.' : 'SOP.FF.', n.fmat]); if(n.blind) fl.push([n.no, n.A, n.conn.replace(/F$/, ''), 'BL.FF.', n.fmat]); });
     (d.cx_bf || []).filter(f => f.std !== '規格外').forEach(f => fl.push([f.name, f.A, f.std, String(f.type || '').replace(/-/g, '.').replace(/\.?$/, '.'), f.mat]));
     const mg = []; fl.forEach(r => { const key = r.slice(1).join('|'), m = mg.find(x => x.key === key); if(m) m.names.push(r[0]); else mg.push({key, names:[r[0]], r}); });
     const v = {T6:R.P.src, AA6:R.P.hi, T8:R.T.src, AA8:R.T.hi};
@@ -2168,6 +2168,11 @@ function calcBookHtml(pg){
     tpl.content.querySelectorAll('svg [data-a1]').forEach(e => { const row = +e.dataset.a1.split(',')[2] + r1 - 1; if(hs.has(row)) e.remove(); });
     const cn = a => a.replace(/\d+/g, '').split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
     tpl.content.querySelectorAll('td[data-a]').forEach(td => { const a = td.dataset.a, r = +a.replace(/\D/g, ''), c = cn(a); if(hs.has(r) && c >= 5 && c <= 34) td.style.border = 'none'; }); }
+  // 平ふた板（ボルト荷重）の根号：Excelの図形が「角から角への斜め1本線」になって式に取り消し線のように見えるので、√の形（短い払い→長い斜め→上の横線）に描き直す
+  tpl.content.querySelectorAll('svg line[data-k="lv"]').forEach(l => { const x1 = +l.getAttribute('x1'), y1 = +l.getAttribute('y1'), x2 = +l.getAttribute('x2'), y2 = +l.getAttribute('y2');
+    if(Math.abs(x2 - x1) < 150 || Math.abs(y1 - y2) > 60 || y2 >= y1) return;
+    const H = y1 - y2, pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    pl.setAttribute('points', `${x1},${y1 - H * 0.4} ${x1 + 6},${y1} ${x1 + 6 + H * 0.45},${y2} ${x2},${y2}`); pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#000'); pl.setAttribute('stroke-width', '1'); l.replaceWith(pl); });
   // 水圧試験圧力：「Ｐ」「×」の下に出る余分な線は消す（原本は分数の線（σn／σa）だけ）
   if(pg.tpl === '水圧') tpl.content.querySelectorAll('td[data-a]').forEach(td => { if(/^(Ｐ|×)$/.test(td.textContent.trim())) td.style.borderBottom = 'none'; });
   // 本体フランジの形状図（Excel ではグラフで描いている。ここでは同じ寸法の入った図を描く）
