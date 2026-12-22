@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 08:45</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 09:20</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -3417,8 +3417,11 @@ function hinaLayout(root){
   (root || document).querySelectorAll('.xs').forEach(xs => {
     const tb = xs.querySelector('table.xt'), sv = xs.querySelector('svg.xsv'); if(!tb) return;
     const X = [0]; tb.querySelectorAll('col').forEach(c => X.push(X[X.length - 1] + parseFloat(c.style.width)));
+    // フランジの見出し：Excel の「選択範囲内で中央」。右に続く空のマスまで含めた幅の中央に置く（1マス分の中央だと枠の左にはみ出す）
+    if(xs.closest('[data-fl]')) xs.querySelectorAll('td > .o.oc').forEach(d => { const td = d.parentNode; let w = td.offsetWidth, n = td.nextElementSibling;
+      while(n && n.dataset.h === 'c' && !n.textContent.trim()){ w += n.offsetWidth; n = n.nextElementSibling; } if(w > td.offsetWidth) d.style.width = (w - 4) + 'px'; });
     const Y = [...tb.rows].map(r => r.offsetTop); Y.push(tb.offsetHeight);
-    xs.style.height = tb.offsetHeight + 'px'; if(!sv) return; sv.setAttribute('height', tb.offsetHeight);
+    xs.style.height = tb.offsetHeight + 'px'; if(!sv || !sv.querySelector('[data-k]')) return; sv.setAttribute('height', tb.offsetHeight);   // 形状図（data-k なし）は高さを変えない
     const P = s => { const [c, co, r, ro] = s.split(',').map(Number); return [(X[c] ?? X[X.length - 1]) + co, (Y[r] ?? Y[Y.length - 1]) + ro]; };
     sv.querySelectorAll('[data-k]').forEach(e => { const p1 = P(e.dataset.a1), p2 = P(e.dataset.a2), k = e.dataset.k;
       if(k === 'el'){ e.setAttribute('cx', (p1[0] + p2[0]) / 2); e.setAttribute('cy', (p1[1] + p2[1]) / 2); e.setAttribute('rx', Math.abs(p2[0] - p1[0]) / 2); e.setAttribute('ry', Math.abs(p2[1] - p1[1]) / 2); }
@@ -3510,7 +3513,7 @@ async function vecSheet(el, doc, PG, M, F, opt){
     try{
       let url;
       if(/^svg$/i.test(e.tagName)){   // 図（SVG）：そのまま画像にする（ロゴ・飾りの線など）
-        const cl = e.cloneNode(true); cl.setAttribute('width', r.width); cl.setAttribute('height', r.height); if(!cl.getAttribute('xmlns')) cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        const cl = e.cloneNode(true); cl.removeAttribute('style'); cl.setAttribute('width', r.width); cl.setAttribute('height', r.height); if(!cl.getAttribute('xmlns')) cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
         const img = new Image(); await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(cl)); });
         const cv = document.createElement('canvas'); cv.width = Math.round(r.width * 3); cv.height = Math.round(r.height * 3); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); url = cv.toDataURL('image/png');
       } else url = (await html2canvas(e, {scale:3, backgroundColor:null})).toDataURL('image/png');
@@ -3524,6 +3527,7 @@ async function vecSheet(el, doc, PG, M, F, opt){
     const r = e.getBoundingClientRect(); if(r.width === 0 && r.height === 0) continue;
     const tag = e.tagName;
     if(tag === 'IMG' || tag === 'CANVAS' || tag === 'svg' || tag === 'SVG') continue;
+    if(e.ownerSVGElement) continue;   // 図の中の文字は図の画像に入っている（縦書きの寸法が崩れるので重ねて書かない）
     if(e !== el){
       const bg = rgb(cs.backgroundColor);
       if(bg && bg.a > 0.05 && !(bg.r > 0.98 && bg.g > 0.98 && bg.b > 0.98)) page.drawRectangle({x:X(r.left), y:Y(r.bottom), width:r.width * sc, height:r.height * sc, color:col(bg), opacity:bg.a});
