@@ -1976,8 +1976,8 @@
             </div>
             <div style="height:calc(56vh - 28px);overflow:auto;border:1px solid var(--color-divider);background:#fff;">
               <table class="kt-tbl" style="min-width:0;">
-                <colgroup><col style="width:26px"><col style="width:84px"><col style="width:86px"><col style="width:148px"><col style="width:44px"><col style="width:104px"><col style="width:44px"></colgroup>
-                <thead><tr><th><input type="checkbox" id="hsChkAll" title="いま出ている書類を、全部チェック"></th><th>作成</th><th>種類</th><th>現場名</th><th>日付</th><th>宛先</th><th>FAX</th></tr></thead>
+                <colgroup><col style="width:26px"><col style="width:84px"><col style="width:86px"><col style="width:140px"><col style="width:52px"><col style="width:104px"><col style="width:44px"></colgroup>
+                <thead><tr><th><input type="checkbox" id="hsChkAll" title="いま出ている書類を、全部チェック"></th><th>作成</th><th>種類</th><th>現場名</th><th id="hsDateTh">日付</th><th>宛先</th><th>FAX</th></tr></thead>
                 <tbody id="hsTbody"></tbody>
               </table>
             </div>
@@ -6138,7 +6138,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
     pfWait(fr, () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
-    hsAdd("注文書", { site: hsSites(od.src), date: date.m + "/" + date.d, to: v("odTo") }, html, hsTitle(html));   // 送付履歴に残す
+    hsAdd("注文書", { site: hsSites(od.src), date: hsOrderDate(html) || date.m + "/" + date.d, to: v("odTo") }, html, hsTitle(html));   // 送付履歴に残す
     // 注文日を記録(裏で保存)
     const ds = date.y + "/" + date.m + "/" + date.d, src = od.src.slice();
     const olds = src.map(o => o.get("注文日"));
@@ -6231,7 +6231,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
     pfWait(fr, () => { fr.contentWindow.focus(); try { fr.contentWindow.fitAll(); } catch (e) { /* 縮小できなくても印刷は続ける */ } fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); });
-    hsAdd("注文書", { site: hsSites(gs.src), date: date.m + "/" + date.d, to: v("gsTo") }, html, hsTitle(html));   // 送付履歴に残す
+    hsAdd("注文書", { site: hsSites(gs.src), date: hsOrderDate(html) || date.m + "/" + date.d, to: v("gsTo") }, html, hsTitle(html));   // 送付履歴に残す
     // 注文日を記録(まだ注文日が無い行だけ。注文済みの行は最初の注文日を残す)
     const ds = date.y + "/" + date.m + "/" + date.d, src = gs.src.filter(o => !String(o.get("注文日") || "").trim());
     document.getElementById("gsOverlay").hidden = true;
@@ -6388,6 +6388,29 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (f) return f[0];
     return t.replace(/株式会社|有限会社|\(株\)|\(有\)/g, " ").trim().split(/\s+/)[0].replace(/(御中|様)$/, "") || "宛先なし";
   }
+  // 注文書の中身から、持込日(外装は塗装日)を拾う。いくつかあるときは「1/12・1/18」のように並べる
+  function hsOrderDate(html) {
+    const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+    for (const t of doc.querySelectorAll("table")) {
+      const hd = [...(t.rows[0] ? t.rows[0].cells : [])].map(c => c.textContent.trim()), i = hd.findIndex(h => h === "持込日" || h === "塗装日");
+      if (i < 0) continue;
+      const v = [...new Set([...t.rows].slice(1).filter(r => !r.cells[i] || !r.cells[i].querySelector("small")).map(r => r.cells[i] ? r.cells[i].textContent.trim() : "").filter(Boolean))];
+      return v.join("・");
+    }
+    return "";
+  }
+  // 前に作った注文書は、日付の欄に注文日が入っている。書類の中身を読んで、持込日に直して見せる(シートは書き換えない)
+  async function hsFixOrderDates() {
+    const old = hsRows.filter(r => r.kind === "注文書" && r.date === r.at.replace(/^\d{4}\//, "").split(" ")[0]);
+    for (let i = 0; i < old.length; i += 20) {
+      const part = old.slice(i, i + 20);
+      try {
+        const res = await ich2FetchSheetsRanges(part.map(r => "送付履歴!I" + r.row));
+        part.forEach((r, k) => { const h = String((res[k] && res[k][0] && res[k][0][0]) || ""); if (h) { r.html = h; r.date = hsOrderDate(h) || r.date; } });
+      } catch (e) { return; }
+      hsRender();
+    }
+  }
   function hsRenderSubs() {
     const cnt = new Map(); let n = 0;
     hsAll().forEach(r => { if (!hsKind || r.kind === hsKind) { const k = hsSubOf(r); cnt.set(k, (cnt.get(k) || 0) + 1); n++; } });
@@ -6448,6 +6471,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       hsRows = (rows || []).map((r, i) => ({ id: String(r[0] || ""), at: String(r[1] || ""), kind: String(r[2] || ""), site: String(r[3] || ""), date: String(r[4] || ""), to: String(r[5] || ""), fname: String(r[6] || ""), fax: String(r[7] || ""), row: i + 2 })).filter(r => r.id).filter((r, i, arr) => arr.findIndex(x => x.id === r.id) === i);   // 同じ書類が二重に保存されていたら1件にまとめる
     } catch (e) { hsRows = []; }
     hsRender();
+    hsFixOrderDates();
   }
   function hsAll() {
     const ids = new Set(hsRows.map(r => r.id));
@@ -6460,7 +6484,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const e = ich2Esc;
     document.getElementById("hsCount").textContent = list.length + "件";
     hsLastChk = null;
-    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td title="' + e(hsKindName(r.kind)) + '">' + e(hsKindName(r.kind)) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td>' + e(r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
+    document.getElementById("hsDateTh").textContent = hsKind !== "注文書" ? "日付" : hsSub === "東洋" ? "塗装日" : "持込日";
+    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td title="' + e(hsKindName(r.kind)) + '">' + e(hsKindName(r.kind)) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td title="' + e(r.date) + '">' + e(r.date.includes("・") ? r.date.split("・")[0] + "他" : r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
       '<tr><td colspan="6" style="text-align:center;color:#888;height:50px;">' + (hsRows.length || hsLocal.length ? "見つかりません" : "まだ履歴はありません(これから印刷した書類が残ります)") + '</td></tr>';
   }
   function hsDelLabel() {   // 削除ボタンの表示:チェックがあればその件数、なければ見ている1件
@@ -8308,7 +8333,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 15:43";
+  const APP_REV = "2026年12月22日 15:44";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
