@@ -6185,7 +6185,15 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       lines.push(["", "", "", "", "", "", ""]);
     });
     while (lines.length < 30) lines.push(["", "", "", "", "", "", ""]);
-    const td = (c, cls) => '<td' + (cls ? ' class="' + cls + '"' : "") + '>' + (String(c).startsWith("<small>") ? c : e(c)) + '</td>';
+    // 枠に入らない長い文字は、文字数から先に大きさを決めて小さくしておく(パソコンのフォントや読み込みの早さに左右されないように)
+    const GS_W = [9, 6, 12, 20, 14, 10, 29];   // 列幅(%)。表の幅は182mm
+    const fitPt = (c, i) => {
+      const t = String(c); if (t.startsWith("<small>")) return "";
+      let em = 0; for (const ch of t) em += /[\x20-\x7e\uff61-\uff9f]/.test(ch) ? 0.6 : 1;
+      const pt = (182 * GS_W[i] / 100 * 72 / 25.4 - 7.5) / em;
+      return em && pt < 10 ? ' style="font-size:' + Math.max(4, Math.floor(pt * 10) / 10) + 'pt"' : "";
+    };
+    const td = (c, cls, i) => '<td' + (cls ? ' class="' + cls + '"' : "") + fitPt(c, i) + '>' + (String(c).startsWith("<small>") ? c : e(c)) + '</td>';
     const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '注文書東洋</title><style>' +
       '@page{size:A4 portrait;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:10.5pt;color:#000;margin:0;padding:14mm 14mm}' +
       '.to{font-size:11pt;margin-bottom:10px}.r{text-align:right;line-height:1.7}.lead{margin:14px 0 2px}' +
@@ -6195,7 +6203,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       '<div class="lead">いつもお世話になっております。下記の通り注文いたします。</div>' +
       '<table><colgroup><col style="width:9%"><col style="width:6%"><col style="width:12%"><col style="width:20%"><col style="width:14%"><col style="width:10%"><col style="width:29%"></colgroup>' +
       '<tr><th>塗装日</th><th>人工</th><th>製造№</th><th>現場名</th><th>製品名</th><th>塗料</th><th>他</th></tr>' +
-      lines.slice(0, 40).map(l => '<tr>' + td(l[0], l[7] === "head" ? "c" : "") + td(l[1], l[7] === "head" ? "c" : "") + l.slice(2, 7).map(c => td(c)).join("") + '</tr>').join("") +
+      lines.slice(0, 40).map(l => '<tr>' + td(l[0], l[7] === "head" ? "c" : "", 0) + td(l[1], l[7] === "head" ? "c" : "", 1) + l.slice(2, 7).map((c, i) => td(c, "", i + 2)).join("") + '</tr>').join("") +
       '</table><div class="lg">' + e(document.getElementById("gsLegend").value) + '</div>' +
       // 長い文字は、枠に入るまで小さくする(見切れ防止)。フォントが読み込まれたあと、印刷の直前にも行う
       '<script>function fitAll(){if(window.innerWidth<600)return;document.querySelectorAll("td").forEach(function(t){var fs=parseFloat(getComputedStyle(t).fontSize);while(t.scrollWidth>t.clientWidth&&fs>4){fs-=0.3;t.style.fontSize=fs+"px";}});}(document.fonts?document.fonts.ready:Promise.resolve()).then(fitAll);<\/script></body></html>';
@@ -8248,7 +8256,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 09:59";
+  const APP_REV = "2026年12月22日 11:23";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
