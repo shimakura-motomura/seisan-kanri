@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 14:50</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 16:06</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -2090,7 +2090,7 @@ function calcBookPages(R){
   // 胴（側ごと）。上の表に本体胴、下の表にノズル1つ。ノズルが2つ以上なら、次のページの上下にノズルを入れる
   const jis = {shell:oldJ ? '圧力容器構造規格 第12条 、 JIS B 8265(2010)付属書E.E.2.2(a)' : '圧力容器構造規格 第12条 、 JIS B 8267(2022) 5.2.1 a) E.2.2',
     head:oldJ ? '圧力容器構造規格 第19条 、 JIS B 8265(2010)付属書E.E.3.4' : '圧力容器構造規格 第19条 、 JIS B 8267(2022) 5.2.2 e) E.3.4',
-    tube:oldJ ? '圧力容器構造規格 第26条、JIS B 8265(2010)付属書L.L.4.2' : '圧力容器構造規格 第26条、JIS B 8267(2022) 付属書K.4.2'};
+    tube:oldJ ? '圧力容器構造規格 第26条、JIS B 8265(2010)付属書K.K.4.2' : '圧力容器構造規格 第26条、JIS B 8267(2022) 付属書K.4.2'};
   const pipeJoint = m => `${m}\n使用`;
   ['hi','src'].forEach(s => {
     const x = R.shell[s]; if(!x) return;
@@ -2123,13 +2123,13 @@ function calcBookPages(R){
     add('鏡', {F6:jis.head, O11:lab, O13:h.mat, O14:h.P, O15:h.D, O16:h.Do, O17:Math.round(h.D / 4 * 100) / 100, O19:h.K, O20:lab === '熱源側' ? R.T.src : R.T.hi, O21:h.sa, O23:'継目無し', O24:'-', O25:1, O26:h.a, O27:h.tc, O28:h.t, O29:okng(h.ok)}); });
   // 加熱コイル（内圧）
   if(R.coil){ const c = R.coil;
-    add('コイル', {Q11:'加熱コイル', Q14:d.tube_mat || c.mat, Q15:c.Pin, Q16:Math.round((c.Do - 2 * c.t) * 10) / 10, Q17:c.Do, Q18:R.T.hi, Q19:c.sa, Q21:'継目無し', Q22:1, Q23:c.R, Q24:0, Q25:c.tin, Q27:c.t, Q29:okng(c.tin < c.t)}); }
+    add('コイル', {...(oldJ ? {F7:'圧力容器構造規格 第16条 、 JIS B 8265(2010)付属書E.E.5.a(1)'} : {}), Q11:'加熱コイル', Q14:d.tube_mat || c.mat, Q15:c.Pin, Q16:Math.round((c.Do - 2 * c.t) * 10) / 10, Q17:c.Do, Q18:R.T.hi, Q19:c.sa, Q21:'継目無し', Q22:1, Q23:c.R, Q24:0, Q25:c.tin, Q27:c.t, Q29:okng(c.tin < c.t)}); }
   // 管板
   if(R.tube){ const t = R.tube;
     add('管板', {F6:jis.tube, Q16:'管板', Q19:t.mat, Q21:t.P, Q23:Math.max(R.T.hi, R.T.src), Q25:t.sa, Q27:t.ta, Q29:t.DL, Q31:t.F, Q33:t.Pt, Q35:t.dout, Q37:t.eta, Q39:t.D, Q41:t.A, Q43:t.C, Q45:t.a1, Q47:t.a2, Q49:t.t1, Q51:t.t2, Q53:t.t, Q55:okng(t.ok)}); }
   // ふた板
   if(R.cover && R.cover.type === 'FF'){ const c = R.cover;
-    add('ふた板(FF)', {O11:'被加熱側', O14:c.mat, O16:c.P, O18:R.T.hi, O20:c.sa, O22:'継目無し', O24:'-', O26:1, O28:c.d, O30:c.a1, O32:c.a2, O34:c.tc, O36:c.t, O38:okng(c.ok)}); }
+    add('ふた板(FF)', {...(oldJ ? {F6:'圧力容器構造規格 第25条 、 JIS B 8265(2010)付属書L.L.3.2(a)(1)'} : {}), O11:'被加熱側', O14:c.mat, O16:c.P, O18:R.T.hi, O20:c.sa, O22:'継目無し', O24:'-', O26:1, O28:c.d, O30:c.a1, O32:c.a2, O34:c.tc, O36:c.t, O38:okng(c.ok)}); }
   if(R.cover && R.cover.type === 'RF'){ const c = R.cover, L = c.L, tc = Math.max(c.tm ?? 0, c.tn ?? 0);
     add('2010平ふた板曲げ ', {...(oldJ ? {} : {F9:'( 圧力容器構造規格　第25条：ＪＩＳ Ｂ 8267（2022）附属書L L.3.2 b) 1)   d) 1),2) )'}), F16:c.d, K16:Math.round(0.3 * c.P * 1000) / 1000, R16:L.Wm1, X16:c.hG, AC16:c.a1, AF16:c.a2, AI16:c.tm, K17:c.sa, O17:c.d, U17:c.sa, Y17:1,
       F26:c.d, K26:0, R26:L.Wg, X26:c.hG, AC26:c.a1, AF26:c.a2, AI26:c.tn, K27:c.sa0, O27:c.d, U27:c.sa0, Y27:1, AA31:tc, AE31:tc < c.t ? '<' : 'NG', AF31:c.t,
@@ -2139,7 +2139,10 @@ function calcBookPages(R){
   { const fl = [];
     (d.cx_noz || []).filter(n => n.conn !== 'ソケット').forEach(n => { fl.push([n.no, n.A, n.conn.replace(/F$/, ''), /16K/.test(n.conn) ? 'SOH.FF.' : 'SOP.FF.', n.fmat]); if(n.blind) fl.push([n.no, n.A, n.conn.replace(/F$/, ''), 'BL.FF.', n.fmat]); });
     (d.cx_bf || []).filter(f => f.std !== '規格外').forEach(f => fl.push([f.name, f.A, f.std, String(f.type || '').replace(/-/g, '.').replace(/\.?$/, '.'), f.mat]));
+    // 本体フランジが規格品で強度計算のページを作らないとき（10K 全面座）は、この表に1行書く（原本 E37473・E37514 ほか）
+    const bodyRow = !(R.bodyFl || []).length && !(d.cx_bf || []).length && d.cx_sf_face === 'FF' && /^JIS/.test(d.cx_sf_std || '') && nf(d.cx_sf_A) != null;
     const mg = []; fl.forEach(r => { const key = r.slice(1).join('|'), m = mg.find(x => x.key === key); if(m) m.names.push(r[0]); else mg.push({key, names:[r[0]], r}); });
+    if(bodyRow) mg.push({key:'body', names:['被加熱側・熱源側\n本体フランジ'], r:['', d.cx_sf_A, d.cx_sf_std, 'SOP.FF.', d.cx_sf_mat_src || d.cx_sf_mat_hi || 'SS400']});
     const v = {T6:R.P.src, AA6:R.P.hi, T8:R.T.src, AA8:R.T.hi};
     mg.slice(0, 22).forEach((m, i) => { const r = 16 + i * 2; v['C' + r] = m.names.every(x => /^N-\d+$/.test(x)) ? nosLabel(m.names) : m.names.join('、'); v['J' + r] = +m.r[1]; v['M' + r] = 'A'; v['O' + r] = m.r[2]; v['T' + r] = m.r[3]; v['Y' + r] = m.r[4]; });
     add('フランジ(規格)', v); }
@@ -2181,7 +2184,7 @@ function holeBookPages(R){
   const sb = seibanLine(), nw = R.std !== 'old', P = [];
   R.holes.filter(h => h.r).forEach(h => { const p = h.inp, r = h.r, hd = h.part === '鏡', inner = p.basis === '内径', te = !!p.te;
     const dash = x => x == null || x === 0 ? '-' : x;
-    const v = {C4:'', M7:nw ? '(圧力容器構造規格　第33条：ＪＩＳ Ｂ 8267(2022)附属書F.6.a.)' : '(圧力容器構造規格　第33条：ＪＩＳ Ｂ 8265(2010)附属書F.F.2(a))',
+    const v = {C4:'', M7:nw ? '(圧力容器構造規格　第33条：ＪＩＳ Ｂ 8267(2022)附属書F.6.a.)' : '(圧力容器構造規格　第33条：ＪＩＳ Ｂ 8265(2003)附属書2.5.5.1.a.)',
       W8:'≦', AH8:'≦', V9:inner ? '内径を基準' : '外径を基準', AG9:'外径を基準', AK10:'ＰDo', AI11:' 2σnη+0.8Ｐ',
       M12:`${h.label}ノズル (${h.A}A)`, P14:p.P, P16:p.T, P18:0, P20:r.F, L22:p.etaS, P22:p.pm, P24:p.sv, P26:p.D, P28:p.t, P30:r.tr,
       L32:1, P32:p.nm, P34:p.sn, P36:p.tn, H38:p.OD, P38:r.trn, P40:r.d, P42:'-', P44:te ? p.pmat : '-', P46:te ? p.sp : '-', P48:te ? p.te : '-', H50:te ? p.pw : '', P50:te ? p.Dp : '-',
@@ -2214,7 +2217,7 @@ function flangeBookPages(R, xlsx){
     put(24, r.op.sH, r.SFb); put(25, r.op.sR, p.sfb); put(26, r.op.sT, p.sfb); put(27, r.op.sHR, p.sfb); put(28, r.op.sHT, p.sfb);
     put(33, r.gs.sH, r.SFa); put(34, r.gs.sR, p.sfa); put(35, r.gs.sT, p.sfa); put(36, r.gs.sHR, p.sfa); put(37, r.gs.sHT, p.sfa);
     const old = R.std === 'old';
-    if(old) Object.assign(v, {AA5:'( JIS  B  8265 附属書3による）', BA5:'( JIS  B  8265 附属書3による）', BD29:'', BI29:'', BJ29:'', BK29:'', BL29:'', BD38:'', BI38:'', BJ38:'', BK38:'', BL38:'', BK41:'', BM41:'', BK42:'', BM42:'', BK43:'', BM43:'', BK44:'', BM44:'', BM45:'', BM46:''});
+    if(old) Object.assign(v, {AA5:'( JIS  B  8265 附属書Gによる）', BA5:'( JIS  B  8265 附属書3による）', BD29:'', BI29:'', BJ29:'', BK29:'', BL29:'', BD38:'', BI38:'', BJ38:'', BK38:'', BL38:'', BK41:'', BM41:'', BK42:'', BM42:'', BK43:'', BM43:'', BK44:'', BM44:'', BM45:'', BM46:''});
     const fig = {A:p.Ao, B:p.B, C:p.C, G:r.G, b:r.b, N:f1(r.N), g0:p.g0, g1:p.g1, h:p.h, t:p.t, t0:p.t0, T2:p.T2, Rf:p.Rf, seat:p.seat, gID:p.gID, gOD:p.gOD, n:p.n, M:p.M};
     if(xlsx) P.push({tpl:i === 0 ? '本体フランジ(被加熱側)' : '本体フランジ(熱源側)', name:p.part === '-' ? '本体フランジ' : '本体フランジ(' + p.side + ')', v});
     else P.push({book:'flange', tpl:'E02', v, fig}, {book:'flange', tpl:'E10', v, old}); });
@@ -2853,7 +2856,7 @@ function dxfToCx(items){
           const rk = Object.values(sc).sort((a, b) => a.dd - b.dd);
           let best = rk[0] || null;
           // いちばん近いのが「組でそろえた」ノズル（掃除口・検査口の相方）なら、3倍以内に強め板のまだないノズルがあればそちら（E37296：2つ目の「45×6t」は N-6（N-5 とそろえ済み）ではなく N-1。原本も N-1）
-          if(best && best.n._pre){ const alt = rk.find(r => !r.n.te && r.dd < best.dd * 3); if(alt) best = alt; }
+          if(best && best.n.te){ const pre = best.n._pre, b0 = best, alt = rk.find(r => !r.n.te && r.dd < b0.dd * 3 && (pre || (r.n.A === b0.n.A && r.n.side === b0.n.side))); if(alt) best = alt; }   // すでに強め板を付けたノズルのときは、同じ側・同じ口径のノズルに限って同じ（E36605：2つ目の「45×6t」は N-6 ではなく N-2。原本も N-2,6）
           if(!best) return;
           delete best.n._pre;
           if(!best) return;
@@ -3567,7 +3570,9 @@ function hinaLayout(root){
     xs.querySelectorAll('td').forEach(td => { if(td.textContent.trim().length === 1 && getComputedStyle(td).textAlignLast === 'justify') td.style.textAlignLast = 'center'; });
   });
 }
-const hinaSheetsHtml = () => { const v = hinaVals(), wn = weldNeeded(); return [0, 1].concat(wn.need ? [2, 3] : []).map(i => hinaHtml(i, v)).join(''); };
+// へん平試験の取り消し線：胴に電縫鋼管（SGP-E）を使う案件は、へん平試験をするので線を引かない（2022〜2026年の原本 24件すべて）。継目のない管・板の胴は線を引く
+const henpei = () => [CUR.mat_hi, CUR.mat_src].some(m => /^SGP/.test(String(m || '').trim()));
+const hinaSheetsHtml = () => { const v = hinaVals(), wn = weldNeeded(); return [0, 1].concat(wn.need ? [2, 3] : []).map(i => { const h = hinaHtml(i, v); return i === 3 && henpei() ? h.replace(/<(line|path)\b[^>]*data-a1="[47],[\d.]+,30,[^>]*>(<\/\1>)?/g, '') : h; }).join(''); };
 // Excel：ひな形の .xlsx の中身（シートの XML）を直接書きかえる。罫線・図形（○や取り消し線）・印刷の設定はそのまま
 async function hinaXlsx(){
   if(!window.JSZip) throw new Error('Excelを作る部品を読み込めませんでした。インターネット接続を確認してください');
@@ -3603,6 +3608,7 @@ async function hinaXlsx(){
     });
     zip.file(p, new XMLSerializer().serializeToString(doc));
   }
+  if(henpei()){ const q = 'xl/drawings/drawing3.xml', t = await zip.file(q).async('string'); zip.file(q, t.replace(/<xdr:twoCellAnchor\b(?:(?!<\/xdr:twoCellAnchor>)[\s\S])*?<\/xdr:twoCellAnchor>/g, a => (a.match(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/) || [])[1] === '30' ? '' : a)); }
   return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 async function hinaDownload(){
