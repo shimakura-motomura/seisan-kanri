@@ -1224,6 +1224,7 @@
         <div><div class="ich2-edit-sec-h"><b>塗装仕様</b><span>工程ごとに「部位・内容・vol」を入力 / 複数ある場合は「＋行を追加」</span><i></i></div>
           <div class="sk-tosou" id="skTosouBlocks"></div><datalist id="sk_bui_list"></datalist><datalist id="sk_gy_list"></datalist><span id="sk_gy_lists" hidden></span></div>
         <div><div class="ich2-edit-sec-h"><b>備考</b><i></i></div>
+          <div class="ich2-edit-field" id="skCoilWrap" style="display:none;margin-bottom:4px;"><label for="f_coilKind">コイルの区分(備考と工程表に入ります)</label><select id="f_coilKind" style="max-width:220px;"><option value=""></option><option>新規製作</option><option>旧管板使用</option><option>曲げ加工</option></select></div>
           <div class="ich2-edit-field"><textarea id="f_tokkiShiyou" style="width:100%;box-sizing:border-box;height:36px;padding:6px 8px;font:inherit;font-size:13px;border:1px solid var(--color-neutral-400);border-radius:0;resize:vertical;"></textarea></div></div>
         <div><div class="ich2-edit-sec-h"><b>不要な工程</b><span>チェック = 対象外「―」</span><i></i></div><div class="sk-na"><label><input type="checkbox" id="f_na_juchu" style="accent-color:var(--color-accent);">受注</label><label><input type="checkbox" id="f_na_seisaku" style="accent-color:var(--color-accent);">製作</label><label><input type="checkbox" id="f_na_kansei" style="accent-color:var(--color-accent);">完成</label><label><input type="checkbox" id="f_na_naiso" style="accent-color:var(--color-accent);">内装</label><label><input type="checkbox" id="f_na_gaiso" style="accent-color:var(--color-accent);">外装</label><label><input type="checkbox" id="f_na_shukka" style="accent-color:var(--color-accent);">出荷</label></div></div>
       </div>
@@ -3845,6 +3846,8 @@
     // 品名に「熱交換器」を含む、または塗装仕様に「内熱源」を含む場合、コイル使用を自動チェックする
     // (手動で外すこともできる。あくまで入力の手間を減らすための自動判定)
     document.getElementById("f_hinmei").addEventListener("input", autoCheckCoilUse);
+    document.getElementById("f_hinmei").addEventListener("input", skCoilSync);
+    document.getElementById("f_seisakuKubun").addEventListener("change", skCoilSync);
     skBuildBlocks();
     document.getElementById("skCancelBtn").addEventListener("click", skCancel);
     document.getElementById("skSkipBtn").addEventListener("click", skSkip);
@@ -4165,7 +4168,19 @@
     document.querySelectorAll("#skForm input[type=checkbox]").forEach(el => { el.checked = false; });
     document.querySelectorAll("#skForm .ich2-edit-field.filled").forEach(el => el.classList.remove("filled"));
     skBuildBlocks();
+    skCoilSync();
     const msg = document.getElementById("skResultMsg"); msg.style.display = "none"; msg.textContent = "";
+  }
+
+  // コイル(品名にコイル、または製作がｺｲﾙ)のときだけ、区分の選択を出す
+  const COIL_KINDS = ["新規製作", "旧管板使用", "曲げ加工"];
+  function skIsCoil() {
+    return /コイル/.test(document.getElementById("f_hinmei").value.normalize("NFKC")) || document.getElementById("f_seisakuKubun").value.normalize("NFKC") === "コイル";
+  }
+  function skCoilSync() { document.getElementById("skCoilWrap").style.display = skIsCoil() ? "" : "none"; }
+  function skBikoValue() {   // 選んだ区分を、備考の先頭に入れる
+    const t = document.getElementById("f_tokkiShiyou").value.trim(), k = skIsCoil() ? document.getElementById("f_coilKind").value : "";
+    return !k || t.includes(k) ? t : [k, t].filter(Boolean).join(" ");
   }
 
   // ---- 1つのPDFに図面が複数あるとき、1枚ずつ順番に登録フォームを出す ----
@@ -4236,11 +4251,11 @@
     for (let i = 0; i < 60; i++, m = ktAdd(m, 7)) { if (wkOff(m)) continue; if (wkChaku(m) > td) return m; }
     return wkMon(td);
   }
-  // 備考の自動作成: 塗装仕様(酸洗・研磨・エポ・FRP・メッキ)を短い名前で。外装・その他は出さない。一覧の備考に「新規製作」があれば付ける
+  // 備考の自動作成: 塗装仕様(酸洗・研磨・エポ・FRP・メッキ)を短い名前で。外装・その他は出さない。一覧の備考に「新規製作」「旧管板使用」「曲げ加工」があれば付ける
   function wkBiko(ts, bk) {
     const has = v => { const t = String(v || "").normalize("NFKC").trim(); return t !== "" && !/^[-ー―*＊]+$/.test(t); };
     const out = [];
-    if (/新規製作/.test(String(bk || ""))) out.push("新規製作");
+    COIL_KINDS.forEach(w => { if (String(bk || "").includes(w)) out.push(w); });
     if (has(ts[0])) out.push("酸洗");
     if (has(ts[1])) out.push("研磨");
     if (has(ts[2])) { const m = String(ts[2]).normalize("NFKC").match(/エポ\s*(\d+(?:\.\d+)?)/); out.push("ｴﾎﾟ" + (m ? m[1] : "")); }
@@ -4884,6 +4899,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       }
     }
     autoCheckCoilUse();
+    skCoilSync();
   }
 
   // 続き番号(S-37668～71 / S-35396,7)を、1件ずつの番号に分ける。分けられない書き方は、そのまま1件
@@ -4973,7 +4989,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       shitsuryou: document.getElementById("f_shitsuryou").value.trim(),
       katabangou: document.getElementById("f_katabangou").value.trim(),
       baika: document.getElementById("f_baika").value.trim(),
-      tokkiShiyou: document.getElementById("f_tokkiShiyou").value.trim(),
+      tokkiShiyou: skBikoValue(),
       zumenLink: document.getElementById("f_zumenLink").value.trim(),
       juchuVal: document.getElementById("f_na_juchu").checked ? "***" : (() => { const t = new Date(); return t.getFullYear() + "/" + (t.getMonth()+1) + "/" + t.getDate(); })(),   // 受(図面受付日)は登録日を自動で入れる
       seisakuVal: document.getElementById("f_na_seisaku").checked ? "***" : "",
@@ -8232,7 +8248,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 09:54";
+  const APP_REV = "2026年12月22日 09:59";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
