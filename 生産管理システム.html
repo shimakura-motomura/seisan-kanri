@@ -1967,17 +1967,17 @@
       <div class="ich2-edit-panel" style="width:min(1280px,100%);">
         <div class="ich2-edit-head"><span class="ttl">送付履歴</span><span class="sub">送った書類を、送ったときのまま見られます。印刷・PDFにもできます</span></div>
         <div class="ich2-edit-body" style="flex-direction:row;gap:14px;align-items:flex-start;">
-          <div style="width:560px;flex:none;">
+          <div style="width:650px;flex:none;">
             <div id="hsTabs" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px;"></div>
             <div id="hsSubs" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:7px;padding-left:10px;min-height:24px;max-height:52px;overflow-y:auto;"></div>
             <div style="display:flex;gap:8px;margin-bottom:8px;">
-              <input type="text" id="hsSearch" placeholder="現場名・宛先・日付で探す" style="flex:1;height:32px;padding:0 8px;font-size:13px;border:1px solid var(--color-divider);">
+              <input type="text" id="hsSearch" placeholder="現場名・住所・車両・宛先・日付で探す" style="flex:1;height:32px;padding:0 8px;font-size:13px;border:1px solid var(--color-divider);">
               <span class="ts3-count-label" id="hsCount" style="align-self:center;"></span>
             </div>
             <div style="height:calc(56vh - 28px);overflow:auto;border:1px solid var(--color-divider);background:#fff;">
               <table class="kt-tbl" style="min-width:0;">
-                <colgroup><col style="width:26px"><col style="width:84px"><col style="width:52px"><col style="width:140px"><col style="width:52px"><col style="width:104px"><col style="width:78px"></colgroup>
-                <thead><tr><th><input type="checkbox" id="hsChkAll" title="いま出ている書類を、全部チェック"></th><th>作成</th><th>種類</th><th>現場名</th><th id="hsDateTh">日付</th><th>宛先</th><th>印・FAX</th></tr></thead>
+                <colgroup id="hsCols"></colgroup>
+                <thead><tr id="hsHead"><th><input type="checkbox" id="hsChkAll" title="いま出ている書類を、全部チェック"></th></tr></thead>
                 <tbody id="hsTbody"></tbody>
               </table>
             </div>
@@ -6412,6 +6412,39 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       hsRender();
     }
   }
+  // 一覧の列 [見出し, 幅(0=残り), 中身]。上の分類で決まっている「種類」「宛先」は出さず、依頼書では車両と住所を出す
+  function hsColumns() {
+    const e = ich2Esc, td = (v, tip) => '<td title="' + e(tip == null ? v : tip) + '">' + e(v) + '</td>', irai = hsKind === "依頼書";
+    const c = [["作成", 84, r => td(r.at.replace(/^\d{4}\//, ""), r.at)]];
+    if (!hsKind) c.push(["種類", 52, r => td(hsKindName(r.kind))]);
+    c.push(["現場名", irai ? 150 : 0, r => td(r.site)]);
+    c.push([hsKind !== "注文書" ? "日付" : hsSub === "東洋" ? "塗装日" : "持込日", 52, r => td(r.date.includes("・") ? r.date.split("・")[0] + "他" : r.date, r.date)]);
+    if (irai) c.push(["車両", 44, r => td((hsInfo[r.id] || [])[0] || "")], ["住所", 0, r => td((hsInfo[r.id] || [])[1] || "")]);
+    if (!hsSub && hsKind !== "小柴納品" && hsKind !== "金井リスト") c.push(["宛先", hsKind === "納品書" ? 170 : 52, r => td(hsKind === "納品書" ? r.to : hsSubOf(r), r.to)]);
+    c.push(["印・FAX", 78, r => hsMarks(r)]);
+    return c;
+  }
+  // 依頼書の車両と住所。書類の中身から拾い、次からすぐ出るようにこのパソコンに覚えておく
+  const HS_INFO_KEY = "hsIraiInfo";
+  let hsInfo = {}; try { hsInfo = JSON.parse(ksLsGet(HS_INFO_KEY) || "{}") || {}; } catch (e) { hsInfo = {}; }
+  function hsIraiInfo(html) {
+    const d = new DOMParser().parseFromString(String(html || ""), "text/html"), bl = [];
+    d.querySelectorAll("table").forEach(t => { const o = {}; [...t.rows].forEach(r => { if (r.cells.length === 2) { const c = r.cells[1].cloneNode(true); c.querySelectorAll(".old").forEach(x => x.remove()); o[r.cells[0].textContent.trim()] = c.textContent.trim(); } }); if ("住所" in o) bl.push(o); });
+    const v = (bl.find(o => o["車種"]) || {})["車種"] || "", ad = bl.filter(o => o["住所"]), out = ad.filter(o => !/島倉鉄工所.*草加工場/.test(o["会社"] || ""));   // 発・着があるときは、草加工場でないほう
+    return [v, [...new Set((out.length ? out : ad).map(o => o["住所"]))].join(" → ")];
+  }
+  async function hsLoadInfo() {
+    const save = () => { try { ksLsSet(HS_INFO_KEY, JSON.stringify(hsInfo)); } catch (e) { /* 覚えられなくても表示はできる */ } };
+    const need = hsRows.filter(r => r.kind === "依頼書" && !hsInfo[r.id]).reverse();   // 新しい順
+    for (let i = 0; i < need.length; i += 20) {
+      const part = need.slice(i, i + 20);
+      try {
+        const res = await ich2FetchSheetsRanges(part.map(r => "送付履歴!I" + r.row));
+        part.forEach((r, k) => { const h = r.html || String((res[k] && res[k][0] && res[k][0][0]) || ""); if (h) { r.html = h; hsInfo[r.id] = hsIraiInfo(h); } });
+      } catch (e) { return; }
+      save(); hsRender();
+    }
+  }
   function hsRenderSubs() {
     const cnt = new Map(); let n = 0;
     hsList().forEach(r => { if (!hsKind || r.kind === hsKind) { const k = hsSubOf(r); cnt.set(k, (cnt.get(k) || 0) + 1); n++; } });
@@ -6436,6 +6469,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const tx = [kind, meta.to || "", fname || "", hsText(html)].join("|"), id = useId || "S" + irSig(tx) + irSig(tx.split("").reverse().join(""));
     const rec = { id, at: hsNow(), kind, site: meta.site || "", date: meta.date || "", to: meta.to || "", fname: fname || "", fax: "", html };
     if (!hsLocal.some(x => x.id === id)) hsLocal.push(rec);
+    if (kind === "依頼書") hsInfo[id] = hsIraiInfo(html);
     bgSave("送付履歴", async () => {
       const res = await (await gasPostRetry({ type: "addHistory", id, kind, site: rec.site, date: rec.date, to: rec.to, fname: rec.fname, html })).json();
       if (!res || res.result !== "success") throw new Error((res && res.message) || "保存できませんでした");
@@ -6478,6 +6512,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     } catch (e) { hsRows = []; }
     hsRender();
     hsFixOrderDates();
+    hsLoadInfo();
   }
   // 画面に出す一覧: 同じ書類の作り直しは1行にまとめ、いちばん新しいものを出す(前の版は _old に入れる)
   function hsList() {
@@ -6502,13 +6537,16 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function hsRender() {
     const q = document.getElementById("hsSearch").value.trim().normalize("NFKC").toLowerCase();
     hsRenderTabs(); hsRenderSubs();
-    const list = hsList().filter(r => (!hsKind || r.kind === hsKind) && (!hsSub || hsSubOf(r) === hsSub)).filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind + " " + hsKindName(r.kind)).normalize("NFKC").toLowerCase().includes(q));
+    const list = hsList().filter(r => (!hsKind || r.kind === hsKind) && (!hsSub || hsSubOf(r) === hsSub)).filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind + " " + hsKindName(r.kind) + " " + (hsInfo[r.id] || []).join(" ")).normalize("NFKC").toLowerCase().includes(q));
     const e = ich2Esc;
     document.getElementById("hsCount").textContent = list.length + "件";
     hsLastChk = null;
-    document.getElementById("hsDateTh").textContent = hsKind !== "注文書" ? "日付" : hsSub === "東洋" ? "塗装日" : "持込日";
-    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && (hsCur === r || r._old.includes(hsCur)) ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td title="' + e(hsKindName(r.kind)) + '">' + e(hsKindName(r.kind)) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td title="' + e(r.date) + '">' + e(r.date.includes("・") ? r.date.split("・")[0] + "他" : r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td>' + hsMarks(r) + '</tr>').join("") ||
-      '<tr><td colspan="6" style="text-align:center;color:#888;height:50px;">' + (hsRows.length || hsLocal.length ? "見つかりません" : "まだ履歴はありません(これから印刷した書類が残ります)") + '</td></tr>';
+    const cols = hsColumns(), hd = document.getElementById("hsHead");
+    document.getElementById("hsCols").innerHTML = '<col style="width:26px">' + cols.map(c => '<col' + (c[1] ? ' style="width:' + c[1] + 'px"' : "") + '>').join("");
+    while (hd.cells.length > 1) hd.deleteCell(1);
+    cols.forEach(c => { const th = document.createElement("th"); th.textContent = c[0]; hd.appendChild(th); });
+    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && (hsCur === r || r._old.includes(hsCur)) ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td>' + cols.map(c => c[2](r)).join("") + '</tr>').join("") ||
+      '<tr><td colspan="' + (cols.length + 1) + '" style="text-align:center;color:#888;height:50px;">' + (hsRows.length || hsLocal.length ? "見つかりません" : "まだ履歴はありません(これから印刷した書類が残ります)") + '</td></tr>';
   }
   function hsDelLabel() {   // 削除ボタンの表示:チェックがあればその件数、なければ見ている1件
     const b = document.getElementById("hsDelBtn"), n = hsChk.size;
@@ -8379,7 +8417,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 15:55";
+  const APP_REV = "2026年12月22日 16:01";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
