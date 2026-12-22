@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 12:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 13:25</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -585,7 +585,8 @@ function step1(){
       <label class="fld" style="flex:0 1 200px"><span>受検希望日（＝検査日）</span><input data-k="d_juken" type="date" class="auto" value="${esc(CUR.d_juken)}"></label>
     </div>
     <p class="note">${lim ? `協会への提出期限は受検希望日の30日前、<b>${lim}</b> です。${late ? '<span class="st warn">今日はもう期限を過ぎています</span>' : ''}` : ''}</p></div>
-   ${dxfReportHtml()}<div class="card"><h2>図面（DXF）の読込 <span class="tag ${CUR.cx_dxf ? 'okk' : 'need'}">${CUR.cx_dxf ? '読込ずみ' : '未読込'}</span></h2>
+   ${dxfOld() ? '' : dxfReportHtml()}<div class="card"><h2>図面（DXF）の読込 <span class="tag ${CUR.cx_dxf && !dxfOld() ? 'okk' : 'need'}">${dxfOld() ? '読み直しが必要' : CUR.cx_dxf ? '読込ずみ' : '未読込'}</span></h2>
+    ${dxfOld() ? `<p id="dxfOldMsg" style="margin:0 0 8px;padding:8px 12px;border:2px solid #c00;border-radius:6px;background:#fff5f5;color:#a00"><b>図面をもう一度読み込んでください。</b>アプリの読み方を直す前の値が残っています。同じDXF（${esc(CUR.cx_dxf.name)}）を下の枠に入れてください。図面から入る値で、手で直してあったものは、もう一度直してください。</p>` : ''}
     <label class="dz" id="dxfDrop"><b>ここにDXFファイルをドラッグ</b>（または、クリックして選ぶ）<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0])"></label>
     <p class="note" style="margin:6px 0 0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルです。読み込むと、仕様欄・ノズル表などの値が自動で入り、読込ミスが出やすい所の「図面確認」が始まります。${CUR.cx_dxf ? `（読込ずみ：${esc(CUR.cx_dxf.name)}）` : ''}</p></div>`;
 }
@@ -2905,6 +2906,9 @@ function dxfToCx(items){
     set('cx_co_Ro', Ro, `管板の図：コイルは ${n} 段、段の間隔 ${Math.round(step * 10) / 10}、最内R ${got.cx_co_R.v} → 最外R ＝ ${got.cx_co_R.v}＋${Math.round(step * 10) / 10}×${n - 1}`); }
   return {got, warn, noz, vol, info:{seiban, Do, Lsh, genP, coilL:got._coilL}};
 }
+// 図面の読み方の版：dxfToCx の結果が変わる直しをしたら1つ上げる。古い版で読んだ値が残っている案件は、読み直すまで「下書き」にする（2026-12-22 E37572：管板の面積が直す前の値のまま残っていた）
+const DXF_VER = 2;
+const dxfOld = () => !!(CUR && CUR.cx_dxf && (CUR.cx_dxf.ver || 1) < DXF_VER);
 // 画面から呼ぶ：DXFファイルを読んで入力欄に入れる
 function dxfImport(file){
   const miss = [['受検希望日（検査日）', CUR.d_juken], ['種類', CUR.shurui], ['型式', CUR.keishiki]].filter(x => blank(x[1])).map(x => x[0]);
@@ -2916,6 +2920,8 @@ function dxfImport(file){
     try { txt = new TextDecoder('utf-8', {fatal:true}).decode(buf); } catch(e){ txt = new TextDecoder('shift_jis').decode(buf); }
     let res; try { res = dxfToCx(dxfParse(txt)); } catch(e){ alert('図面を読めませんでした：' + e.message); return; }
     if(res.info.seiban && CUR.seiban && res.info.seiban.replace(/-/g, '') !== String(CUR.seiban).replace(/-/g, '') && !/^S123456$/.test(res.info.seiban) && !confirm(`図面の製造番号は ${res.info.seiban} です。この画面は ${CUR.seiban} です。このまま入れますか。`)) return;
+    // 前に図面から入った値で、今回は図面から読めなかったものは、初期の値に戻す（古い値を残さない）
+    { const o = (CUR.cx_dxf || {}).val || {}, bl = cxBlank(); Object.keys(o).forEach(k => { if(!res.got[k] && String(CUR[k]) === String(o[k])) CUR[k] = bl[k] ?? ''; }); }
     Object.entries(res.got).forEach(([k, o]) => { if(k[0] !== '_') CUR[k] = o.v; });
     if(res.noz.length) CUR.cx_noz = res.noz.map(n => { const o = Object.assign({}, n); delete o._rem; delete o._sch; return o; });
     if(res.vol) CUR.cx_vol = res.vol;
@@ -2923,7 +2929,7 @@ function dxfImport(file){
     ['cx_a_hi','cx_a_src','cx_cv_a1','cx_cv_a2','cx_ts_a1','cx_sh_hi_eta','cx_sh_src_eta'].forEach(k => { CUR[k] = ''; });
     CUR.cx_from = `図面（DXF）${file.name} から自動で読み込み`;
     CUR.cx_ack = {}; CUR.cx_ans = {};
-    CUR.cx_dxf = {name:file.name, at:new Date().toLocaleString('ja-JP'), val:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.v])), got:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.why])), pos:Object.fromEntries(Object.entries(res.got).filter(([k, o]) => k[0] !== '_' && o.at).map(([k, o]) => [k, o.at])), warn:res.warn, n:res.noz.length, volWhy:res.got._volWhy ? res.got._volWhy.why : ''};
+    CUR.cx_dxf = {ver:DXF_VER, name:file.name, at:new Date().toLocaleString('ja-JP'), val:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.v])), got:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.why])), pos:Object.fromEntries(Object.entries(res.got).filter(([k, o]) => k[0] !== '_' && o.at).map(([k, o]) => [k, o.at])), warn:res.warn, n:res.noz.length, volWhy:res.got._volWhy ? res.got._volWhy.why : ''};
     CUR.cx_checked = false; save(); STEP = 1; renderStep();
     DXF_TXT[CUR.seiban] = txt; openCfm();
   };
@@ -2936,7 +2942,7 @@ function fixAll(){ const out = [];
   Object.entries(S.cases || {}).forEach(([sb, c]) => { (c.cx_fix || []).forEach(f => out.push({sb, ...f, file:(c.cx_dxf || {}).name || ''}));
     (c.cx_memo || []).forEach(m => out.push({sb, memo:m.text, at:m.at})); });
   return out; }
-const DXF_LAB = {cx_sv_form:'安全弁の形式',cx_cv_sus:'ふた板 ステンレス（埋込み・SUS板貼り）',len_hi:'明細書 胴の長さ 被加熱',len_src:'明細書 胴の長さ 熱源',cx_P_hi:'最高使用圧力 被加熱',cx_P_src:'最高使用圧力 熱源',cx_hyd_hi:'水圧試験圧力 被加熱',cx_hyd_src:'水圧試験圧力 熱源',cx_sh_hi_mat:'胴 被加熱 材料',cx_sh_hi_Do:'胴 被加熱 外径',cx_sh_hi_t:'胴 被加熱 板厚',cx_sh_hi_basis:'胴 被加熱 計算基準',cx_sh_src_mat:'胴 熱源 材料',cx_sh_src_Do:'胴 熱源 外径',cx_sh_src_t:'胴 熱源 板厚',cx_sh_src_basis:'胴 熱源 計算基準',cx_hd_mat:'鏡 材料',cx_hd_t:'鏡 板厚',cx_hd2_mat:'鏡（被加熱）材料',cx_hd2_t:'鏡（被加熱）板厚',cx_hd2_Do:'鏡（被加熱）外径',cx_ts_mat:'管板 材料',cx_ts_t:'管板 厚さ',cx_cv_t:'ふた板 厚さ',cx_sf_face:'本体フランジ 座（FF/RF）',cx_ts_layout:'管の並び',cx_ts_nC:'外周の数',cx_ts_space:'すき間',cx_cv_mat:'ふた板 材料',cx_cv_in:'ふた板 SUS板の厚さ',cx_cv_face:'ふた板の座（SUS板貼り）',cx_sf_std:'本体フランジ 規格',cx_sf_A:'本体フランジ 呼び径',cx_sf_n:'ボルト本数',cx_sf_M:'ボルト径',cx_ts_Pt:'管のピッチ',cx_ts_dout:'管の外径',cx_co_mat:'コイル 材料',cx_co_Do:'コイル 外径',cx_co_t:'コイル 厚さ',cx_co_R:'コイル 曲げ半径',cx_sv_kW:'交換熱量',cx_sv_Tw:'温水出口温度',cx_sv_kind:'安全装置の種類',cx_sv_size:'安全弁の呼び径'};
+const DXF_LAB = {cx_sv_form:'安全弁の形式',cx_cv_sus:'ふた板 ステンレス（埋込み・SUS板貼り）',len_hi:'明細書 胴の長さ 被加熱',len_src:'明細書 胴の長さ 熱源',cx_P_hi:'最高使用圧力 被加熱',cx_P_src:'最高使用圧力 熱源',cx_hyd_hi:'水圧試験圧力 被加熱',cx_hyd_src:'水圧試験圧力 熱源',cx_sh_hi_mat:'胴 被加熱 材料',cx_sh_hi_Do:'胴 被加熱 外径',cx_sh_hi_t:'胴 被加熱 板厚',cx_sh_hi_basis:'胴 被加熱 計算基準',cx_sh_src_mat:'胴 熱源 材料',cx_sh_src_Do:'胴 熱源 外径',cx_sh_src_t:'胴 熱源 板厚',cx_sh_src_basis:'胴 熱源 計算基準',cx_hd_mat:'鏡 材料',cx_hd_t:'鏡 板厚',cx_hd2_mat:'鏡（被加熱）材料',cx_hd2_t:'鏡（被加熱）板厚',cx_hd2_Do:'鏡（被加熱）外径',cx_ts_mat:'管板 材料',cx_ts_t:'管板 厚さ',cx_cv_t:'ふた板 厚さ',cx_sf_face:'本体フランジ 座（FF/RF）',cx_ts_layout:'管の並び',cx_ts_nC:'外周の数',cx_ts_space:'すき間',cx_cv_mat:'ふた板 材料',cx_cv_in:'ふた板 SUS板の厚さ',cx_cv_face:'ふた板の座（SUS板貼り）',cx_sf_std:'本体フランジ 規格',cx_sf_A:'本体フランジ 呼び径',cx_sf_n:'ボルト本数',cx_sf_M:'ボルト径',cx_ts_Pt:'管のピッチ',cx_ts_dout:'管の外径',cx_co_mat:'コイル 材料',cx_co_Do:'コイル 外径',cx_co_t:'コイル 厚さ',cx_co_R:'コイル 曲げ半径',cx_sv_kW:'交換熱量',cx_sv_Tw:'温水出口温度',cx_sv_kind:'安全装置の種類',cx_sv_size:'安全弁の呼び径',cx_sf_T_hi:'本体フランジ 厚さ 被加熱',cx_sf_T_src:'本体フランジ 厚さ 熱源',cx_sf_mat_hi:'本体フランジ 材料 被加熱',cx_sf_mat_src:'本体フランジ 材料 熱源',cx_sf_bmat:'ボルト 材料',cx_ts_A:'管板 管群の面積',cx_ts_C:'管板 管群の周長',cx_co_L:'コイル 支持間隔 L',cx_co_Ro:'コイル 最外R',cx_T:'設計温度'};
 function dxfReportHtml(){
   const d = CUR.cx_dxf; if(!d) return '';
   const lab = DXF_LAB;
@@ -3290,6 +3296,7 @@ function checks(){
 // 未入力・計算できていない所：1つでも残っていると、PDFの全ページに「下書き（未入力あり）」の印が付く（空欄のまま協会へ出るのを防ぐ）
 function pdfLacks(cs){
   const R = runCalc(CUR), L = [], q = (cs || checks()).find(c => c.t === '必須項目' && c.s === 'warn');
+  if(dxfOld()) L.push('図面（DXF）の読み直し：アプリの読み方を直す前の値が残っています。「1 基本情報」でDXFをもう一度読み込んでください');
   if(q) q.x.replace(/^未入力：/, '').split('、').forEach(x => L.push(x));
   ['hi','src'].forEach(s => { const nm = s === 'hi' ? '被加熱' : '熱源'; if(R.vol[s].miss.length) L.push(`容量計算（${nm}側）：` + R.vol[s].miss.map(r => r.v.name).join('・') + ' の厚さか長さ'); else if(blank(CUR['v_' + s]) && !L.some(x => x.includes(`内容積（${nm}側）`))) L.push(`内容積（${nm}側）`); });
   (R.err || []).filter(w => /足りない|出せない|計算ができない|入れてください|が空|^コイルの外圧/.test(w)).forEach(w => L.push(w));
