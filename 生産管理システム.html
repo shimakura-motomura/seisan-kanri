@@ -6111,6 +6111,13 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (!date) { alert("日付を 2026/12/4 のように入れてください"); return; }
     const rows = [...document.querySelectorAll("#odRows tr")].map(tr => [...tr.querySelectorAll("input")].map(i => i.value.trim()));
     const memo = v("odMemo");
+    // 枠に入らない長い文字は、文字数から大きさを決めて小さくする(表の幅は265mm)
+    const sumW = od.cfg.cols.reduce((a, c) => a + c[2], 0);
+    const fit = (c, i) => {
+      let em = 0; for (const ch of String(c)) em += /[\x20-\x7e\uff61-\uff9f]/.test(ch) ? 0.6 : 1;
+      const pt = (265 * od.cfg.cols[i][2] / sumW * 72 / 25.4 - 9) / em;
+      return em && pt < 10 ? ' style="font-size:' + Math.max(4, Math.floor(pt * 10) / 10) + 'pt"' : "";
+    };
     const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=block"><title>' + String(date.y).slice(2) + String(date.m).padStart(2, "0") + String(date.d).padStart(2, "0") + '注文書' + e(odShort(v("odTo"))) + '</title><style>' +
       '@page{size:A4 landscape;margin:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:500;font-size:11pt;color:#000;margin:0;padding:14mm 16mm}' +
       'h1{text-align:center;font-size:17pt;font-weight:500;margin:0 0 14px}h1 span{border-bottom:1.5px solid #000;padding:0 4px}' +
@@ -6124,7 +6131,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       '<div class="me">㈱島倉鉄工所<table><tr><td>承認</td><td>作成</td></tr><tr><td class="n">' + e(v("odAppr")) + '</td><td class="n">' + e(v("odMaker")) + '</td></tr></table></div></div>' +
       '<div class="lead">下記の通りご注文いたします。</div><table class="l"><colgroup>' + od.cfg.cols.map(c => '<col style="width:' + c[2] + '%">').join("") + '</colgroup>' +
       '<tr>' + od.cfg.cols.map(c => "<th>" + c[0] + "</th>").join("") + '</tr>' +
-      rows.map(r => "<tr>" + r.map(c => "<td>" + e(c) + "</td>").join("") + "</tr>").join("") +
+      rows.map(r => "<tr>" + r.map((c, i) => "<td" + fit(c, i) + ">" + e(c) + "</td>").join("") + "</tr>").join("") +
       '</table><div class="dt">' + date.y + "/" + date.m + "/" + date.d + '</div></body></html>';
     const fr = document.createElement("iframe");
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
@@ -8301,7 +8308,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 15:35";
+  const APP_REV = "2026年12月22日 15:43";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
