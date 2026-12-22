@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 13:49</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 14:16</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -3708,7 +3708,13 @@ async function vecSheet(el, doc, PG, M, F, opt){
 
 /* ---- 文字と線のPDF（画像にしない）。日本語フォントは初回だけ読み込む（約6MB。2回目からはブラウザが覚えている） ---- */
 const VEC_FONT = 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-jp@0.4.4/400Regular/NotoSansJP_400Regular.ttf', VEC_KIT = 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js';
-let VEC_BYTES = null;
+let VEC_BYTES = null, VEC_READY = null, VEC_OK = false;
+// 書類の画面とPDFを同じ字体にする。パソコンの字体（MS Pゴシックなど）のまま位置を決めると、PDFの字と幅が違って字間が詰まる・枠からずれる（2026-12-22 会社のパソコンで確認）
+function vecFont(){ return VEC_READY || (VEC_READY = (async () => { if(!VEC_BYTES){ const r = await fetch(VEC_FONT); if(!r.ok) throw new Error('font ' + r.status); VEC_BYTES = await r.arrayBuffer(); }
+  const f = new FontFace('NotoPDF', VEC_BYTES.slice(0)); await f.load(); document.fonts.add(f);
+  const st = document.createElement('style'); st.textContent = '.sheet,.sheet.hs,.sheet.calc,.sheet.kyoka,.sheet.kyoka.land,.sheet *:not(svg):not(svg *){font-family:"NotoPDF",sans-serif !important}'; document.head.appendChild(st);
+  VEC_OK = true; if(CUR && STEP === 4 && !BUSY && $('#wizBg').classList.contains('on')) renderStep(); })().catch(e => { VEC_READY = null; throw e; })); }
+vecFont().catch(() => {});
 async function prepVec(doc, prog){
   try{
     if(typeof fontkit === 'undefined') await new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = VEC_KIT; sc.onload = ok; sc.onerror = ng; document.head.appendChild(sc); });
@@ -3726,6 +3732,9 @@ async function addPdfAsImage(out, bytes, title, name){
 }
 async function makePdf(){
   if(BUSY) return;
+  if(!VEC_OK){ busyOn('文字の字体を読み込んでいます（初回だけ時間がかかります）'); let ng = false; try{ await vecFont(); }catch(e){ ng = true; } busyOff();
+    if(ng){ $('#pdfProg').textContent = 'PDFを作れませんでした：文字の部品を読み込めませんでした。インターネットの接続を確かめて、もう一度押してください'; return; }
+    renderStep(); }
   const pg0 = $('#pdfProg'), btn = $('#makePdf'), imgs = [];
   const prog = {set textContent(t){ pg0.textContent = t; const b = $('#busyP'); if(b) b.textContent = t; }, set innerHTML(t){ pg0.innerHTML = t; }};
   btn.disabled = true; busyOn('PDFを作っています。そのままお待ちください');
