@@ -6485,7 +6485,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("hsCount").textContent = list.length + "件";
     hsLastChk = null;
     document.getElementById("hsDateTh").textContent = hsKind !== "注文書" ? "日付" : hsSub === "東洋" ? "塗装日" : "持込日";
-    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td title="' + e(hsKindName(r.kind)) + '">' + e(hsKindName(r.kind)) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td title="' + e(r.date) + '">' + e(r.date.includes("・") ? r.date.split("・")[0] + "他" : r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td>' + (r.fax ? '<b style="color:#1e7d3a;">○</b> ' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) : '') + '</td></tr>').join("") ||
+    document.getElementById("hsTbody").innerHTML = list.map(r => '<tr data-id="' + e(r.id) + '"' + (hsCur && hsCur.id === r.id ? ' style="outline:2px solid #e8482f;outline-offset:-2px;"' : '') + '><td><input type="checkbox" class="hs-chk" data-id="' + e(r.id) + '"' + (hsChk.has(r.id) ? ' checked' : '') + '></td><td>' + e(r.at.replace(/^\d{4}\//, "")) + '</td><td title="' + e(hsKindName(r.kind)) + '">' + e(hsKindName(r.kind)) + '</td><td title="' + e(r.site) + '">' + e(r.site) + '</td><td title="' + e(r.date) + '">' + e(r.date.includes("・") ? r.date.split("・")[0] + "他" : r.date) + '</td><td title="' + e(r.to) + '">' + e(r.to) + '</td><td title="' + (r.fax ? e(r.fax) + " FAX済" : "") + '">' + (r.fax ? '<b style="color:#1e7d3a;">' + e(r.fax.replace(/^\d{4}\//, "").replace(/\s.*$/, "")) + '</b>' : '') + '</td></tr>').join("") ||
       '<tr><td colspan="6" style="text-align:center;color:#888;height:50px;">' + (hsRows.length || hsLocal.length ? "見つかりません" : "まだ履歴はありません(これから印刷した書類が残ります)") + '</td></tr>';
   }
   function hsDelLabel() {   // 削除ボタンの表示:チェックがあればその件数、なければ見ている1件
@@ -8333,7 +8333,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 15:44";
+  const APP_REV = "2026年12月22日 15:48";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
