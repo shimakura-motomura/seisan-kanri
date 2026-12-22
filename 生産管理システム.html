@@ -1968,12 +1968,13 @@
         <div class="ich2-edit-head"><span class="ttl">送付履歴</span><span class="sub">送った書類を、送ったときのまま見られます。印刷・PDFにもできます</span></div>
         <div class="ich2-edit-body" style="flex-direction:row;gap:14px;align-items:flex-start;">
           <div style="width:560px;flex:none;">
-            <div id="hsTabs" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;"></div>
+            <div id="hsTabs" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px;"></div>
+            <div id="hsSubs" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:7px;padding-left:10px;min-height:24px;max-height:52px;overflow-y:auto;"></div>
             <div style="display:flex;gap:8px;margin-bottom:8px;">
               <input type="text" id="hsSearch" placeholder="現場名・宛先・日付で探す" style="flex:1;height:32px;padding:0 8px;font-size:13px;border:1px solid var(--color-divider);">
               <span class="ts3-count-label" id="hsCount" style="align-self:center;"></span>
             </div>
-            <div style="height:56vh;overflow:auto;border:1px solid var(--color-divider);background:#fff;">
+            <div style="height:calc(56vh - 28px);overflow:auto;border:1px solid var(--color-divider);background:#fff;">
               <table class="kt-tbl" style="min-width:0;">
                 <colgroup><col style="width:26px"><col style="width:84px"><col style="width:86px"><col style="width:148px"><col style="width:44px"><col style="width:104px"><col style="width:44px"></colgroup>
                 <thead><tr><th><input type="checkbox" id="hsChkAll" title="いま出ている書類を、全部チェック"></th><th>作成</th><th>種類</th><th>現場名</th><th>日付</th><th>宛先</th><th>FAX</th></tr></thead>
@@ -6367,10 +6368,27 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
 
   // ================= 送付履歴(送った書類を、送ったときの中身のまま残す。PCにPDFを残さなくても出し直せる) =================
   // スプレッドシートの「送付履歴」シート: ID | 日時 | 種類 | 現場名 | 搬入日 | 宛先 | ファイル名 | FAX | 内容(印刷した書類そのもの)
-  let hsRows = [], hsLocal = [], hsCur = null, hsChk = new Set(), hsLastChk = null, hsKind = "";
+  let hsRows = [], hsLocal = [], hsCur = null, hsChk = new Set(), hsLastChk = null, hsKind = "", hsSub = "";
   // 書類の種類ごとのタブ(並び順と、画面に出す名前)
-  const HS_KINDS = [["依頼書","依頼書"],["注文書","注文書"],["納品書","納品書"],["小柴納品","小柴納品書"],["金井リスト","金井リスト"]];
+  const HS_KINDS = [["依頼書","依頼書"],["注文書","注文書"],["納品書","納品書"],["小柴納品","小柴"],["金井リスト","金井"]];
   function hsKindName(k) { const f = HS_KINDS.find(x => x[0] === k); return f ? f[1] : k; }
+  // 種類の下の子分類 = 宛先の会社の短い名前(この順に並べる。ここに無い会社は、株式会社などを除いた名前でそのあとに並ぶ)
+  const HS_SUBS = [["大森","大森工業"],["新生","新生鍍金"],["東洋","東洋塗工"],["防蝕","東京防蝕"],["川熱","川熱"],["小山","小山"],["八洲","八洲運輸"],["仲","仲運送"],["富士","富士運輸"]];
+  function hsSubOf(r) {
+    if (r.kind === "小柴納品") return "小柴";
+    if (r.kind === "金井リスト") return "金井";
+    const t = String(r.to || "").normalize("NFKC").trim(), f = HS_SUBS.find(x => t.includes(x[1]));
+    if (f) return f[0];
+    return t.replace(/株式会社|有限会社|\(株\)|\(有\)/g, " ").trim().split(/\s+/)[0].replace(/(御中|様)$/, "") || "宛先なし";
+  }
+  function hsRenderSubs() {
+    const cnt = new Map(); let n = 0;
+    hsAll().forEach(r => { if (!hsKind || r.kind === hsKind) { const k = hsSubOf(r); cnt.set(k, (cnt.get(k) || 0) + 1); n++; } });
+    if (hsSub && !cnt.has(hsSub)) hsSub = "";   // 最後の1件を消したときは「すべて」に戻す
+    const od = HS_SUBS.map(x => x[0]).concat("小柴", "金井"), at = k => { const i = od.indexOf(k); return i < 0 ? (k === "宛先なし" ? 100 : 99) : i; };
+    const ks2 = [...cnt.keys()].sort((a, b) => at(a) - at(b) || a.localeCompare(b, "ja"));
+    document.getElementById("hsSubs").innerHTML = [""].concat(ks2).map(k => '<button type="button" data-sub="' + ich2Esc(k) + '" style="height:23px;padding:0 8px;font-size:11.5px;cursor:pointer;border:1px solid var(--color-divider);' + (k === hsSub ? 'background:#201e1d;color:#fff;font-weight:700;' : 'background:#fff;') + '">' + ich2Esc(k || "すべて") + " " + (k ? cnt.get(k) : n) + '</button>').join("");
+  }
   function hsRenderTabs() {
     const all = hsAll(), kinds = HS_KINDS.map(x => x[0]);
     all.forEach(r => { if (r.kind && !kinds.includes(r.kind)) kinds.push(r.kind); });
@@ -6415,7 +6433,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const ov = document.getElementById("hsOverlay");
     if (ov.parentNode !== document.body) document.body.appendChild(ov);
     document.getElementById("hsSearch").value = q || "";
-    hsCur = null; hsKind = ""; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null);
+    hsCur = null; hsKind = ""; hsSub = ""; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null);
     ov.hidden = false;
     document.getElementById("hsCount").textContent = "読み込み中...";
     try {
@@ -6430,8 +6448,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   function hsRender() {
     const q = document.getElementById("hsSearch").value.trim().normalize("NFKC").toLowerCase();
-    hsRenderTabs();
-    const list = hsAll().filter(r => !hsKind || r.kind === hsKind).filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind).normalize("NFKC").toLowerCase().includes(q));
+    hsRenderTabs(); hsRenderSubs();
+    const list = hsAll().filter(r => (!hsKind || r.kind === hsKind) && (!hsSub || hsSubOf(r) === hsSub)).filter(r => !q || (r.site + " " + r.to + " " + r.at + " " + r.date + " " + r.fname + " " + r.kind + " " + hsKindName(r.kind)).normalize("NFKC").toLowerCase().includes(q));
     const e = ich2Esc;
     document.getElementById("hsCount").textContent = list.length + "件";
     hsLastChk = null;
@@ -6466,9 +6484,13 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   }
   (function () {
     document.getElementById("hsSearch").addEventListener("input", hsRender);
+    document.getElementById("hsSubs").addEventListener("click", ev => {   // 子分類(宛先)を替えたときも、チェックは外す
+      const b = ev.target.closest("button[data-sub]"); if (!b) return;
+      hsSub = b.dataset.sub; hsCur = null; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null); hsRender();
+    });
     document.getElementById("hsTabs").addEventListener("click", ev => {   // 種類を替えたら、チェックは外す(見えない書類を消さないように)
       const b = ev.target.closest("button[data-kind]"); if (!b) return;
-      hsKind = b.dataset.kind; hsCur = null; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null); hsRender();
+      hsKind = b.dataset.kind; hsSub = ""; hsCur = null; hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsShowPrev(null); hsRender();
     });
     document.getElementById("hsTbody").addEventListener("click", ev => { if (ev.target.classList && ev.target.classList.contains("hs-chk")) {
         const cs = [...document.querySelectorAll("#hsTbody .hs-chk")], me = ev.target, on = me.checked;
@@ -6484,7 +6506,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("hsDelBtn").addEventListener("click", () => {
       const all = hsAll(), ids = hsChk.size ? [...hsChk] : (hsCur ? [hsCur.id] : []);
       const targets = all.filter(x => ids.includes(x.id)); if (!targets.length) return;
-      if (!confirm("次の " + targets.length + " 件を、履歴から削除します。元に戻せません。\n\n" + targets.map(r => r.at + "  " + r.kind + "  " + r.site + "  " + r.date).join("\n") + "\n\nよろしいですか？")) return;
+      if (!confirm("次の " + targets.length + " 件を、履歴から削除します。元に戻せません。\n\n" + targets.map(r => r.at + "  " + hsKindName(r.kind) + "  " + r.site + "  " + r.date).join("\n") + "\n\nよろしいですか？")) return;
       hsRows = hsRows.filter(x => !ids.includes(x.id)); hsLocal = hsLocal.filter(x => !ids.includes(x.id));
       hsChk.clear(); document.getElementById("hsChkAll").checked = false; hsCur = null; hsShowPrev(null); hsRender();
       ids.forEach(id => bgSave("送付履歴の削除", async () => {
@@ -8279,7 +8301,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 14:11";
+  const APP_REV = "2026年12月22日 15:35";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
