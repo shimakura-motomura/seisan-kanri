@@ -1266,7 +1266,7 @@
       <div id="ich2PaneMake">
       <div class="ich2-toolbar">
         <div class="ich2-search">
-          <input class="input" id="ich2Query" placeholder="製造番号・現場名・品名・担当で検索">
+          <input class="input" id="ich2Query" placeholder="表示中の文字で検索(例:耐塩、1/12)" title="一覧に出ている文字すべてから探します。空けて2つ入れると、両方に合うものだけ出ます">
         </div>
         <div class="ich2-filter-group" id="ich2FilterGroup">
           <button data-filter="all" class="active">全件</button>
@@ -2760,10 +2760,21 @@
     // コイル判定などで使う、塗装仕様7列をまとめた文字列(元の単一「塗装仕様」列の代わり)
     const tosouAll = r => [r[iTosouSanArai], r[iTosouKenma], r[iTosouEpo], r[iTosouFrp], r[iTosouMekki], r[iTosouGaisou], r[iTosouSonota]].filter(Boolean).join(" ");
 
-    const q = ich2State.query.trim().toLowerCase();
+    // 検索: 一覧に出ている文字すべて(塗装・日付・型番・備考なども)から探す。全角/半角・大文字/小文字は区別しない。空白で区切ると、すべてに合う行だけ
+    const nz = t => String(t).normalize("NFKC").toLowerCase();
+    const words = nz(ich2State.query).split(/\s+/).filter(Boolean).map(w => /^\d{1,2}\/\d{1,2}$/.test(w) ? new RegExp("(^|[^\\d/])" + w + "(?!\\d)") : w);   // 1/1 で 11/1 や 1/12 が出ないように
+    const qPlain = [iSeizou, iGenba, iHinmei, iSunpou, iZairyou, iKu, iTantou, iMsunpou, iShitsuryou, iKatabangou, iBaika, iBiko].filter(i => i >= 0);
+    const qDate = [iNouki, iJuken, iJuchu, iSeisakuDay, iKansei, iNaiso, iGaiso, iShukka, iBanyu].filter(i => i >= 0);
+    const qTosou = [[iTosouSanArai, "酸洗"], [iTosouKenma, "研磨"], [iTosouEpo, "エポ"], [iTosouFrp, "FRP"], [iTosouMekki, "メッキ"], [iTosouGaisou, "外装"], [iTosouSonota, "その他"]].filter(x => x[0] >= 0);
+    const hit = r => {
+      const t = qPlain.map(i => r[i] || "").concat(ich2SeisakuLabel(r[iSeisaku]) || "", qDate.map(i => { const v = String(r[i] || "").trim(); return v && v !== "***" ? formatDateShort(v) : ""; }));
+      qTosou.forEach(([i, nm]) => { const v = String(r[i] || "").trim(); if (v && !/^[-ー―*＊]+$/.test(v)) t.push(nm, v, ich2TosouCell(v, nm)); });   // 「研磨」「メッキ」など、列の名前でも探せる
+      const all = nz(t.join("\n"));
+      return words.every(w => typeof w === "string" ? all.includes(w) : w.test(all));
+    };
     let rows = ich2All.filter(r => {
       if (!ich2State.showShipped && ich2IsShipped(r[iShukka]) && !ich2KeepMake.has(String(r[iSeizou]).trim())) return false;
-      if (q && !((r[iSeizou]||"")+(r[iGenba]||"")+(r[iHinmei]||"")+(r[iTantou]||"")).toLowerCase().includes(q)) return false;
+      if (words.length && !hit(r)) return false;
       if (ich2State.dept !== "全数") {
         if (ich2State.dept === "コイル") {
           if (!ich2IsCoilRelated(r[iSeisaku], r[iKu], r[iCoiluse], r[iHinmei], tosouAll(r))) return false;
@@ -8268,7 +8279,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 14:09";
+  const APP_REV = "2026年12月22日 14:11";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
