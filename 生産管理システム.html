@@ -1605,6 +1605,7 @@
       <div class="ts3-bargrp" id="tsBarKs" hidden style="flex:0 0 auto;">
         <span id="tsKsCnt" style="color:#fff;font-size:12px;white-space:nowrap;">小柴 未選択</span>
         <button type="button" class="ich2-selbar-primary" id="tsBtnKs" title="酸洗・研磨でチェックした行をまとめて、小柴の納品書と請求書を作る">小柴</button>
+        <span aria-hidden="true" style="align-self:stretch;border-left:1px solid var(--color-neutral-600);margin:0 4px;"></span>
         <button type="button" class="ich2-selbar-primary" id="tsBtnKanai" title="酸洗・研磨の未完の分を、金井さんに渡すリストにして印刷する(履歴に残る)">金井様</button>
       </div>
       <div class="ts3-bargrp" id="tsBarSub" hidden>
@@ -8231,7 +8232,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 09:12";
+  const APP_REV = "2026年12月22日 09:54";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
