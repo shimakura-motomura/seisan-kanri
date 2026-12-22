@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月23日 03:50</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月23日 06:14</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -1395,7 +1395,7 @@ function cxBlankHint(k){
 }
 function cxIn(k, label, w = '130px', o = {}){
   const v = CUR[k] ?? '';
-  if(o.opts) return `<label class="fld" style="flex:0 1 ${w}"><span>${label}</span><select data-k="${k}">${o.opts.map(x => `<option${String(x)===String(v)?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
+  if(o.opts) return `<label class="fld" style="flex:0 1 ${w}"><span>${label}</span><select data-k="${k}">${o.opts.map(x => Array.isArray(x) ? x : [x, x]).map(([x, s]) => `<option value="${esc(x)}"${String(x)===String(v)?' selected':''}>${esc(s)}</option>`).join('')}</select></label>`;
   // 空欄のときの見せ方：黄色＝手で入れる必要がある欄だけ。自動で決まる欄は「自動」、その形のときだけ使う欄は「使うときだけ」と薄く出す
   const ph = blank(v) ? cxBlankHint(k) : '';
   // 根拠：図面（DXF）から入った値は「図」（マウスを当てると、図面のどこから読んだか）。読んだあと手で変えた値は「手」
@@ -1419,8 +1419,8 @@ function step2(){
   return `<div class="card"><h2>図面の値（全数値の確認） <span class="tag ${CUR.cx_resp ? 'okk' : 'need'}">${CUR.cx_resp ? '確認ずみ' : '要確認'}</span></h2>
     <p class="lead">${CUR.cx_from ? `<b>${esc(CUR.cx_from)}</b> の値を入れてあります。` : '製作指示図を見て、値を入れてください。'}すべての数値が直せます。図面と見比べて、違うところを直してください。<b>確認の責任は作成者にあります。</b></p>
     <div class="fields">${cxIn('cx_P_hi','最高使用圧力 被加熱側 MPa')}${cxIn('cx_P_src','最高使用圧力 熱源側 MPa')}${cxIn('cx_hyd_hi','図面の水圧試験圧力 被加熱側','150px')}${cxIn('cx_hyd_src','図面の水圧試験圧力 熱源側','150px')}
-      ${cxIn('cx_std','計算に使う規格','170px',{opts:['auto','old','new']})}${cxIn('cx_a_hi','腐れ代 被加熱側','110px')}${cxIn('cx_a_src','腐れ代 熱源側','110px')}${cxIn('cx_author','作成者（表紙）','150px')}</div>
-    <p class="note">規格：auto＝図面の水圧試験圧力から判定（1.5倍＝旧、1.3倍＝新）、old／new＝手で固定。</p>
+      ${cxIn('cx_std','計算に使う規格','170px',{opts:[['auto','自動'],['old','旧規格'],['new','新規格']]})}${cxIn('cx_a_hi','腐れ代 被加熱側','110px')}${cxIn('cx_a_src','腐れ代 熱源側','110px')}${cxIn('cx_author','作成者（表紙）','150px')}</div>
+    <p class="note">規格：自動＝図面の水圧試験圧力から判定（1.5倍＝旧規格、1.3倍＝新規格）。旧規格・新規格を選ぶと、手で固定します。</p>
     <details open><summary>胴・鏡板・ふた板・管板・コイル</summary>
       <div class="fields" style="margin-top:8px">${cxIn('cx_sh_hi_mat','胴 被加熱 材料','140px',{list:'dl-cxmat'})}${cxIn('cx_sh_hi_Do','外径 mm','100px')}${cxIn('cx_sh_hi_t','板厚 mm','90px')}${cxIn('cx_sh_hi_eta','継手効率η（空欄＝材料から）','200px')}${cxIn('cx_sh_hi_basis','計算基準','100px',{opts:['内径','外径']})}</div>
       <div class="fields" style="margin-top:8px">${cxIn('cx_sh_src_mat','胴 熱源 材料','140px',{list:'dl-cxmat'})}${cxIn('cx_sh_src_Do','外径 mm','100px')}${cxIn('cx_sh_src_t','板厚 mm','90px')}${cxIn('cx_sh_src_eta','継手効率η（空欄＝材料から）','200px')}${cxIn('cx_sh_src_basis','計算基準','100px',{opts:['内径','外径']})}</div>
@@ -3049,7 +3049,7 @@ function dxfToCx(items){
     if(ks.length > 1){
       ['cx_cv_t','cx_sf_n','cx_sf_M','cx_sf_std','cx_sf_face','cx_sf_A'].forEach(k => delete got[k]);
       got._twoJoint = {v:ks.join('・')};
-      warn.push(`本体フランジが2か所（仕様欄に ${ks.map(k => k + 'K型').join('と')} の両方）ある形です。試作はフランジ1か所の形しか図面から読めないので、ふた板の厚さ・本体フランジ（規格・ボルトの数と径）は入れていません。図面を見て手で入れてください。30K などのフランジの強度計算（規格外フランジの様式）も、試作ではまだ作れません。`); } }
+      warn.push(`本体フランジが2か所（仕様欄に ${ks.map(k => k + 'K型').join('と')} の両方）ある形です。このアプリはフランジ1か所の形しか図面から読めないので、ふた板の厚さ・本体フランジ（規格・ボルトの数と径）は入れていません。図面を見て手で入れてください。30K などのフランジの強度計算（規格外フランジの様式）も、このアプリでは作れません。`); } }
   // 半円の線から L が出せなかったとき：最外R＝最内R（図中「R30～」）＋段の間隔×（段数−1）。段の間隔・段数は管板の穴の並びから（ストレート部だけは手入力）
   if(coilRow && coilV && !got.cx_co_L && got._rowY && got._rowY.length >= 1 && got.cx_co_R){
     const ys = got._rowY, n = ys.length, step = n > 1 ? Math.abs(ys[n - 1] - ys[0]) / (n - 1) : 0, Ro = Math.round((+got.cx_co_R.v + step * (n - 1)) * 10) / 10;
