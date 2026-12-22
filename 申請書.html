@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 11:45</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 12:00</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
   </div>
 </header>
@@ -2178,7 +2178,7 @@ function calcBookHtml(pg){
     const val = a in pg.v ? pg.v[a] : '', tx = xfmt(typeof val === 'number' && !isFinite(val) ? '' : val, td.dataset.n), o = td.querySelector('div.o');
     if(o) o.textContent = tx; else if(td.dataset.h && tx){ const dv = document.createElement('div'); dv.className = 'o o' + td.dataset.h; dv.textContent = tx; td.textContent = ''; td.appendChild(dv); } else td.textContent = tx; });
   const rc = (RICH[pg.book || 'calc'] || {})[pg.tpl];
-  if(rc) tpl.content.querySelectorAll('td[data-a]').forEach(td => { const rs = rc[td.dataset.a]; if(!rs) return; const o = td.querySelector('div.o') || td, z = t => t.replace(/\s/g, ''); if(z(o.textContent) === z(rs.map(r => r[0]).join(''))) o.innerHTML = richHtml(rs); });
+  if(rc) tpl.content.querySelectorAll('td[data-a]').forEach(td => { const rs = rc[td.dataset.a.replace(/1\d{3}$/, x => 53 + (x - 1000) % 4)]; if(!rs) return; const o = td.querySelector('div.o') || td, z = t => t.replace(/\s/g, ''); if(z(o.textContent) === z(rs.map(r => r[0]).join(''))) o.innerHTML = richHtml(rs); });
   // 表紙の改訂欄の三角（原本は古い形式の画像なので、ここで描く）
   if(pg.tpl === '表紙') tpl.content.querySelectorAll('td[data-a="A44"],td[data-a="A46"],td[data-a="A48"],td[data-a="A50"],td[data-a="A52"]').forEach(td => {
     td.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 18\'><path d=\'M10 1 L19 17 L1 17 Z\' fill=\'none\' stroke=\'black\' stroke-width=\'1.2\'/></svg>')}")`;
