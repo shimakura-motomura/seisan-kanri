@@ -234,14 +234,14 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 13:25</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
-    <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span id="skSave"></span></span>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 13:49</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
 
 <main>
   <div class="card">
-    <p class="lead">一圧の品名（熱交換器・貯湯槽など）の行の「申請書作成」を押すと、申請書づくりの画面が開きます。途中の内容は自動で保存されるので、どのPCから開いても続きができます。</p>
+    <p class="lead">熱交換器の行の「申請書作成」を押すと、申請書づくりの画面が開きます。途中の内容は自動で保存されるので、どのPCから開いても続きができます。</p>
     
     <div id="caseTools" class="dxfbtn"></div>
     <div class="tw"><table class="list" id="caseList" style="table-layout:fixed"></table></div>
@@ -253,7 +253,7 @@ table.grid td{padding:3px 2px}
 <div class="wiz-bg" id="wizBg">
   <div class="wiz">
     <div class="wiz-head">
-      <div class="top-row"><h2 id="wizTitle"></h2><span class="sub" id="wizSub"></span><button class="mini" id="wizMemo" style="margin-left:auto">この画面へのメモ</button><button class="btn small" id="wizClose">閉じる</button></div>
+      <div class="top-row"><h2 id="wizTitle"></h2><span class="sub" id="wizSub"></span><span class="sub skSave" style="margin-left:auto;white-space:nowrap"></span><button class="mini" id="wizMemo">この画面へのメモ</button><button class="btn small" id="wizClose">閉じる</button></div>
       <div class="steps" id="steps"></div>
     </div>
     <div class="wiz-body" id="wizBody"></div>
@@ -367,7 +367,7 @@ let S = {cases:{}, memos:[], made:{}};
 try{ const s = localStorage.getItem(KEY); if(s) S = Object.assign(S, JSON.parse(s)); }catch(e){}
 // ボイラー溶接士の表：資格・免許台帳（CA-08-20）を「台帳を読み込む」で読んだものを使う。読んでいなければ組み込みの表（2026-12-02 修正版）
 let WELDERS = (S.ledger && S.ledger.rows && S.ledger.rows.length) ? S.ledger.rows : WELDERS_BUILTIN;
-const save = () => { try{ if(typeof CUR !== 'undefined' && CUR && CUR.cx_dxf && typeof cxFixList === 'function') CUR.cx_fix = cxFixList(CUR); }catch(e){} try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} if(typeof skQueueSave === 'function') skQueueSave(); };
+const save = () => { try{ if(typeof CUR !== 'undefined' && CUR && CUR.cx_dxf && typeof cxFixList === 'function') CUR.cx_fix = cxFixList(CUR); }catch(e){} if(typeof skQueueSave === 'function') skQueueSave(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
 const FILES = {};          // 添付ファイル（ブラウザを閉じると消える）
 
 /* ===================== 生産管理システムとのつなぎ（ミラー） =====================
@@ -404,13 +404,40 @@ function skApplyConf(rows){
   MIRROR.conf = C;
 }
 // 申請作業：製造番号ごとに途中の内容（長いので4万5千字ずつ列に分けてある）
+// S.base[製造番号]＝スプレッドシートの中身のうち、このパソコンが最後に読んだ・送った版（ほかのパソコンで直されたかを見分ける）
+const skBase = () => (S.base = S.base || {});
+const wizOn = sb => !!(CUR && CUR.seiban === sb && $('#wizBg').classList.contains('on'));
+function skTake(sb, d, made){   // スプレッドシートの内容を使う。開いている案件は、入れ物をそのままにして中身だけ入れ替える（入れ物を替えると、そのあとの入力が保存されない）
+  const o = S.cases[sb];
+  if(o && CUR === o){ Object.keys(o).forEach(k => delete o[k]); Object.assign(o, d); } else S.cases[sb] = d;
+  skLast[sb] = skJson(S.cases[sb]); skBase()[sb] = d._at || ''; if(made) S.made[sb] = skYmd(made) || String(made); else delete S.made[sb];
+}
 function skApplyWork(rows){
+  let redraw = false;
   (rows || []).slice(1).forEach(r => { const sb = String(r[0] || '').trim(); if(!sb) return;
     try { const d = JSON.parse(r.slice(3).join('')); const loc = S.cases[sb];
-      if(!loc || !loc._at || (d._at && d._at >= loc._at)) S.cases[sb] = d;
-      if(r[2]) S.made[sb] = skYmd(r[2]) || String(r[2]); } catch(e){ console.warn('申請作業の読み込み', sb, e); } });
+      if(!loc || !loc._at || (d._at && d._at >= loc._at && !skDirty.has(sb))){ const same = loc && loc._at === d._at; if(same){ skBase()[sb] = d._at; if(r[2]) S.made[sb] = skYmd(r[2]) || String(r[2]); } else { skTake(sb, d, r[2]); if(wizOn(sb)) redraw = true; } }
+      else { if(skBase()[sb] === undefined) skBase()[sb] = d._at || ''; if(CASES.some(c => c.seiban === sb) && !skDirty.has(sb)){ skDirty.add(sb); clearTimeout(skQueueSave.t); skQueueSave.t = setTimeout(skFlush, 2000); } }   // 前に送れなかった直しがこのパソコンに残っている → 送り直す
+    } catch(e){ console.warn('申請作業の読み込み', sb, e); } });
+  if(redraw && !BUSY) renderStep();
 }
+// 1件だけスプレッドシートから読む（保存の前と、案件を開いたとき）
+async function skRow(sb){
+  const a = await skSheet('申請作業!A:A'); if(!a) return null;
+  const i = a.findIndex(r => String(r[0] || '').trim() === sb); if(i < 1) return null;
+  const r = ((await skSheet(`申請作業!${i + 1}:${i + 1}`)) || [])[0]; if(!r || String(r[0]).trim() !== sb) throw new Error('保存ずみの内容を読めません');
+  try { return {d:JSON.parse(r.slice(3).join('')), made:r[2]}; } catch(e){ throw new Error('保存ずみの内容を読めません'); }
+}
+async function skPull(sb){   // 案件を開いたとき・画面に戻ったとき：ほかのパソコンで直された内容があれば入れる
+  if(!sb || (CUR && CUR._sample) || skDirty.has(sb)) return;
+  try { const x = await skRow(sb); if(!x || skDirty.has(sb) || BUSY || !S.cases[sb]) return;
+    if(x.d._at && x.d._at !== skBase()[sb] && x.d._at !== S.cases[sb]._at){ skTake(sb, x.d, x.made); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} if(wizOn(sb)){ renderStep(); toast('ほかのパソコンで直された内容を読み込みました'); } }
+    else skBase()[sb] = x.d._at || '';
+  } catch(e){ skSaveState('ほかのパソコンの内容を確かめられません（' + e.message + '）', true); }
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden && CUR && wizOn(CUR.seiban)) skPull(CUR.seiban); });
 async function mirrorLoad(){
+  if(MIRROR.state === 'load') return;
   MIRROR.state = 'load'; renderList();
   try {
     const rows = await skSheet('製作手配一覧'); if(!rows) throw new Error('「製作手配一覧」シートがありません');
@@ -426,25 +453,37 @@ async function mirrorLoad(){
     list.forEach(c => c.fromSheet = true);
     CASES.length = 0; list.forEach(c => CASES.push(c)); keep.forEach(c => CASES.push(c));
     try { skApplyConf(await skSheet('申請設定')); } catch(e){ console.warn(e); }
-    try { skApplyWork(await skSheet('申請作業')); } catch(e){ console.warn(e); }
+    MIRROR.workErr = ''; try { skApplyWork(await skSheet('申請作業')); } catch(e){ console.warn(e); MIRROR.workErr = e.message; }
     MIRROR.state = 'ok'; MIRROR.at = new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'});
   } catch(e){ MIRROR.state = 'err'; MIRROR.err = e.message; }
   renderList();
 }
 // 途中の内容を「申請作業」へ（入力が止まって2秒後にまとめて送る）
 const skDirty = new Set();
+const skLast = {}, skJson = c => JSON.stringify(c, (k, v) => k === '_at' ? undefined : v);
 function skQueueSave(){
   if(!CUR || CUR._sample || !CUR.seiban) return;
-  CUR._at = new Date().toISOString(); skDirty.add(CUR.seiban);
+  const j = skJson(CUR); if(skLast[CUR.seiban] === j) return;   // 見ただけで中身が変わっていないときは送らない
+  skLast[CUR.seiban] = j; CUR._at = new Date().toISOString(); skDirty.add(CUR.seiban);
   clearTimeout(skQueueSave.t); skQueueSave.t = setTimeout(skFlush, 2000);
 }
-async function skFlush(){
+let skRun = null;
+function skFlush(){ if(skRun) return skRun.then(skFlush); skRun = skFlush1().finally(() => { skRun = null; }); return skRun; }   // 保存は1つずつ順番に
+async function skFlush1(){
   const list = [...skDirty]; skDirty.clear();
   for(const sb of list){ const c = S.cases[sb]; if(!c) continue;
-    try { skSaveState('保存中…'); await skPost({type:'shinseiSave', seiban:sb, made:S.made[sb] || '', json:JSON.stringify(c)}); skSaveState('保存済み ' + new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'})); }
-    catch(e){ skDirty.add(sb); skSaveState('保存できません（' + e.message + '）。あとでもう一度送ります', true); clearTimeout(skQueueSave.t); skQueueSave.t = setTimeout(skFlush, 30000); } }
+    try { skSaveState('保存中…');
+      const x = await skRow(sb);
+      if(x && x.d._at && x.d._at !== skBase()[sb] && x.d._at !== c._at){   // ほかのパソコンで先に直されている
+        const t = new Date(x.d._at).toLocaleString('ja-JP', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
+        if(!confirm(`${sb} は、ほかのパソコンで ${t} に直されています。\n\nOK：この画面の内容で上書きする\nキャンセル：ほかのパソコンの内容を読み込む（この画面で直した分は消えます）`)){
+          skTake(sb, x.d, x.made); skDirty.delete(sb); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} if(wizOn(sb) && !BUSY) renderStep(); skSaveState('ほかのパソコンの内容を読み込みました'); continue; } }
+      const at = c._at || '';
+      await skPost({type:'shinseiSave', seiban:sb, made:S.made[sb] || '', json:JSON.stringify(c)}); skBase()[sb] = at; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+      skSaveState('保存済み ' + new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'})); }
+    catch(e){ skDirty.add(sb); skSaveState('まだ保存できていません（' + e.message + '）。30秒後にもう一度送ります', true); clearTimeout(skQueueSave.t); skQueueSave.t = setTimeout(skFlush, 30000); } }
 }
-function skSaveState(t, bad){ const el = document.getElementById('skSave'); if(el){ el.textContent = t; el.style.color = bad ? '#b42318' : '#667'; } }
+function skSaveState(t, bad){ document.querySelectorAll('.skSave').forEach(el => { el.textContent = t; el.style.color = bad ? '#b42318' : '#667'; }); }
 async function skConfSave(key, value){ return skPost({type:'shinseiConf', key, value:JSON.stringify(value)}); }
 
 window.addEventListener('beforeunload', e => { if(skDirty.size){ skFlush(); e.preventDefault(); e.returnValue = ''; } });
@@ -455,7 +494,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const blank = v => v===undefined || v===null || String(v).trim()==='';
 const show = v => blank(v) ? '<span class="empty">　</span>' : esc(v);
-const num = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.\-]/g,'')); return isNaN(n) ? null : n; };
+const numStr = v => { let t = String(v ?? ''); if(/[^\x20-\x7e]/.test(t)) t = t.normalize('NFKC').replace(/^\s*[ー−–―‐](?=\s*[\d.])/, '-'); return /^\s*\d+\s*\/\s*\d+\s*$|^\s*\d*\.\d*\.[\d.]*\s*$/.test(t) ? '' : t; };   // 全角の数字は半角に。1/2 や 12.5.1 は数字として扱わない（未入力になる）
+const num = v => { const n = parseFloat(numStr(v).replace(/[^\d.\-]/g,'')); return isNaN(n) ? null : n; };
 const clone = o => JSON.parse(JSON.stringify(o));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const addDays = (s, n) => { const d = new Date(Date.parse(s) + n*864e5); return d.toISOString().slice(0,10); };
@@ -473,7 +513,9 @@ function renderList(){
   const L = CASES.filter(c => (MIRROR.all || (c.kubun === '一圧' && !c.shipped) || c.sample) && (!q || (c.seiban + c.koji + c.genba + c.hinmei).toLowerCase().includes(q)));
   const rows = L.slice(0, 300).map(c => {
     const made = S.made[c.seiban], doing = S.cases[c.seiban] && !made;
-    const btn = c.kubun === '一圧'
+    const yet = /貯湯|ストレージ|ヘッダー|蒸気発生|フラッシュ/.test(String(c.hinmei || '').normalize('NFKC'));   // 熱交換器の次に作る（今は熱交換器の様式しかない）
+    const btn = c.kubun === '一圧' && yet ? `<button class="btn small" disabled title="今は熱交換器だけ作れます。貯湯槽などはこれから作ります">準備中</button>`
+      : c.kubun === '一圧'
       ? `<button class="btn primary small" data-open="${esc(c.seiban)}">申請書作成</button>`
       : `<button class="btn small" disabled title="一圧の品名（熱交換器・貯湯槽など）だけ">対象外</button>`;
     return `<tr><td><b>${esc(c.seiban)}</b></td><td class="ell" title="${esc(c.koji)}">${esc(c.koji)}${c.kojiSei === false && c.koji ? ' <span class="tag hyp" title="工事名（正式）が空なので現場名（略称）を出しています">略称</span>' : ''}</td><td class="ell">${esc(c.hinmei)}</td><td class="ell">${esc(c.sunpo)}</td><td class="ell">${esc(c.mat)}</td>
@@ -481,7 +523,7 @@ function renderList(){
   }).join('');
   const st = MIRROR.state === 'load' ? '<span class="note" style="margin:0">生産管理システムから読み込み中…</span>'
     : MIRROR.state === 'err' ? `<span class="st warn">読み込めません：${esc(MIRROR.err)}</span>`
-    : MIRROR.state === 'ok' ? `<span class="note" style="margin:0">生産管理システムの製作手配一覧（${esc(MIRROR.at)} 読み込み）。${L.length > 300 ? `${L.length} 件中、先頭 300 件を表示。` : `${L.length} 件。`}</span>` : '';
+    : MIRROR.state === 'ok' ? `${MIRROR.workErr ? `<span class="st warn">途中まで作った内容を読み込めません。「読み込み直す」を押してください</span> ` : ''}<span class="note" style="margin:0">生産管理システムの製作手配一覧（${esc(MIRROR.at)} 読み込み）。${L.length > 300 ? `${L.length} 件中、先頭 300 件を表示。` : `${L.length} 件。`}</span>` : '';
   $('#caseTools').innerHTML = `<input id="mirQ" placeholder="製造番号・工事名・品名で探す" value="${esc(MIRROR.q)}" style="width:260px"> <label><input type="checkbox" id="mirAll"${MIRROR.all ? ' checked' : ''}> 一圧以外・出荷済みも出す</label> <button class="btn small" id="mirReload">読み込み直す</button> ${st}`;
   $('#caseList').innerHTML = `<colgroup><col style="width:86px"><col style="width:250px"><col style="width:110px"><col style="width:130px"><col style="width:140px"><col style="width:50px"><col style="width:96px"><col style="width:110px"><col style="width:116px"></colgroup>
    <thead><tr><th>製造番号</th><th>工事名</th><th>品名</th><th>寸法</th><th>材質</th><th>区分</th><th>検査日</th><th>申請書</th><th></th></tr></thead><tbody>${rows}</tbody>`;
@@ -491,7 +533,11 @@ function renderList(){
 }
 
 /* ===================== 案件データ ===================== */
-let CUR = null, STEP = 0;
+let CUR = null, STEP = 0, BUSY = false;
+// 作成中は画面を触れないようにする（途中で別の案件を開くと、別の案件のページが混ざるため）
+function busyOn(t){ BUSY = true; let o = $('#busy'); if(!o){ o = document.createElement('div'); o.id = 'busy'; o.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(255,255,255,.72);display:flex;align-items:center;justify-content:center'; o.innerHTML = '<div style="background:#fff;border:1px solid #999;border-radius:8px;padding:18px 26px;font-size:15px;text-align:center"><b id="busyT"></b><div id="busyP" style="margin-top:6px;color:#555"></div></div>'; document.body.appendChild(o); } o.style.display = 'flex'; $('#busyT').textContent = t; $('#busyP').textContent = ''; if(document.activeElement) document.activeElement.blur(); }
+function busyOff(){ BUSY = false; const o = $('#busy'); if(o) o.style.display = 'none'; }
+document.addEventListener('keydown', e => { if(BUSY){ e.preventDefault(); e.stopPropagation(); } }, true);
 const STEPS = ['1 基本情報','2 図面確認','3 数値確認','4 添付','5 出力'];
 let LASTSTEP = -1;   // 同じ画面の中で描き直すときは、スクロールの位置を保つ
 let NAVSYNC = false;   // 画面を移ったとき、構造計算の画面でも一度だけ計算から明細書の値を入れ直す
@@ -524,16 +570,16 @@ function openCase(seiban){
   const c = CASES.find(x => x.seiban === seiban);
   if(!S.cases[seiban]) S.cases[seiban] = newCase(c);
   CUR = S.cases[seiban]; CUR._sample = !!c.sample; if(c.fileId) CUR.fileId = c.fileId;
-  if(c.kensa){ if(blank(CUR.d_juken)) CUR.d_juken = c.kensa; if(blank(CUR.m_seizo)) CUR.m_seizo = c.kensa.slice(0, 7); if(blank(CUR.kensa)) CUR.kensa = c.kensa; }   // 検査日が入っていれば、空の受検希望日・製造年月に入れる（入っている値は変えない） if(c.koji && c.fromSheet) CUR.koji = c.koji;
+  if(c.kensa){ if(blank(CUR.d_juken)) CUR.d_juken = c.kensa; if(blank(CUR.m_seizo)) CUR.m_seizo = c.kensa.slice(0, 7); if(blank(CUR.kensa)) CUR.kensa = c.kensa; }   // 検査日が入っていれば、空の受検希望日・製造年月に入れる（入っている値は変えない）
   setTimeout(() => pdfReadAuto(), 0);
   attLoad(seiban).then(n => { if(n && CUR && CUR.seiban === seiban && typeof renderStep === 'function') renderStep(); });
   if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[seiban] || cxBlank())); CUR.cx_init = true; }
-  syncFromCalc(runCalc(CUR)); save();
+  syncFromCalc(runCalc(CUR)); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}   // 開いただけでは保存に送らない（ほかのパソコンの直しを消さないため）
   STEP = 0;
   $('#wizTitle').textContent = `申請書作成　${seiban}`;
   $('#wizSub').textContent = `${c.koji}　${c.hinmei}　${c.sunpo}`;
-  $('#wizBg').classList.add('on');
-  renderStep();
+  $('#wizBg').classList.add('on'); skSaveState('');
+  renderStep(); skLast[seiban] = skJson(CUR); skPull(seiban);
 }
 function closeWiz(){ $('#wizBg').classList.remove('on'); renderList(); }
 
@@ -566,6 +612,14 @@ const welder = () => { const nz = s => String(s || '').replace(/[\s\u3000]/g, ''
 
 /* ===================== ステップ1：生産管理の情報 ===================== */
 function ensureCx(){ if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[CUR.seiban] || cxBlank())); CUR.cx_init = true; save(); } }
+// 生産管理システムの今の値と違うときに知らせる（勝手には変えない）
+const listCase = () => CASES.find(x => CUR && x.seiban === CUR.seiban && x.fromSheet) || null;
+const hintBox = (t, f, v, b) => `<div class="note" style="margin:3px 0 0;color:#a00">${t}　<button class="btn small" data-takelist="${f}">${b}</button></div>`;
+function kojiHint(){ const c = listCase(); if(!c || blank(c.koji) || c.koji === CUR.koji) return c && c.kojiSei === false && c.koji === CUR.koji ? '<div class="note" style="margin:3px 0 0;color:#a00">生産管理に正式な工事名がないので、現場名（略称）が入っています。正式な工事名に直してください。</div>' : ''; return c.kojiSei === false ? '' : hintBox(`生産管理の工事名は「${esc(c.koji)}」です。`, 'koji', c.koji, 'これにする'); }
+function kensaHint(){ const c = listCase(); return !c || blank(c.kensa) || c.kensa === CUR.kensa ? '' : hintBox(`生産管理の検査日は ${esc(c.kensa)} に変わっています。`, 'kensa', c.kensa, '受検希望日もこれにする'); }
+function takeList(f){ const c = listCase(); if(!c) return;
+  if(f === 'koji') CUR.koji = c.koji; else { CUR.kensa = c.kensa; CUR.d_juken = c.kensa; CUR.m_seizo = c.kensa.slice(0, 7); CUR.m_seizo_auto = CUR.m_seizo; }
+  save(); renderStep(); }
 function step1(){
   ensureCx();
   const lim = blank(CUR.d_juken) ? '' : addDays(CUR.d_juken, -30);
@@ -573,10 +627,10 @@ function step1(){
   return `<div class="card"><h2>生産管理から入った情報 <span class="tag auto">自動</span></h2>
     <div class="tw"><table class="list"><colgroup><col style="width:160px"><col></colgroup><tbody>
     <tr><td>製造番号</td><td><b>${esc(CUR.seiban)}</b></td></tr>
-    <tr><td>工事名</td><td>${esc(CUR.koji)}</td></tr>
+    <tr><td>工事名</td><td><input data-k="koji" value="${esc(CUR.koji)}" style="width:100%">${kojiHint()}</td></tr>
     <tr><td>品名・寸法</td><td>${esc(CUR.hinmei)}　${esc(CUR.sunpo)}</td></tr>
     <tr><td>図番</td><td>${esc(CUR.zuban)}</td></tr>
-    <tr><td>検査日</td><td>${esc(CUR.kensa)}</td></tr>
+    <tr><td>検査日</td><td>${esc(CUR.kensa)}${kensaHint()}</td></tr>
     </tbody></table></div></div>
    <div class="card"><h2>ここから決めた値 <span class="tag hyp">仮説</span></h2>
     <div class="fields">
@@ -587,7 +641,7 @@ function step1(){
     <p class="note">${lim ? `協会への提出期限は受検希望日の30日前、<b>${lim}</b> です。${late ? '<span class="st warn">今日はもう期限を過ぎています</span>' : ''}` : ''}</p></div>
    ${dxfOld() ? '' : dxfReportHtml()}<div class="card"><h2>図面（DXF）の読込 <span class="tag ${CUR.cx_dxf && !dxfOld() ? 'okk' : 'need'}">${dxfOld() ? '読み直しが必要' : CUR.cx_dxf ? '読込ずみ' : '未読込'}</span></h2>
     ${dxfOld() ? `<p id="dxfOldMsg" style="margin:0 0 8px;padding:8px 12px;border:2px solid #c00;border-radius:6px;background:#fff5f5;color:#a00"><b>図面をもう一度読み込んでください。</b>アプリの読み方を直す前の値が残っています。同じDXF（${esc(CUR.cx_dxf.name)}）を下の枠に入れてください。図面から入る値で、手で直してあったものは、もう一度直してください。</p>` : ''}
-    <label class="dz" id="dxfDrop"><b>ここにDXFファイルをドラッグ</b>（または、クリックして選ぶ）<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0])"></label>
+    <label class="dz" id="dxfDrop"><b>ここにDXFファイルをドラッグ</b>（または、クリックして選ぶ）<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0]); this.value = ''"></label>
     <p class="note" style="margin:6px 0 0">AutoCADで製作指示図を「名前を付けて保存」→ DXF にしたファイルです。読み込むと、仕様欄・ノズル表などの値が自動で入り、読込ミスが出やすい所の「図面確認」が始まります。${CUR.cx_dxf ? `（読込ずみ：${esc(CUR.cx_dxf.name)}）` : ''}</p></div>`;
 }
 
@@ -948,7 +1002,7 @@ const CX_SAMPLE = {
 CX_SAMPLE.E37312 = CX_SAMPLE.E37311;
 
 /* ---------- 計算 ---------- */
-const nf = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.\-]/g,'')); return isNaN(n) ? null : n; };
+const nf = v => { const n = parseFloat(numStr(v).replace(/[^\d.\-]/g,'')); return isNaN(n) ? null : n; };
 const sideKey = s => s === '被加熱' ? 'hi' : 'src';
 /* ---------- つじつま確認：図面から読んだ値を、規格の表・設計標準・ほかの値と照らし合わせる ----------
    読み違いは「知らせなしで違う数字が入る」のがいちばん怖い。読んだ値どうし・表とのつじつまが合わないときに知らせる。
@@ -2327,7 +2381,7 @@ async function calcBookXlsx(pages, BK = CALC_TPL, B64 = CALC_XLSX){
   return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 async function calcBookDownload(){
-  const prog = $('#cbProg');
+  if(BUSY) return; const prog = $('#cbProg'); busyOn('Excelを作っています');
   try{ if(!window.JSZip) throw new Error('Excelを作る部品を読み込めませんでした。インターネット接続を確認してください');
     if(prog) prog.textContent = 'Excelを作っています…'; const R = runCalc(CUR), pgs = calcBookPages(R), more = pgs.reduce((n, p) => n + (p.more || 0), 0), lk = pdfLacks(); pgs.forEach(p => { if(p.more) Object.keys(p.v).forEach(k => { if(/^[A-Z]+1\d{3}$/.test(k)) delete p.v[k]; }); }); const blob = await calcBookXlsx(pgs), url = URL.createObjectURL(blob), name = `構造計算書(${CUR.seiban}).xlsx`;
     // 穴の補強は社内でも別のファイル（胴板の穴の補強・鏡板の穴の補強）なので、別の Excel にする
@@ -2341,6 +2395,7 @@ async function calcBookDownload(){
     if(fp.length){ const b3 = await calcBookXlsx(fp, FLG_TPL, FLG_XLSX), n3 = `フランジ(${CUR.seiban}).xlsx`; h2 = `<a class="dl" href="${URL.createObjectURL(b3)}" download="${esc(n3)}">${esc(n3)} を保存</a>` + h2; }
     if(prog) prog.innerHTML = `できました<a class="dl" href="${url}" download="${esc(name)}">${esc(name)} を保存</a>${h2}${more ? `<br><b style="color:#a00">水圧試験圧力のExcelは熱源側の枠が4つなので、5つ目からの部材（${more}つ）は入っていません。提出はPDFを使ってください。</b>` : ''}${lk.length ? `<br><b style="color:#a00">未入力が ${lk.length} 件あります。このExcelは下書きです。</b>` : ''}`; }
   catch(e){ if(prog) prog.textContent = 'Excelを作れませんでした：' + e.message; }
+  finally{ busyOff(); }
 }
 // プレビュー（PDFにも使う）：計算書のページ。外圧の計算と規格外フランジは、まだ社内の様式がないので今までの形で後ろに付ける
 function calcBookPreviewHtml(){
@@ -2918,7 +2973,13 @@ function dxfImport(file){
     ensureCx();
     const buf = new Uint8Array(rd.result); let txt;
     try { txt = new TextDecoder('utf-8', {fatal:true}).decode(buf); } catch(e){ txt = new TextDecoder('shift_jis').decode(buf); }
-    let res; try { res = dxfToCx(dxfParse(txt)); } catch(e){ alert('図面を読めませんでした：' + e.message); return; }
+    const ng = t => alert(`このファイルは入れませんでした（${file.name}）。\n${t}\n今まで入っている値は、そのままです。`);
+    if(/\.dwg$/i.test(file.name) || /^AC10\d\d/.test(txt.slice(0, 6))) return ng('DWGファイルです。AutoCADで「名前を付けて保存」→ ファイルの種類を DXF にして保存し直してください。');
+    if(/^AutoCAD Binary DXF/.test(txt)) return ng('バイナリ形式のDXFです。AutoCADで保存するとき、形式を「ASCII」にしてください。');
+    if(!/\bEOF\s*$/.test(txt.slice(-60))) return ng(txt.length < 100 ? '中身がありません。' : 'ファイルが途中で切れています。もう一度コピーするか、AutoCADから保存し直してください。');
+    let res; try { res = dxfToCx(dxfParse(txt)); } catch(e){ return ng('図面を読めませんでした：' + e.message); }
+    if(Object.keys(res.got).filter(k => k[0] !== '_').length < 15 || !res.noz.length) return ng('製作指示図の仕様欄・ノズル表が見つかりません。別の図面ではないか確かめてください。');
+    if((!res.info.seiban || /^S123456$/.test(res.info.seiban)) && !String(file.name).normalize('NFKC').replace(/-/g, '').includes(String(CUR.seiban).replace(/-/g, '')) && !confirm(`図面の製造番号を読めませんでした。\nファイル：${file.name}\nこの画面：${CUR.seiban}\nこの案件の図面で合っていますか。`)) return;
     if(res.info.seiban && CUR.seiban && res.info.seiban.replace(/-/g, '') !== String(CUR.seiban).replace(/-/g, '') && !/^S123456$/.test(res.info.seiban) && !confirm(`図面の製造番号は ${res.info.seiban} です。この画面は ${CUR.seiban} です。このまま入れますか。`)) return;
     // 前に図面から入った値で、今回は図面から読めなかったものは、初期の値に戻す（古い値を残さない）
     { const o = (CUR.cx_dxf || {}).val || {}, bl = cxBlank(); Object.keys(o).forEach(k => { if(!res.got[k] && String(CUR[k]) === String(o[k])) CUR[k] = bl[k] ?? ''; }); }
@@ -2930,9 +2991,10 @@ function dxfImport(file){
     CUR.cx_from = `図面（DXF）${file.name} から自動で読み込み`;
     CUR.cx_ack = {}; CUR.cx_ans = {};
     CUR.cx_dxf = {ver:DXF_VER, name:file.name, at:new Date().toLocaleString('ja-JP'), val:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.v])), got:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.why])), pos:Object.fromEntries(Object.entries(res.got).filter(([k, o]) => k[0] !== '_' && o.at).map(([k, o]) => [k, o.at])), warn:res.warn, n:res.noz.length, volWhy:res.got._volWhy ? res.got._volWhy.why : ''};
-    CUR.cx_checked = false; save(); STEP = 1; renderStep();
+    CUR.cx_checked = false; CUR.cx_resp = false; save(); STEP = 1; renderStep();
     DXF_TXT[CUR.seiban] = txt; openCfm();
   };
+  rd.onerror = () => alert('ファイルを開けませんでした。ファイルが移動・削除されていないか確かめてください。');
   rd.readAsArrayBuffer(file);
 }
 // 直した記録：DXFから読んだ値を人が直した所（アプリの読み違いの記録）。申請作業シートに案件と一緒に残る。月に1回まとめてClaudeに渡す（2026-12-14）
@@ -3270,6 +3332,8 @@ function checks(){
   if(!SHURUI.includes(CUR.shurui)) add('種類の書き方', 'warn', `「${CUR.shurui}」は正式表記（案）にない`);
   const ks = kyokaSuggest(); if(!kyokaUsed()) add('製造許可番号', 'warn', ks.why); else add('製造許可一覧表', 'ok', `${KYOKA[kyokaUsed()].label}（一覧表 ${KYOKA[kyokaUsed()].page} の行に○）を自動で作成`);
   if(!CUR.std_checked) add('明細書のそのほかの項目', 'warn', '熱源側の周継手は標準の「裏当て金を使用する片側溶接」。工場の要望で両側溶接にする案件（例 E37572）はステップ3で直す。溶接材料なども確認して「確認した」に✓');
+  { const c = listCase(); if(c && c.kojiSei === false && c.koji === CUR.koji) add('工事名', 'warn', '現場名（略称）のままです。「1 基本情報」で正式な工事名に直してください'); else if(c && c.kojiSei && c.koji !== CUR.koji) add('工事名', 'warn', `生産管理の工事名「${c.koji}」と違います`);
+    if(c && !blank(c.kensa) && c.kensa !== CUR.d_juken) add('受検希望日', 'warn', `生産管理の検査日 ${c.kensa} と違います（入力 ${CUR.d_juken || 'なし'}）`); }
   const R = runCalc(CUR);
   add('全数値の確認', CUR.cx_resp ? 'ok' : 'warn', CUR.cx_resp ? '確認ずみ（責任は作成者）' : 'ステップ3「数値確認」の下の「全数値を確認しました」にチェックが要ります');
   add('図面の値', CUR.cx_checked ? 'ok' : 'warn', CUR.cx_checked ? '確認済み' : (CUR.cx_from ? `${CUR.cx_from} のまま。ステップ2・3で図面と見比べる` : 'ステップ2で確認'));
@@ -3482,6 +3546,9 @@ function hinaLayout(root){
     // フランジ：左よせの長い文が、右の文字のあるマスに重なるときは、その文だけ横に収まる大きさにする
     if(xs.closest('[data-fl],[data-hl]')) xs.querySelectorAll('td > .o.ol').forEach(d => { const td = d.parentNode; if(!d.textContent.trim()) return; let w = td.offsetWidth, n = td.nextElementSibling; while(n && !n.textContent.trim() && getComputedStyle(n).borderLeftStyle === 'none'){ w += n.offsetWidth; n = n.nextElementSibling; }
       const g = document.createRange(); g.selectNodeContents(d); const need = g.getBoundingClientRect().width / (xs.getBoundingClientRect().width / xs.offsetWidth || 1); if(need > w - 4) d.style.fontSize = (parseFloat(getComputedStyle(d).fontSize) * (w - 5) / need).toFixed(2) + 'px'; });
+    // 計算書の表紙の工事名：1行に入らないときは、2行にして、それでも入らなければ字を小さくする（「御中」などの右の文字に重ねない）
+    { const d = xs.querySelector('td[data-a="C25"][colspan="25"] > .o'); if(d){ const td = d.parentNode, w = td.clientWidth - 6, fs = d._fs || (d._fs = parseFloat(getComputedStyle(d).fontSize)); d.style.cssText = ''; d.style.fontSize = fs + 'px'; d.style.whiteSpace = 'nowrap'; d.style.width = 'max-content'; const need = d.offsetWidth; d.style.width = '';
+      if(need > w){ d.style.cssText = `position:static;transform:none;width:${w}px;margin:0 auto;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.15;font-size:${fs}px`; let z = fs; while(z > 6 && d.scrollHeight > Math.max(24, td.offsetHeight || 0)){ z -= .5; d.style.fontSize = z + 'px'; } } else { d.style.cssText = ''; } } }
     xs.style.height = tb.offsetHeight + 'px'; if(!sv || !sv.querySelector('[data-k]')) return; sv.setAttribute('height', tb.offsetHeight);   // 形状図（data-k なし）は高さを変えない
     const P = s => { const [c, co, r, ro] = s.split(',').map(Number); return [(X[c] ?? X[X.length - 1]) + co, (Y[r] ?? Y[Y.length - 1]) + ro]; };
     sv.querySelectorAll('[data-k]').forEach(e => { const p1 = P(e.dataset.a1), p2 = P(e.dataset.a2), k = e.dataset.k;
@@ -3537,10 +3604,11 @@ async function hinaXlsx(){
   return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 async function hinaDownload(){
-  const prog = $('#xlsxProg');
+  if(BUSY) return; const prog = $('#xlsxProg'); busyOn('Excelを作っています');
   try{ if(prog) prog.textContent = 'Excelを作っています…'; const blob = await hinaXlsx(), url = URL.createObjectURL(blob), name = `申請書・明細書(${CUR.seiban}).xlsx`;
     if(prog) prog.innerHTML = `できました<a class="dl" href="${url}" download="${esc(name)}">${esc(name)} を保存</a>`; }
   catch(e){ if(prog) prog.textContent = 'Excelを作れませんでした：' + e.message; }
+  finally{ busyOff(); }
 }
 
 
@@ -3649,24 +3717,34 @@ async function prepVec(doc, prog){
     return {sans:await doc.embedFont(VEC_BYTES, {subset:true}), serif:null};
   }catch(e){ console.warn('文字のPDFにできないため画像で作ります', e); return null; }
 }
+async function addPdfAsImage(out, bytes, title, name){
+  try{ const lib = await loadPdfJs(), pdf = await lib.getDocument({data:bytes.slice()}).promise;
+    for(let i = 1; i <= pdf.numPages; i++){ const p = await pdf.getPage(i), v1 = p.getViewport({scale:1}), v = p.getViewport({scale:200 / 72}), cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await p.render({canvasContext:g, viewport:v}).promise;
+      const im = await out.embedJpg(cv.toDataURL('image/jpeg', .92)), q = out.addPage([v1.width, v1.height]); q.drawImage(im, {x:0, y:0, width:v1.width, height:v1.height}); }
+  }catch(e){ throw new Error(`「${title}」に添付したPDFは、パスワードなどの保護があって綴じられません（${name}）。印刷して保存し直したPDFを添付してください`); }
+}
 async function makePdf(){
-  const prog = $('#pdfProg'), btn = $('#makePdf');
-  btn.disabled = true;
+  if(BUSY) return;
+  const pg0 = $('#pdfProg'), btn = $('#makePdf'), imgs = [];
+  const prog = {set textContent(t){ pg0.textContent = t; const b = $('#busyP'); if(b) b.textContent = t; }, set innerHTML(t){ pg0.innerHTML = t; }};
+  btn.disabled = true; busyOn('PDFを作っています。そのままお待ちください');
   try{
     const {PDFDocument} = PDFLib;
     const out = await PDFDocument.create();
     const A4 = [595.28, 841.89], M = 28;
-    const F = await prepVec(out, prog);
+    const F = await prepVec(out, prog); if(!F) throw new Error('文字の部品を読み込めませんでした。インターネットの接続を確かめて、もう一度押してください');
     const addHtml = async (els, label, margin) => {
       for(let i = 0; i < els.length; i++){
+        let n0 = out.getPageCount();
         if(F && els[i].getBoundingClientRect().width > 50){   // 文字と線のPDF（できないときだけ画像）
           try{
             prog.textContent = `${label}を作っています（${i+1}/${els.length}）…`;
-            let el = els[i], tmp = null;
+            let el = els[i], tmp = null; n0 = out.getPageCount();
             if(el.classList.contains('kyoka')){ tmp = el.cloneNode(true); tmp.style.cssText = 'position:fixed;left:-5000px;top:0'; document.body.appendChild(tmp); tmp.querySelectorAll('tr,td').forEach(x => { x.style.height = ''; x.style.minHeight = ''; }); el = tmp; }   // 製造許可一覧は行の高さを内容に合わせ、横長にしてA4横いっぱいに近づける
             try{ await vecSheet(el, out, els[i].classList.contains('land') ? [A4[1], A4[0]] : A4, margin ?? M, F); } finally { if(tmp) tmp.remove(); }
             continue; }
-          catch(e){ console.warn('画像に切り替え', e); }
+          catch(e){ console.warn('画像に切り替え', e); while(out.getPageCount() > n0) out.removePage(out.getPageCount() - 1); imgs.push(`${label} ${i + 1}枚目`); }
         }
         prog.textContent = `${label}を画像にしています（${i+1}/${els.length}）…`;
         const cv = await html2canvas(els[i], {scale:3, backgroundColor:'#ffffff', onclone: doc => doc.querySelectorAll('.sheet').forEach(x => { x.style.border = 'none'; })});
@@ -3683,11 +3761,11 @@ async function makePdf(){
       prog.textContent = `「${s.title}」を綴じています…`;
       const bytes = new Uint8Array(await file.arrayBuffer());
       if(/\.pdf$/i.test(file.name)){
-        const src = await PDFDocument.load(bytes, {ignoreEncryption:true});
-        const pages = await out.copyPages(src, src.getPageIndices());
-        pages.forEach(p => out.addPage(p));
+        const src = await PDFDocument.load(bytes, {ignoreEncryption:true}).catch(() => { throw new Error(`「${s.title}」に添付したPDFが壊れていて読めません（${file.name}）。入れ直してください`); });
+        if(src.isEncrypted) await addPdfAsImage(out, bytes, s.title, file.name);   // 保護付きのPDFは、そのまま綴じると白紙になるので画像にする
+        else { const pages = await out.copyPages(src, src.getPageIndices()); pages.forEach(p => out.addPage(p)); }
       } else {
-        const img = /\.png$/i.test(file.name) ? await out.embedPng(bytes) : await out.embedJpg(bytes);
+        const img = await (bytes[0] === 0x89 ? out.embedPng(bytes) : out.embedJpg(bytes)).catch(() => { throw new Error(`「${s.title}」に添付した画像を読めません（${file.name}）。入れ直してください`); });
         const page = out.addPage(A4);
         const sc = Math.min((A4[0]-2*M)/img.width, (A4[1]-2*M)/img.height);
         page.drawImage(img, {x:(A4[0]-img.width*sc)/2, y:(A4[1]-img.height*sc)/2, width:img.width*sc, height:img.height*sc});
@@ -3706,11 +3784,12 @@ async function makePdf(){
     const blob = new Blob([await out.save()], {type:'application/pdf'});
     const url = URL.createObjectURL(blob), name = `${CUR.seiban}_一圧申請${lacks.length ? '_下書き' : ''}.pdf`;
     prog.innerHTML = `できました（${out.getPageCount()} ページ）<a class="dl" href="${url}" download="${esc(name)}">${esc(name)} を保存</a>`;
-    S.made[CUR.seiban] = today(); save();
+    if(!lacks.length) S.made[CUR.seiban] = today(); save();   // 下書きは「作成」にしない
+    if(imgs.length) pg0.insertAdjacentHTML('beforeend', `<div style="color:#a00">次のページは文字ではなく画像で作りました。見た目を確かめてください：${esc(imgs.join('、'))}</div>`);
     const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   }catch(e){
-    console.error(e); prog.textContent = 'PDFを作れませんでした：' + (e.message || e);
-  }finally{ btn.disabled = false; }
+    console.error(e); prog.textContent = 'PDFを作れませんでした：' + (e.message || e); pg0.style.color = '#b42318';
+  }finally{ btn.disabled = false; busyOff(); }
 }
 
 /* ===================== ウィザードの切り替え ===================== */
@@ -3755,6 +3834,7 @@ document.addEventListener('dragover', e => { const z = e.target.closest && e.tar
 document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z) z.classList.remove('over'); });
 document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z){ e.preventDefault(); z.classList.remove('over'); const f = e.dataTransfer.files[0]; if(f) dxfImport(f); } });
 function renderStep(){
+  if(BUSY){ clearTimeout(renderStep.t); renderStep.t = setTimeout(renderStep, 500); return; }
   if(CUR && CUR.cx_init && (STEP !== 2 || NAVSYNC)) syncFromCalc(runCalc(CUR));
   NAVSYNC = false;
   $('#steps').innerHTML = STEPS.map((s, i) => `<button data-step="${i}" class="${i===STEP?'on':''}${i<STEP?' done':''}">${s}</button>`).join('');
@@ -3781,8 +3861,18 @@ document.addEventListener('input', e => {
 });
 function refreshCx(){ const el = $('#cxResult'); if(!el) return; clearTimeout(refreshCx.t); refreshCx.t = setTimeout(() => { el.innerHTML = cxResultHtml(); const c = $('#cxConfirm'); if(c) c.innerHTML = cxConfirmHtml();
   const ks = cxResultHtml.chkKeys || new Set(); document.querySelectorAll('.fld [data-k]').forEach(e => e.classList.toggle('chkng', ks.has(e.dataset.k))); }, 250); }
+// 数字の欄：全角・カンマ・前後の空白を直す。マイナスは入れさせない
+function tidyNum(t){
+  if(t.tagName !== 'INPUT' || t.type === 'checkbox' || t.type === 'file' || t.type === 'date' || t.type === 'month') return;
+  if(!(t.dataset.k !== undefined || t.dataset.arr !== undefined || t.dataset.ansin)) return;
+  const v = t.value.normalize('NFKC').trim().replace(/^[ー−–―‐]\s*(?=[\d.])/, '-');
+  if(!/^-?[\d,]*\.?\d*$/.test(v) || !/\d/.test(v)) return;
+  if(v[0] === '-'){ t.value = ''; toast('マイナスの値は入れられません'); return; }
+  t.value = v.replace(/,/g, '');
+}
 document.addEventListener('change', e => {
-  const t = e.target;
+  const t = e.target; tidyNum(t);
+  if(CUR && CUR.cx_resp && ((/^cx_/.test(t.dataset.k || '') && !/^cx_(resp|author|checked)$/.test(t.dataset.k)) || /^cx_/.test(t.dataset.arr || '') || t.dataset.ansin)){ CUR.cx_resp = false; const c = $('input[data-k="cx_resp"]'); if(c) c.checked = false; toast('値を変えたので「全数値を確認しました」のチェックを外しました'); }
   if(t.dataset.ansin && CUR){ cxAnswer(t.dataset.ansin, t.value.trim()); return; }
   if(t.dataset.ack && CUR){ (CUR.cx_ack = CUR.cx_ack || {})[t.dataset.ack] = t.checked; save(); const c = $('#cxConfirm'); if(c) c.innerHTML = cxConfirmHtml(); if(document.querySelector('#cfmBg.on')) cfmQRender(); return; }
   if(t.dataset.k !== undefined && CUR){ CUR[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if(t.dataset.k === 'welder') CUR.welder_auto = false;
@@ -3805,6 +3895,7 @@ document.addEventListener('click', e => {
   { const b = e.target.closest && e.target.closest('[data-ansq]'); if(b && CUR){ cxAnswer(b.dataset.ansq, b.dataset.v); return; } }
   const b = e.target.closest('button'); if(!b) return;
   if(b.dataset.open){ openCase(b.dataset.open); return; }
+  if(b.dataset.takelist){ takeList(b.dataset.takelist); return; }
   if(b.dataset.step !== undefined){ STEP = +b.dataset.step; NAVSYNC = true; renderStep(); return; }
   if(b.dataset.rowadd){ const a = CUR[b.dataset.rowadd] = CUR[b.dataset.rowadd] || []; a.push(a.length ? Object.fromEntries(Object.keys(a[a.length-1]).map(k => [k, ''])) : {}); save(); renderStep(); return; }
   if(b.dataset.rowdel){ CUR[b.dataset.rowdel].splice(+b.dataset.i, 1); save(); renderStep(); return; }
