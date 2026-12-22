@@ -1872,7 +1872,7 @@
           <span class="ts3-count-label" id="skkCountLabel">読み込み中...</span>
 
         </div>
-        <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:26px"><col style="width:38px"><col style="width:46px"><col style="width:40px"><col style="width:46px"><col style="width:120px"><col style="width:120px"><col style="width:54px"><col style="width:40px"><col style="width:110px"><col style="width:58px"><col style="width:54px"><col style="width:42px"><col style="width:92px"><col><col style="width:30px"></colgroup>
+        <div class="ts3-list-scroll"><table class="ts3-data skk-data"><colgroup><col style="width:26px"><col style="width:38px"><col style="width:46px"><col style="width:40px"><col style="width:46px"><col style="width:120px"><col style="width:120px"><col style="width:54px"><col style="width:40px"><col style="width:110px"><col style="width:58px"><col style="width:54px"><col style="width:42px"><col style="width:92px"><col><col style="width:48px"></colgroup>
           <thead><tr><th class="ts3-chk"><input type="checkbox" id="skkChkAll" title="表示中すべて"></th><th>状態</th><th>積込</th><th>搬入</th><th>時間</th><th>現場名</th><th>品名</th><th>車両</th><th>会社</th><th>庸車</th><th class="r">金額</th><th>運転手</th><th>車番</th><th>携帯</th><th>備考</th><th>依頼</th></tr></thead>
           <tbody id="skkDetailTbody"></tbody></table></div>
       </div>
@@ -6524,10 +6524,16 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const m = String(v || "").trim().split(/\s+/)[0].split("/").map(x => x.trim()).filter(Boolean);
     return m.length >= 3 ? Number(m[1]) + "/" + Number(m[2]) : m.length === 2 ? Number(m[0]) + "/" + Number(m[1]) : String(v || "").trim();
   }
+  // 「依頼」列の印: 印・F・報 を、決まった位置に並べて出す。F(赤)=FAXのあと中身を変えて印刷し、まだ送っていない
+  function skkMarks(r) {
+    const sn = irSnapOf(r) || {}, c = (t, st) => '<span style="display:inline-block;width:14px;text-align:center;' + (st || "") + '">' + t + '</span>';
+    return c(r.irai ? "印" : "") + c(sn.fax || sn.faxOld ? "F" : "", "font-weight:700;color:" + (sn.fax ? "#1e7d3a" : "#c0392b")) + c(r.reported ? "報" : "");
+  }
   function skkIraiTip(r) {
     const sn = irSnapOf(r) || {};
-    return [r.irai ? skkMD(r.irai) + "印刷" : "", sn.fax ? skkMD(sn.fax) + "FAX済" : "", r.reported ? skkMD(r.reported) + "報告" : ""].filter(Boolean).join(" / ");
+    return [r.irai ? skkMD(r.irai) + "印刷" : "", sn.fax ? skkMD(sn.fax) + "FAX済" : sn.faxOld ? skkMD(sn.faxOld) + "FAX済(変更後はまだ)" : "", r.reported ? skkMD(r.reported) + "報告" : ""].filter(Boolean).join(" / ");
   }
+  function irSig(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }   // 書類の中身が同じかを見る目印
   function irFaxRender(justPrinted) {
     const box = document.getElementById("irFaxBox"), sn = irSnapOf(irRow);
     if (!sn) { box.innerHTML = ""; return; }
@@ -6539,6 +6545,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const row = irRow, sn = irSnapOf(row); if (!sn) return;
     const nd = new Date(), old = row.iraiSnap;
     sn.fax = on ? nd.getFullYear() + "/" + (nd.getMonth() + 1) + "/" + nd.getDate() + " " + nd.getHours() + ":" + String(nd.getMinutes()).padStart(2, "0") : "";
+    delete sn.faxOld;
     row.iraiSnap = JSON.stringify(sn); irFaxRender(false); skkRenderAll();
     hsSetFax(sn.hid, sn.fax);
     const payload = { type: "updateShukka", rowIndex: row.rowIndex, iraiSnap: row.iraiSnap };
@@ -6602,7 +6609,12 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     // 依頼日を記録(裏で保存)
     const row = irRow, ds = g("irDate"), old = row.irai;
     const hid = hsAdd("依頼書", { site: r0.site, date: r0.date, to: g("irTo") }, html, pdfName);   // 送った書類そのものを送付履歴に残す
-    const oldSnap = row.iraiSnap; row.iraiSnap = JSON.stringify({ date: ds, to: g("irTo"), stamp, val, hid });   // 送った内容を覚えておく(次に開いたとき、変わった欄がわかる)
+    const oldSnap = row.iraiSnap; const nsn = { date: ds, to: g("irTo"), stamp, val, hid, sig: irSig([tblHtml, g("irTo"), stamp, msg].join("|")) }, psn = irSnapOf(row);
+    if (psn && psn.fax) {   // FAX済のあとの印刷: 中身が同じならFAX済のまま。変わっていれば「変更後はまだ」にする
+      const same = psn.sig ? psn.sig === nsn.sig : psn.to === nsn.to && !stamp && !msg && IR_ROWS.every(([, k]) => String((psn.val || {})[k] || "") === String(val[k] || ""));
+      nsn[same ? "fax" : "faxOld"] = psn.fax;
+    } else if (psn && psn.faxOld) nsn.faxOld = psn.faxOld;
+    row.iraiSnap = JSON.stringify(nsn);   // 送った内容を覚えておく(次に開いたとき、変わった欄がわかる)
     row.irai = ds; skkRenderAll(); irFaxRender(true);   // 画面は閉じずに、FAXを送ったかどうかを聞く
     const payload = { type: "updateShukka", rowIndex: row.rowIndex, irai: ds, iraiSnap: row.iraiSnap };
     SKK_FIELDS.forEach(k => { payload[k] = row[k] == null ? "" : row[k]; });
@@ -7918,7 +7930,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
         '<td title="' + e(r.site + (r.seiban ? "\n製番:" + r.seiban : "")) + '">' + e(r.site) + '</td><td title="' + e(r.item) + '">' + e(r.item) + '</td>' +
         '<td>' + e(r.vclass) + '</td><td>' + e(r.company) + '</td><td title="' + e(r.hired) + '">' + e(r.hired) + '</td>' +
         '<td class="r">' + (r.amount ? e(skkYen(r.amount)) : "") + '</td><td>' + e(r.driver) + '</td><td>' + e(r.plate) + '</td><td>' + e(r.phone) + '</td>' +
-        '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e(skkIraiTip(r)) + '">' + (r.irai ? (((irSnapOf(r) || {}).fax) ? '<b style="color:#1e7d3a">F</b>' : "印") : "") + (r.reported ? "報" : "") + '</td></tr>';
+        '<td title="' + e(r.note) + '">' + e(r.note) + '</td><td title="' + e(skkIraiTip(r)) + '">' + skkMarks(r) + '</td></tr>';
     }).join("");
     skkSel.forEach(k => { if (!skkAll.some(r => r.rowIndex === k)) skkSel.delete(k); });   // 消えた行の選択が残らないように
     const n = skkSel.size;
@@ -8256,7 +8268,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 11:23";
+  const APP_REV = "2026年12月22日 14:09";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
