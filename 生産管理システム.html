@@ -599,6 +599,7 @@
   }
   .ich2-back:hover { color: var(--color-accent-700); }
   .ich2-brand { font-weight: 800; font-size: 16px; letter-spacing: -0.02em; }
+  .app-rev { display: inline-block; margin-left: 8px; font-size: 10px; font-weight: 400; letter-spacing: 0; color: #777; white-space: nowrap; vertical-align: middle; }
   .ich2-topnav { display: flex; gap: 16px; font-size: 13px; margin-right: auto; }
   .ich2-topnav a { color: var(--color-text); text-decoration: none; }
   .ich2-topnav a.active {
@@ -1604,7 +1605,7 @@
       <div class="ts3-bargrp" id="tsBarKs" hidden style="flex:0 0 auto;">
         <span id="tsKsCnt" style="color:#fff;font-size:12px;white-space:nowrap;">小柴 未選択</span>
         <button type="button" class="ich2-selbar-primary" id="tsBtnKs" title="酸洗・研磨でチェックした行をまとめて、小柴の納品書と請求書を作る">小柴</button>
-        <button type="button" class="ich2-selbar-primary" id="tsBtnKanai" title="酸洗・研磨の未完の分を、金井さんに渡すリストにして印刷する(履歴に残る)">金井さん用</button>
+        <button type="button" class="ich2-selbar-primary" id="tsBtnKanai" title="酸洗・研磨の未完の分を、金井さんに渡すリストにして印刷する(履歴に残る)">金井様</button>
       </div>
       <div class="ts3-bargrp" id="tsBarSub" hidden>
         <b class="ts3-barlbl" id="tsBarLbl2">研磨</b>
@@ -8229,6 +8230,11 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
 
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
+  // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
+  const APP_REV = "2026年12月22日 09:12";
+  document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
+    const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
+  });
   const PDFJS_BASE = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
   let pdfjsReady = null;
   function loadPdfJs() {
