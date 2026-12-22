@@ -234,7 +234,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 14:44</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="badge">試作3（構造計算つき）</span><span class="rev">改定 2026年12月22日 14:50</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -3368,6 +3368,7 @@ function pdfLacks(cs){
   if(R.coil && !extBookPages(R).length && !(R.err || []).some(w => /^コイルの外圧/.test(w))) L.push('コイルの外圧のページが作れません（管の外径÷仮定板厚が10未満など）。手計算の書類を付けてください');
   { const nv = s => (R.vol[s].rows || []).filter(r => /^N-/.test(r.v.name)).length; ['hi','src'].forEach(s => { if(nv(s) > 9) L.push(`容量計算書（${s === 'hi' ? '被加熱' : '熱源'}側）：ノズルが9個を超えて、表に書ききれません`); if(R.hyd[s] && R.hyd[s].parts.length > 6) L.push(`水圧試験圧力（${s === 'hi' ? '被加熱' : '熱源'}側）：部材が6つを超えて、表に書ききれません`); if(R.hyd[s] && R.hyd[s].miss.length) L.push('水圧試験圧力：許容引張応力が分からない材料 ' + R.hyd[s].miss.join('、')); }); }
   (R.ng || []).forEach(x => L.push('強度NG：' + x.name));
+  slotsNow().filter(x => x.need !== '付く場合' && !slotFile(x.id)).forEach(x => L.push(`未添付：${x.title}（「4 添付」で入れてください）`));   // 必須の図面がないまま協会へ出るのを防ぐ（2026-12-22 決定）
   return [...new Set(L)];
 }
 function step5(){
@@ -3482,7 +3483,7 @@ function hinaVals(){
   const ymd = x => { if(blank(x)) return ['令和', '', '', '']; const [y, m, dd] = String(x).split('-').map(Number); const [g, n] = era(y); return [g, String(n), m ? String(m) : '', dd ? String(dd) : '']; };
   const k = KYOKA[kyokaUsed()], km = k ? k.date.match(/(\S+)\s*(\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/) : null, kn = k ? (k.label.match(/(\d+)/) || [])[1] : '';
   // 構造検査申請書
-  const a = v[0]; a.J8 = s(d.shurui); a.Y8 = s(d.seiban); a.M9 = s(d.p_hi); a.M10 = s(d.p_src); a.AB9 = s(d.v_hi); a.AB10 = s(d.v_src);
+  const a = v[0]; a.J8 = s(d.shurui); a.Y8 = s(sbPlain(d.seiban)); a.M9 = s(d.p_hi); a.M10 = s(d.p_src); a.AB9 = s(d.v_hi); a.AB10 = s(d.v_src);
   if(km){ a.J11 = km[1]; a.M11 = km[2]; a.Q11 = km[3]; a.U11 = km[4]; } else { a.J11 = ''; a.M11 = ''; a.Q11 = ''; a.U11 = ''; }
   a.AB11 = s(kn);
   [a.J15, a.M15, a.Q15, a.U15] = ymd(d.d_juken); [a.C17, a.E17, a.H17, a.K17] = ymd(d.d_shinsei);
