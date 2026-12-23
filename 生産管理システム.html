@@ -2201,6 +2201,7 @@
           <button type="button" class="ich2-selbar-primary" id="wkSave">保存</button>
           <button type="button" class="ich2-selbar-primary" id="wkPrReq" title="工場長・副工場長に渡す2枚(島倉分だけ・手書き用の空欄つき)">印刷（記入用）</button>
           <button type="button" class="ich2-selbar-primary" id="wkPrApv" title="全部を載せた、承認・配布用の1枚">印刷（承認用）</button>
+          <button type="button" class="ich2-selbar-primary" id="wkPrList" title="工程表に付ける、出荷していない製品の一覧(A3縦)">製作手配一覧</button>
           <button type="button" class="ich2-selbar-clear" id="wkSelClear">選択を解除</button>
         </div>
       </div>
@@ -4423,6 +4424,7 @@
     document.getElementById("wkSave").addEventListener("click", wkSave);
     document.getElementById("wkPrReq").addEventListener("click", () => wkPrint("req"));
     document.getElementById("wkPrApv").addEventListener("click", () => wkPrint("apv"));
+    document.getElementById("wkPrList").addEventListener("click", mlPrint);
     document.getElementById("wkLBody").addEventListener("click", e => {
       const tr = e.target.closest("tr[data-i]"); if (!tr) return;
       const i = +tr.dataset.i, p = wkPrevRows();
@@ -4665,6 +4667,76 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   const wkRank = r => (r.dept === "第一" || r.dept === "ｺｲﾙ") ? 0 : r.dept === "SUS" ? 1 : 2;
   const wkNoCmp = (a, b) => a.no.localeCompare(b.no, "ja", { numeric: true });
   const wkSkBase = () => wkSkAll().filter(r => !wkState.skOff.has(wkSkKey(r))).sort((a, b) => wkRank(a) - wkRank(b));
+  // ---- 製作手配一覧(工程表に付ける紙。2週に1回)。出荷していない製品を全部、A3縦に並べる ----
+  function mlPart(t) {   // 部位は、紙では略さない書き方にする(内被→内被熱、P→ﾌﾟﾛ など)
+    return String(t || "").trim().replace(/内被(?!熱)/g, "内被熱").replace(/内熱(?!源)/g, "内熱源").replace(/外被(?!熱)/g, "外被熱").replace(/外熱(?!源)/g, "外熱源")
+      .replace(/^P(?![a-z0-9])/i, "ﾌﾟﾛ").replace(/B(?=$|内|外)/, "ﾊﾞﾝ").replace(/本体(?!外|内)/g, "本");
+  }
+  function mlTosou(g) {   // g(列名)→値。例: 内熱源：BP　内被熱：304L研磨　外熱源：耐熱　架：ﾒｯｷ
+    const out = [], half = t => t.replace(/エポキシ|エポ/g, "ｴﾎﾟ");
+    const parens = v => {   // 「内(OC) 外(錆止)」を、部位と中身に分ける(中身にかっこがあってもよい)
+      const r = []; let buf = "", part = "", dep = 0;
+      for (const c of v) {
+        if (/[(（]/.test(c)) { if (dep++ === 0) { part = buf.trim(); buf = ""; continue; } }
+        else if (/[)）]/.test(c) && dep) { if (--dep === 0) { r.push([part.replace(/^[・、\s]+/, ""), buf.trim()]); buf = ""; continue; } }
+        buf += c;
+      }
+      if (buf.trim()) r.push(dep ? [part, buf.trim()] : ["", buf.trim()]);
+      return r;
+    };
+    ["その他", "酸洗", "研磨", "エポ", "FRP", "外装", "メッキ"].forEach(k => {
+      const v = g(k).trim(); if (!v || /^[-ー―—*＊]+$/.test(v)) return;
+      if (/[：:]/.test(v)) { out.push(half(v.split("/").map(x => x.trim()).filter(Boolean).join("　"))); return; }   // 前の書き方(部位：内容)は、そのまま
+      if (k === "メッキ") { out.push(mlPart(v) + "：ﾒｯｷ"); return; }
+      if (k === "酸洗" || k === "研磨") {
+        v.split("・").forEach(sg => { const a = sg.trim().split(/\s+/), zai = a.slice(1).join(" "); if (a[0]) out.push(mlPart(a[0]) + "：" + zai + (zai.includes(k) ? "" : k)); });
+        return;
+      }
+      parens(v).forEach(([a, b]) => { b = half(b); if (b) out.push(a ? mlPart(a) + "：" + b : (k === "その他" || k === "外装" ? b : mlPart(b) + "：" + half(k))); });
+    });
+    return out.join("　");
+  }
+  function mlHtml(rows) {
+    const H = (rows[0] || []).map(h => String(h).trim() === "受・完" ? "検完" : String(h).trim()), ix = n => H.indexOf(n), e = hkEsc;
+    const g = (r, n) => { const i = ix(n); return i === -1 || r[i] == null ? "" : String(r[i]).trim(); };
+    const num = r => { const m = g(r, "製造番号").match(/(\d{4,})/); return m ? +m[1] : 1e9; };
+    const list = rows.slice(1).filter(r => g(r, "製造番号") && g(r, "現場名") && !ich2IsShipped(g(r, "出荷日"))).sort((a, b) => num(a) - num(b) || g(a, "製造番号").localeCompare(g(b, "製造番号"), "ja"));
+    const md = v => { const d = ktDate(v); return d ? wkMd(d) : v; };
+    const COL = { "第一": "#ffccff", "ｺｲﾙ": "#ffccff", "SUS": "#ffff00", "工藤": "#92f03c", "杉原": "#92f03c" };
+    const paint = r => {   // 塗装が無いもの(コイルなど)は、備考の「新規製作」などと「○/○工場入り」を出す
+      const t = mlTosou(k => g(r, k)); if (t) return t;
+      const b = g(r, "備考").normalize("NFKC"), k = b.match(/\d{1,2}\/\d{1,2}\s*工場入り?/);
+      return COIL_KINDS.filter(w => b.includes(w)).concat(k ? [k[0]] : []).join("　");
+    };
+    const W = [23, 14, 40, 32, 45, 16, 8, 14, 89];   // 列幅(mm) 計281
+    const per = Math.max(1, list.length <= 124 ? list.length : 124), pages = Math.max(1, Math.ceil(list.length / 124));   // 124件までは1枚。超えたら2枚目へ
+    const rowH = Math.min(5.2, 384 / per), base = Math.min(11, rowH / 0.3528 * 0.86);
+    const cvx = document.createElement("canvas").getContext("2d"); cvx.font = '100px "ＭＳ Ｐゴシック","MS PGothic","MS Gothic","Noto Sans JP",sans-serif';
+    const fit = (t, w) => Math.max(4.5, Math.min(base, (w - 1.8) / (Math.max(cvx.measureText(t).width / 100, 0.3) * 0.3528) * 0.96)).toFixed(1);   // 枠に入る大きさに自動で小さくする
+    const now = new Date(), dt = now.getFullYear() + "/" + (now.getMonth() + 1) + "/" + now.getDate(), ymd = String(now.getFullYear()).slice(2) + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0");
+    const AL = ["", "r", "", "", "", "r", "c", "c", ""];
+    const tr = r => {
+      const dp = ktDept(g(r, "製")), c = [g(r, "製造番号"), md(g(r, "納期")), g(r, "現場名"), g(r, "品名"), g(r, "寸法"), md(g(r, "検完")), g(r, "区"), dp === "他" ? g(r, "製") : dp, paint(r)];
+      return "<tr>" + c.map((t, i) => "<td class='" + AL[i] + "' style='font-size:" + fit(t, W[i]) + "pt" + (i === 7 && COL[dp] ? ";background:" + COL[dp] : "") + "'>" + e(t) + "</td>").join("") + "</tr>";
+    };
+    const cg = "<colgroup>" + W.map(w => "<col style='width:" + w + "mm'>").join("") + "</colgroup>";
+    const th = "<tr class='h'>" + ["製造番号", "納期", "現場名", "品名", "寸法", "受検・完成", "区", "製作", "塗装"].map((t, i) => "<th" + (i === 5 ? " class='s'" : "") + ">" + t + "</th>").join("") + "</tr>";
+    const pg = Array.from({ length: pages }, (_, k) => "<section><div class='t'><b>製作手配一覧</b><span>" + list.length + " 件</span><i>" + dt + (pages > 1 ? "　" + (k + 1) + "/" + pages : "") + "</i></div><table>" + cg + th + list.slice(k * per, (k + 1) * per).map(tr).join("") + "</table></section>").join("");
+    return "<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>" + ymd + "製作手配一覧</title><style>@page{size:A3 portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}"
+      + "html,body{margin:0;padding:0;color:#000;background:#fff;font-family:'ＭＳ Ｐゴシック','MS PGothic','MS Gothic','Noto Sans JP',sans-serif}"
+      + "section{width:297mm;height:419mm;padding:9mm 8mm 0;overflow:hidden;page-break-after:always;break-after:page}section:last-child{page-break-after:auto;break-after:auto}"
+      + ".t{display:flex;align-items:flex-end;height:7mm;padding:0 1mm 1mm;font-size:12pt}.t b{font-weight:400;width:60mm}.t span{flex:1}.t i{font-style:normal}"
+      + "table{border-collapse:collapse;table-layout:fixed;width:281mm}td,th{border:0.25mm solid #000;padding:0 0.7mm;overflow:hidden;white-space:nowrap;line-height:1;font-weight:400;text-align:left;vertical-align:middle}"
+      + "tr{height:" + rowH.toFixed(3) + "mm}td{height:" + rowH.toFixed(3) + "mm}tr.h{height:7mm}tr.h th{height:7mm;background:#daeef3;font-size:11pt}tr.h th.s{font-size:7.5pt}td.r{text-align:right}td.c{text-align:center}</style></head><body>" + pg + "</body></html>";
+  }
+  async function mlPrint() {
+    const btn = document.getElementById("wkPrList"); btn.disabled = true;
+    try {
+      const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
+      pfPrintDoc(mlHtml(rows));
+    } catch (e) { alert("一覧を読み込めませんでした。少し待ってから、もう一度押してください。\n" + e.message); }
+    btn.disabled = false;
+  }
   function wkSkRows() {   // 外した分を除き、島倉分の並び順(部署/検完/製造番号/つかんだ順)を反映。部署は 第一・ｺｲﾙ → SUS → 他
     const base = wkSkBase(), m = wkState.skMode, o = wkState.skOrder;
     if (m === "kan") return base.sort((x, y) => x.kan - y.kan || wkNoCmp(x, y));
@@ -8467,7 +8539,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月23日 11:25";
+  const APP_REV = "2026年12月23日 14:10";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
