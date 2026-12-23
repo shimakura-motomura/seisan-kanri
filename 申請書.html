@@ -195,6 +195,8 @@ input[data-arr="cx_vol"][data-f="L"][value=""],input[data-arr="cx_vol"][data-f="
 .cfm-view{flex:1;overflow:hidden;position:relative;background:#fafafa;cursor:grab}.cfm-view .dxfsvg{width:100%;height:100%;display:block;background:#fff}
 .dxfsvg .ink{fill:none;stroke:#333;stroke-width:1}.dxfsvg .ink line,.dxfsvg .ink polyline,.dxfsvg .ink circle,.dxfsvg .ink polygon{vector-effect:non-scaling-stroke}.dxfsvg .ink text{fill:#222;stroke:none;font-family:sans-serif}.dxfsvg .ink polygon.fill{fill:#333}
 .dxfsvg .hlr{fill:rgba(255,200,0,.35);stroke:#e8590c;stroke-width:3;vector-effect:non-scaling-stroke}
+.dxfsvg .hlt{fill:#0a4fc4;font-weight:700;font-family:sans-serif;stroke:#fff;stroke-width:.35em;paint-order:stroke;stroke-linejoin:round}
+.gnote{margin:4px 6px;font-size:12.5px;color:#456}.cfm.cfmq li.grp{display:block;padding:5px 7px;cursor:pointer}.cfm.cfmq li.grp.sel,.cfm.cfmq li.alone.sel{outline:2px solid #1f3a5f;outline-offset:-2px}.cfm-main.nopdf{grid-template-columns:440px 0 1fr}.cfm-main.nopdf .cfm-pane:nth-child(2){visibility:hidden}.cfm.cfmq li.grp{max-width:820px}.gh{display:flex;align-items:center;gap:8px}.cfm.cfmq li.grp .gh b{flex:0 1 auto;width:auto;text-align:left;font-size:13.5px;white-space:nowrap;background:none;border:0;padding:0}.gi u{font-size:10.5px;color:#a15c00;text-decoration:none;border:1px solid #d9b27a;border-radius:3px;padding:0 3px}.gh small{color:#667}.gh .gok{margin-left:auto;font-weight:700;padding:3px 10px}.gs{display:grid;grid-template-columns:1fr 1fr;gap:1px 12px;margin-top:3px}.gi{display:flex;align-items:center;gap:6px;font-size:12.5px;line-height:1.5;min-width:0}.gi i{font-style:normal;color:#456;flex:1 1 auto;min-width:0}.cfm.cfmq li.grp .gi b{flex:0 0 auto;width:auto;font-size:13px;background:none;border:0;padding:0;text-align:right}.cfm.cfmq li.grp .gi b.gv{cursor:pointer;border-bottom:1px dotted #789}.gi.tg{grid-column:1/-1}.gi .mini{padding:1px 7px;margin-left:2px}.cfm.cfmq li.alone b.k1{flex:0 0 auto}
 .pdfwrap{position:absolute;left:0;top:0;width:100%}.pdfhl{position:absolute;inset:0;pointer-events:none}.pdfhl .hlbox{position:absolute;background:rgba(255,200,0,.3);border:3px solid #e8590c}
 .mini.on{background:#1f3a5f;color:#fff}
 .fld i.src{font-style:normal;font-size:10px;margin-left:4px;padding:0 3px;border:1px solid #9aa5b1;color:#456;border-radius:2px;cursor:help}.fld i.src.mod{border-color:#a15c00;color:#a15c00}
@@ -236,7 +238,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月23日 18:37</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月23日 20:35</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -1692,7 +1694,7 @@ function pdfImport(file){ const rd = new FileReader(); rd.onload = () => { try {
 window.addEventListener('message', e => { const m = e.data; if(m && m.type === 'pdfRead' && CUR){ try { pdfLoad(m.data, m.name); } catch(err){ console.warn(err); } } });
 /* 質問：読み違いの多い所は、値を示して「〇〇に見えますが合っていますか？」と必ず聞く（2023〜2026年の照合で読み違いが出た所、つじつま確認では拾えない所）。
    図面PDFの読み取り（2回読み）がDXFと同じなら聞かない（「PDFでも同じ」）。違えば両方の値を選べるようにする。答えた値が入力欄に入る */
-function cxQuestions(){
+function cxQuestions0(){
   if(isNi(CUR)) return niQuestions();
   if(isTank()) return tankQuestions();
   const Q = [], d = CUR, got = (d.cx_dxf || {}).got || {}, pdf = PDF_AI && d.cx_pdf ? (d.cx_pdf.items || {}) : null, pnoz = PDF_AI && d.cx_pdf ? (d.cx_pdf.noz || []) : [];
@@ -1720,8 +1722,10 @@ function cxQuestions(){
   if(dwHas(/本体フランジのボルト材料が図面に書いてない/)) Q.push({id:'q_bmat', label:'フランジのボルト材料', q:`本体フランジのボルト材料は <b>${esc(d.cx_sf_bmat || 'SS400ボルト')}</b> ですか？（図面に書いていないので、決まりどおり SS400 で計算）`, cur:String(d.cx_sf_bmat || 'SS400ボルト'), input:true, apply:x => { d.cx_sf_bmat = x; }});
   if(dwHas(/^容量計算：ノズルの長さを図面の寸法から推定/)) (d.cx_vol || []).filter(v => /推定/.test(v.src || '')).forEach(v => {
     Q.push({id:'q_vl_' + v.name, label:`${v.name}の長さ`, q:`容量計算：${esc(v.name)}の長さは <b>${esc(v.L)}mm</b> ですか？（図面の寸法から推定）`, why:String(v.src || ''), cur:String(v.L), input:true, apply:x => { v.L = x; }}); });
+  const padOnce = new Set();   // 同じノズルの同じ強め板を2回聞かない（E37572 の N-5）
   dw.forEach(w => { let m = w.match(/^強め板：図中「(.+?)」を (.+?)（(.+?)）に付けました（幅(\d+)・厚さ(\d+)・材料(.+?)）/);
-    if(m){ /*nos*/ const nos = m[2].split('・').filter(no => !dw.some(w2 => w2.startsWith(`強め板：${no}（`) && /強め板なしにしました/.test(w2)));
+    if(m){ /*nos*/ const nos = m[2].split('・').filter(no => !dw.some(w2 => w2.startsWith(`強め板：${no}（`) && /強め板なしにしました/.test(w2))).filter(no => { const k = no + '|' + m[4] + '×' + m[5]; if(padOnce.has(k)) return false; padOnce.add(k); return true; });
+      if(!nos.length) return;
       Q.push({id:'q_pad_' + nos.join(''), label:`強め板 ${nos.join('・')}`, q:`強め板：図中「${esc(m[1])}」を <b>${esc(nos.join('・'))}</b>（${esc(m[3])}）に付けますか？（幅${m[4]}・厚さ${m[5]}・材料${esc(m[6])}）`, /*pad*/cur:(d.cx_noz || []).some(z => nos.includes(z.no) && !blank(z.te)) ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => nos.forEach(no => { const z = (d.cx_noz || []).find(y => y.no === no), on = x !== 'なし'; if(z){ z.pw = on ? m[4] : ''; z.te = on ? m[5] : ''; z.pmat = on ? m[6] : ''; } })}); return; }
     m = w.match(/^平面座（RF）のガスケット座の外径：表の値 φ(\d+(?:\.\d+)?) が詳細図に見つかりません（図面の値：(.+?)）/);
     if(m){ Q.push({id:'q_gasket', label:'ガスケット座の外径', q:`平面座（RF）のガスケット座の外径は <b>φ${m[1]}</b> でよいですか？（図面の詳細図には ${esc(m[2])} が書いてあります）`, why:'呼び径と規格の表（JIS B 2220）から決めた値です。図面と違うときは、システムの表と合わないので、そのまま報告してください', cur:'はい', choices:[['はい','φ'+m[1]+' でよい']], apply:x => {}}); return; }
@@ -1739,20 +1743,83 @@ function cxQuestions(){
     Q.push({id:'q_qty_' + z.no, label:`${z.no} の個数`, q:`${esc(z.no)}（${esc(z.name)}・${esc(z.A)}A）は <b>${a ?? 1}個</b> ですか？`, cur:String(a ?? 1), pdfSame:b != null && b === a, pdfOther:b != null && b !== a ? String(b) : null, input:true, apply:x => { z.qty = x; }}); });
   return Q;
 }
-function cxQuestionsHtml(){
-  const Q = cxQuestions(), ans = CUR.cx_ans || {}; cxQuestionsHtml.Q = Q;
-  if(!Q.length) return '';
-  const row = x => { const a = ans[x.id], ok = x.pdfSame || (a != null && String(a) === String(x.cur));
-    const btn = (v, lab) => `<button class="mini${ok && String(x.cur) === String(v) ? ' on' : ''}" data-ansq="${x.id}" data-v="${esc(v)}">${esc(lab)}</button>`;
-    let ctl;
-    if(x.pdfSame) ctl = `<span class="st ok">PDFでも同じ</span>`;
-    else if(x.choices) ctl = x.choices.map(([v, l]) => btn(v, (String(v) === String(x.cur) && !/^はい/.test(l) ? 'はい：' : '') + l)).join(' ');
-    else ctl = `${blank(x.cur) || x.cur === '（未入力）' ? '' : btn(x.cur, 'はい、' + x.cur)}${x.pdfOther != null ? ' ' + btn(x.pdfOther, 'PDFの ' + x.pdfOther) : ''} <input class="ansin" data-ansin="${x.id}" placeholder="${blank(x.cur) || x.cur === '（未入力）' ? '値を入れる' : '違う→値'}" style="width:96px">`;
-    return `<li class="${ok ? 'done' : ''}" data-row="${x.id}"${x.why ? ` title="DXFの根拠：${esc(x.why)}"` : ''}><b class="k${x.pdfOther != null ? 1 : 4}">${x.pdfOther != null ? 'PDFと違う' : '質問'}</b><span style="flex:1 1 170px">${x.q}${x.pdfOther != null ? `（図面PDFでは <b>${esc(x.pdfOther)}</b> に見えます）` : ''}${x.why ? ` <span class="why" title="DXFの根拠：${esc(x.why)}">ⓘ</span>` : ''}</span><span style="flex:0 0 auto;margin-left:auto">${ctl}</span></li>`; };
-  return `<ul class="cfm cfmq">${Q.map(row).join('')}</ul>`;
+/* まとめて見る（2026-12-23 決定）：図面の同じ場所にある値は、1回で確かめる。読めなかったもの・迷ったものだけ1つずつ聞く。
+   仕様欄の値（圧力・胴・材料・ガスケットなど）も入れる。合っていれば「全部合っている」、違う値だけ押して直す */
+const cfmKind = () => typeof isNi === 'function' && isNi(CUR) ? (isFi(CUR) ? 'F' : isNp(CUR) ? 'P' : 'H') : isTank() ? 'S' : 'E';
+const CFM_EX = {
+  E:[['cx_P_src','圧力 熱源側'],['cx_P_hi','圧力 被加熱側'],['cx_hyd_src','水圧 熱源側'],['cx_hyd_hi','水圧 被加熱側'],['cx_sh_src_mat','胴 熱源側 材料'],['cx_sh_src_Do','胴 熱源側 外径'],['cx_sh_src_t','胴 熱源側 厚さ'],['cx_sh_hi_mat','胴 被加熱側 材料'],['cx_sh_hi_Do','胴 被加熱側 外径'],['cx_sh_hi_t','胴 被加熱側 厚さ'],['cx_hd_mat','鏡 熱源側 材料'],['cx_hd_t','鏡 熱源側 厚さ'],['cx_hd2_mat','鏡 被加熱側 材料'],['cx_hd2_t','鏡 被加熱側 厚さ'],['cx_co_Do','コイル管 外径'],['cx_co_t','コイル管 厚さ'],['cx_sf_std','本体フランジ 規格'],['cx_sf_A','本体フランジ 呼び径'],['cx_cv_mat','ふた板 材料'],['cx_ts_mat','管板 材料'],['cx_ts_Pt','管のピッチ'],['cx_ts_dout','管板 管の外径']],
+  H:[['ni_P','圧力'],['ni_fluid','流体'],['ni_A','胴の口径 A'],['ni_L','胴の長さ'],['ni_fmat','本体フランジ 材料'],['ni_std','本体フランジ 規格'],['ni_face','本体フランジ 座'],['ni_nmat','ノズルの材料'],['ni_gasket','ガスケット'],['ni_n','製作台数']],
+  P:[['ni_P','圧力'],['np_Di','胴の内径'],['np_L','胴の長さ'],['np_mat','胴の材料'],['np_t','胴の板厚'],['np_hmat','鏡の材料'],['np_ht','鏡の板厚'],['ni_gasket','ガスケット'],['ni_n','製作台数'],['np_mA','口径 A'],['np_mstd','フランジ 規格'],['np_mfmat','フランジ 材料'],['np_cmat','ふた板 材料'],['np_svA','安全弁の口径 A']],
+  F:[['f_mat','材料'],['f_mat2','鏡の材料'],['f_t1','胴板・側板の厚さ'],['f_t2','鏡板・底板の厚さ'],['f_t3','蓋板・天井板の厚さ'],['f_t4','仕切板の厚さ'],['f_D','内径'],['f_W','幅'],['f_Dp','奥行'],['f_H','高さ'],['f_pmax','最高使用圧力 MPa']]};
+CFM_EX.S = CFM_EX.E.filter(x => x[0] !== 'cx_ts_mat').concat([['cx_tk_nk_A','熱源接続部 口径 A'],['cx_tk_nk_mat','熱源接続部 材料'],['cx_tk_nk_t','熱源接続部 厚さ'],['cx_tk_mh_A','マンホール 口径 A'],['cx_tk_mh_mat','マンホール 材料'],['cx_tk_mh_t','マンホール 厚さ'],['cx_tk_mh_std','マンホール フランジ規格']]);
+// [組の名前, 見出し, 質問の番号の形]。上から順に、最初に合った組に入る
+const CFM_G = {
+  E:[['spec','仕様欄とノズル表',/^q_(face|cx_sf_mat|cv_mat|inlay|tbl)|^q_s_cx_(sf_std|cv_mat|ts_mat)/],['len','胴の長さ',/^q_len_/],['noz','ノズルの長さ',/^q_vl_/],['pad','強め板',/^q_padx?_/],['pos','掃除口・検査口などの場所と個数',/^q_(part|qty|side)_/],['neck','ネックの厚さ',/^q_neck_/],['det','フランジ・管板の詳細図',/^q_cx_(sf|ts|cv)|^q_s_cx_(sf|cv|ts)/],['spec','仕様欄とノズル表',/./]],
+  S:[['len','胴と鏡の寸法',/^q_len_|^q_cx_tk_(dish|R|r)$/],['noz','ノズルの長さ',/^q_vl_/],['pad','強め板',/^q_pad_/],['mh','マンホールと熱源接続部',/^q_cx_tk_(nk|mh)_|^q_cx_cv|^q_s_cx_(tk_|cv)/],['pos','ノズルの場所',/^q_part_/],['det','フランジ・管板の詳細図',/^q_cx_(sf|ts|tk_pitch)|^q_s_cx_(sf|ts)/],['spec','仕様欄とノズル表',/./]],
+  H:[['noz','図の寸法（ふた板の厚さ・ノズルの長さ）',/^q_ni_(L|ct)/],['pad','強め板',/^q_ni_pad/],['skip','小さい口（計算に入れるか）',/^q_ni_skip/],['spec','仕様欄',/./]],
+  P:[['noz','ノズルの長さ',/^q_ni_P/],['pos','ノズルの場所',/^q_np_part/],['pad','ノズルの強め板',/^q_ni_pad/],['mh','マンホール',/^q_np_(np_m|np_ct|mpad)|^q_s_np_(m[A-Zsf]|cmat)/],['sv','安全弁と、気体が入る管',/^q_np_(np_svf|ks)|^q_s_np_svA/],['spec','仕様欄とノズル表',/./]],
+  F:[['test','検査と貯蔵所の区分',/^q_fi_f_(test|kbn)/],['size','形と寸法',/^q_fi_f_(shape|L|K|TL|wave)|^q_s_f_(D|W|Dp|H)$/],['spec','仕様欄',/./]]};
+const CFM_ORD = ['spec','size','det','len','mh','noz','skip','pad','pos','neck','sv','test'];
+function cxQuestions(){
+  const Q = cxQuestions0(), d = CUR, X = d.cx_dxf; if(!X) return Q; const got = X.got || {}, has = new Set(Q.map(x => x.id));
+  (CFM_EX[cfmKind()] || []).forEach(([k, l]) => { if(blank(d[k]) || !(k in got) || has.has('q_' + k) || (k === 'cx_cv_mat' && has.has('q_cv_mat'))) return;
+    Q.push({id:'q_s_' + k, label:l, q:`${l}は <b>${esc(d[k])}</b> ですか？`, why:got[k], cur:String(d[k]), input:true, apply:x => { d[k] = x; }}); });
+  // 図の寸法そのものを読めたノズルの長さも、いっしょに見る
+  if(/^[ES]$/.test(cfmKind())) (d.cx_vol || []).filter(v => /^N-\d+$/.test(v.name || '') && !blank(v.L) && !has.has('q_vl_' + v.name) && !/標準（100mm）/.test(v.src || '')).forEach(v => Q.push({id:'q_vl_' + v.name, label:`${v.name}の長さ`, q:`容量計算：${esc(v.name)}の長さは <b>${esc(v.L)}mm</b> ですか？`, why:String(v.src || ''), cur:String(v.L), input:true, apply:x => { v.L = x; }}));
+  // ノズル表：口径・管の材料・フランジが同じものをまとめて、読んだ中身を見せる（直すのは「3 数値確認」のノズルの表）
+  { const E = /^[ES]$/.test(cfmKind()), Z = E ? (d.cx_noz || []) : cfmKind() === 'P' ? (d.ni_noz || []) : [], g = {}; Z.forEach(z => { if(!/^N-\d+$/.test(z.no || '')) return; const t = E ? [z.A + 'A', z.conn === 'ソケット' ? 'ソケット' : z.mat, z.conn === 'ソケット' ? '' : z.conn, z.fmat] : [z.A + 'A', z.nmat, z.std, z.fmat]; const v = t.filter(x => !blank(x)).join('　'); (g[v] = g[v] || []).push(z.no); });
+    Object.entries(g).forEach(([v, L]) => Q.push({id:'q_tbl_' + L.join('_'), label:L.join('・'), q:`ノズル表：${esc(L.join('・'))} は <b>${esc(v)}</b> ですか？（違うときは「3 数値確認」のノズルの表で直してください）`, why:'ノズル表', cur:v, choices:[[v, v]], wide:true, apply:() => {}})); }
+  return Q;
 }
-function cxQuestionsLeft(){ const Q = cxQuestions(), ans = CUR.cx_ans || {}; return Q.filter(x => !(x.pdfSame || (ans[x.id] != null && String(ans[x.id]) === String(x.cur)))).length; }
-function cxAnswer(id, v){ const x = (cxQuestions()).find(q => q.id === id); if(!x || blank(v)) return; { const z = z2h(v).replace(/,/g, '').replace(/mm$/i, '').trim(), len = /^q_(vl_|ni_[PL]\d)/.test(id); if(x.input && !x.choices && (len || /^[\d.]+$/.test(String(x.cur ?? ''))) && !/^\d+(\.\d+)?$/.test(z) && !(/なし/.test(z) && !len)){ toast('数字だけで入れてください（例：475）'); return; } if(len) v = z; } x.apply(String(v)); (CUR.cx_ans = CUR.cx_ans || {})[id] = String(v); save(); renderStep(); if(document.querySelector('#cfmBg.on')){ cfmQRender(); cfmHighlight(false); } }
+// 1つずつ聞くもの：空欄、読めなかったもの、アプリが迷ったもの
+const cfmAlone = x => blank(x.cur) || x.cur === '（未入力）' || !!x.need || x.pdfOther != null || /^q_(gasket|vl100)$/.test(x.id) || /決められませんでした|図面から読めないので|図面から読めません|エルボ付き/.test(x.q) || /図で見つからない/.test(x.why || '');
+// 「3 数値確認」の同じ欄の選び方（決まった中から選ぶ欄か、候補つきの欄か）を、そのまま使う
+function cfmOpts(id){ const m = String(id).match(/^q_s_(.+)$/); if(!m) return null; const t = document.createElement('template'); try { t.innerHTML = (typeof isNi === 'function' && isNi(CUR)) ? niStep3() : step2(); } catch(e){ return null; }
+  const el = t.content.querySelector(`select[data-k="${m[1]}"]`); if(el) return {opts:[...el.options].map(o => [o.value, o.textContent]).filter(o => o[0] !== '')}; const i = t.content.querySelector(`input[data-k="${m[1]}"][list]`); return i ? {list:i.getAttribute('list'), html:(t.content.querySelector('#' + i.getAttribute('list')) || {}).outerHTML || ''} : null; }
+function cfmRows(){
+  const Q = cxQuestions(), ans = CUR.cx_ans || {}, G = CFM_G[cfmKind()], m = {}, alone = [], ok = x => x.pdfSame || (ans[x.id] != null && String(ans[x.id]) === String(x.cur));
+  Q.forEach(x => { x.done = ok(x); if(cfmAlone(x)){ alone.push({id:x.id, items:[x], alone:true, done:x.done}); return; } const g = G.find(g => g[2].test(x.id)); (m[g[0]] = m[g[0]] || {gid:g[0], title:g[1], items:[]}).items.push(x); });
+  const rows = Object.values(m).sort((a, b) => CFM_ORD.indexOf(a.gid) - CFM_ORD.indexOf(b.gid)); rows.forEach(r => { r.id = 'g_' + r.gid; r.done = r.items.every(x => x.done); });
+  return rows.concat(alone);
+}
+const cfmVal = x => { if(x.choices){ const c = x.choices.find(c => String(c[0]) === String(x.cur)); return c ? c[1] : String(x.cur); } const b = (String(x.q).match(/<b>([^<]*)<\/b>(?!.*<b>)/) || [])[1]; const t = b ? b.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&') : ''; return t.replace(/\s/g, '').includes(String(x.cur).replace(/\s/g, '')) ? t : String(x.cur); };
+const cfmLab = x => { const m = x.id.match(/^q_vl_(N-\d+)$/), z = m && (CUR.cx_noz || []).find(z => z.no === m[1]); if(z && z.A) return `${m[1]}（${z.A}A）`; return String(x.label || '').replace(/（ハブを含む全体）/, '').replace(/^本体フランジの材料（(.+)）$/, 'フランジ材料 $1').replace(/^本体フランジ（(.+)）の厚さ$/, 'フランジ厚さ $1').replace(/（明細書）/, '').replace(x.id === 'q_pad_mh' ? /^$/ : /^マンホールの(?=筒|長さ|ふた|強め)/, '').replace(/^長さ（胴からふた板の面まで）/, '長さ').replace(/^強め板 (?=N|\d)/, ''); };
+const cfmTblAt = (x, P) => { const T = P.filter(p => p.k === 't'), nm = s => z2h(String(s)).replace(/\s/g, ''), out = []; x.id.slice(6).split('_').forEach(no => { const n = no.slice(2); T.filter(p => /^N-$/.test(nm(p.t))).forEach(h => { const r = T.filter(q => q !== h && Math.abs(q.y - h.y) < 1.6 && q.x > h.x).sort((a, b) => a.x - b.x); if(r[0] && nm(r[0].t) === n){ r.filter(q => /^\d+A$|^(SUS|STPG|STGP|SGP|SS\d)|ソケット|KF/.test(nm(q.t))).forEach(c => out.push(c)); } }); }); return out; };
+const cfmPad = x => { const m = String(x.q).match(/「(\d+\s*[×xX]\s*[\d.]+\s*t?)」/); return m && /強め板/.test(x.label || '') ? m[1].replace(/\s/g, '') : ''; };
+function cxQuestionsHtml(){
+  const R = cfmRows(); cxQuestionsHtml.Q = R.flatMap(r => r.items); if(!R.length) return '';
+  const inp = x => `<input class="ansin" data-ansin="${x.id}" placeholder="${blank(x.cur) || x.cur === '（未入力）' ? '値を入れる' : '正しい値'}" style="width:96px">`, btn = (x, v, lab, on) => `<button class="mini${on ? ' on' : ''}" data-ansq="${x.id}" data-v="${esc(v)}">${esc(lab)}</button>`, sel = CFM.sel || {};
+  let n = 0;
+  const one = r => { const x = r.items[0], ctl = x.choices ? x.choices.map(([v, l]) => btn(x, v, (String(v) === String(x.cur) && !/^はい/.test(l) ? 'はい：' : '') + l, r.done && String(x.cur) === String(v))).join(' ') : `${blank(x.cur) || x.cur === '（未入力）' ? '' : btn(x, x.cur, 'はい、' + x.cur, r.done)} ${inp(x)}`;
+    return `<li class="alone${r.done ? ' done' : ''}${sel.id === x.id ? ' sel' : ''}" data-row="${x.id}" data-one="${x.id}"${x.why ? ` title="DXFの根拠：${esc(x.why)}"` : ''}><b class="k1">1つずつ</b><span style="flex:1 1 170px">${x.q}</span><span style="flex:0 0 auto;margin-left:auto">${ctl}</span></li>`; };
+  const item = x => { const p = cfmPad(x), multi = x.choices && x.choices.length > 1 && x.choices.length < 5, ed = CFM.edit === x.id || (x.choices && x.choices.length >= 5 && CFM.edit === x.id);
+    const v = multi ? x.choices.map(([v, l]) => btn(x, v, l, String(v) === String(x.cur))).join('') : ed ? (x.choices ? x.choices.map(([v, l]) => btn(x, v, l, String(v) === String(x.cur))).join('') : (o => !o ? inp(x) : o.opts ? o.opts.map(([v, l]) => btn(x, v, l, String(v) === String(x.cur))).join('') : inp(x).replace('<input ', `<input list="${o.list}" `) + o.html)(cfmOpts(x.id))) : x.choices && x.choices.length === 1 ? `<b>${esc(cfmVal(x))}</b>` : `<b class="gv" data-gedit="${x.id}" title="違うときは、押して直す">${esc(cfmVal(x))}</b>`;
+    return `<span class="gi${multi || x.wide ? ' tg' : ''}" data-row="${x.id}"${x.why ? ` title="DXFの根拠：${esc(x.why)}"` : ''}><i>${esc(cfmLab(x))}${p ? ' ' + esc(p) : ''}${CFM.draw && document.querySelector('#cfmBg.on') && !cfmHits(x).length ? ' <u title="DXFの絵では場所を示せません。製作図面（PDF）で見てください">PDFで</u>' : ''}</i>${v}</span>`; };
+  const grp = r => { n++; return `<li class="grp${r.done ? ' done' : ''}${sel.gid === r.gid ? ' sel' : ''}" data-grp="${r.gid}" data-row="${r.id}"><div class="gh"><b>${n}. ${esc(r.title)}</b><small>${r.items.length}個</small><button class="mini gok${r.done ? ' on' : ''}" data-grpok="${r.gid}">${r.done ? '確認しました' : '全部合っている'}</button></div><div class="gs">${r.items.map(item).join('')}</div></li>`; };
+  return `<p class="gnote">図面と見くらべて、合っていれば「全部合っている」。違う値だけ、押して直します。</p><ul class="cfm cfmq">${R.map(r => r.alone ? one(r) : grp(r)).join('')}</ul>`;
+}
+function cxQuestionsLeft(){ return cfmRows().filter(r => !r.done).length; }
+// 組をまとめて「合っている」：1つずつ「はい」を押したのと同じにする
+// 1つの値を直したら、同じ値を使っているほかの欄もいっしょに直す（容量計算の表の外径・厚さ、強め板の材料、マンホールのボルト、ふた板の規格）。
+// 直す前の値を depSnap() でおぼえ、直したあと depSync() で「前の値と同じだった欄」だけを新しい値にする。手で別の値にしてある欄は変えない
+function depVol(v, d){ const s = v.side === '被加熱' ? 'hi' : 'src', nm = v.name || '', z = /^N-/.test(nm) ? (d.cx_noz || []).find(q => q.no === nm) : null;
+  return z ? [PIPE_OD[+z.A], nf(z.t)] : nm === '胴' ? [nf(d['cx_sh_' + s + '_Do']), nf(d['cx_sh_' + s + '_t'])] : nm === '鏡板' ? (s === 'hi' ? [nf(d.cx_hd2_Do), nf(d.cx_hd2_t)] : [nf(d.cx_sh_src_Do), nf(d.cx_hd_t)]) : /コイル/.test(nm) ? [nf(d.cx_co_Do), v.kind === '差し引き' ? null : nf(d.cx_co_t)] : nm === '熱源接続部' ? [nf(d.cx_sh_src_Do), nf(d.cx_tk_nk_t)] : nm === 'M-1' ? [PIPE_OD[+String(d.cx_tk_mh_A || '').replace(/\D/g, '')], nf(d.cx_tk_mh_t)] : null; }
+const DEP_K = ['cx_sh_hi_mat','cx_sh_src_mat','cx_sh_hi_Do','cx_sh_src_Do','cx_hd2_Do','np_mat','ni_mat','np_mstd','np_cstd','cx_tk_mh_std','cx_tk_mh_A'];
+function depSnap(){ const d = CUR; return {vol:(d.cx_vol || []).map(v => depVol(v, d)), k:Object.fromEntries(DEP_K.map(k => [k, d[k]]))}; }
+function depSync(o){ const d = CUR; if(!o || !d) return false; let ch = false; const eq = (a, b) => a != null && b != null && Math.abs(a - b) < .051, ne = k => String(o.k[k] ?? '') !== String(d[k] ?? '');
+  if(ne('cx_sh_hi_Do') && eq(nf(d.cx_hd2_Do), nf(o.k.cx_sh_hi_Do)) && !ne('cx_hd2_Do') && !blank(d.cx_sh_hi_Do)){ d.cx_hd2_Do = d.cx_sh_hi_Do; ch = true; }
+  (d.cx_vol || []).forEach((v, i) => { const a = o.vol[i], b = depVol(v, d); if(!a || !b) return; [['Do', 0], ['t', 1]].forEach(([f, j]) => { if(b[j] != null && !eq(a[j], b[j]) && (eq(nf(v[f]), a[j]) || blank(v[f]))){ v[f] = String(b[j]); ch = true; } }); });
+  const pm = m => /^SUS/.test(m || '') ? 'SUS304' : 'SS400', pad = (k, L, f) => { if(ne(k) && pm(o.k[k]) !== pm(d[k])) L.forEach(z => { if(z[f] && z[f] === pm(o.k[k])){ z[f] = pm(d[k]); ch = true; } }); };
+  pad('cx_sh_hi_mat', (d.cx_noz || []).filter(z => z.side === '被加熱'), 'pmat'); pad('cx_sh_src_mat', (d.cx_noz || []).filter(z => z.side !== '被加熱'), 'pmat'); pad('np_mat', (d.ni_noz || []).concat(d), 'pmat'); pad('np_mat', [d], 'np_mpmat'); pad('ni_mat', d.ni_noz || [], 'pmat');
+  if(ne('np_mstd') && !ne('np_cstd') && !blank(d.np_cstd) && String(d.np_cstd).replace(/\D/g, '') === String(o.k.np_mstd || '').replace(/\D/g, '')){ d.np_cstd = String(d.np_cstd).replace(/\d+/, String(d.np_mstd).replace(/\D/g, '')); ch = true; }
+  if((ne('cx_tk_mh_std') || ne('cx_tk_mh_A')) && d.cx_kind === 'tank'){ mhSync(); ch = true; }
+  return ch; }
+// 貯湯槽のマンホール：規格か口径を直したら、ボルト中心円・本数・径も JIS の表の値に入れ直す（ふた板の計算に使うので、前の値のままにしない）
+function mhSync(){ const d = CUR, st = d.cx_tk_mh_std, A = String(d.cx_tk_mh_A || '').replace(/\D/g, ''), tb = (MH_FL[st] && MH_FL[st][A]) || (FL_TBL[st] || {})[A] || null; [['cx_tk_mh_C', 1], ['cx_tk_mh_n', 2], ['cx_tk_mh_M', 3]].forEach(([k, i]) => { d[k] = tb ? String(tb[i]) : ''; }); toast(tb ? `ボルト中心円 ${tb[1]}・${tb[2]}-M${tb[3]} に入れ直しました（${st} ${A}A の表）` : `${st} ${A}A は規格の表にないので、「3 数値確認」でボルト中心円・ボルトを入れてください`); }
+function cfmGroupOk(gid){ const r = cfmRows().find(r => r.gid === gid); if(!r) return; const ids = r.items.map(x => x.id); CUR.cx_ans = CUR.cx_ans || {};
+  ids.forEach(id => { const x = cxQuestions().find(q => q.id === id); if(!x || cfmAlone(x)) return; x.apply(String(x.cur)); CUR.cx_ans[id] = String((cxQuestions().find(q => q.id === id) || x).cur); });
+  CFM.edit = null; const nx = cfmRows().find(r => !r.done); CFM.sel = nx ? (nx.alone ? {id:nx.id} : {gid:nx.gid}) : CFM.sel; save(); renderStep(); if(document.querySelector('#cfmBg.on')){ cfmQRender(); cfmHighlight(true); } }
+function cxAnswer(id, v){ const x = (cxQuestions()).find(q => q.id === id); if(!x || blank(v)) return; { const o = cfmOpts(id); if(o && o.opts && !o.opts.some(a => a[0] === String(v))){ toast('この欄は、出ている中から選んでください'); return; } if(o && o.list) v = z2h(v).trim().toUpperCase(); } { const z = z2h(v).replace(/,/g, '').replace(/mm$/i, '').trim(), len = /^q_(vl_|ni_[PL]\d)/.test(id); if(x.input && !x.choices && (len || /^[\d.]+$/.test(String(x.cur ?? ''))) && !/^\d+(\.\d+)?$/.test(z) && !(/なし/.test(z) && !len)){ toast('数字だけで入れてください（例：475）'); return; } if(len) v = z; } const dep0 = depSnap(); x.apply(String(v)); depSync(dep0); if(CUR.cx_resp && String(v) !== String(x.cur)){ CUR.cx_resp = false; toast('値を変えたので「全数値を確認しました」のチェックを外しました'); } if(x.input && !x.choices && String(v) !== String(x.cur)){ const y = cxQuestions().find(q => q.id === id); if(y && String(y.cur) === String(x.cur)){ toast(`「${v}」は、この欄では読めない書き方です（いまの値：${x.cur}）。同じ書き方で入れてください`); return; } } (CUR.cx_ans = CUR.cx_ans || {})[id] = String(v); CFM.edit = null; { const rs = cfmRows(), me = rs.find(r => r.items.some(q => q.id === id)); if(me && me.done){ const nx = rs.find(r => !r.done); if(nx) CFM.sel = nx.alone ? {id:nx.id} : {gid:nx.gid}; } } save(); renderStep(); if(document.querySelector('#cfmBg.on')){ cfmQRender(); cfmHighlight(false); } }
 /* ---------- DXFを絵にする（確認画面用）：線・円・円弧・ポリライン・文字・寸法（寸法のブロック）・ブロックの挿入。モデル空間と用紙（表）を分ける ---------- */
 function dxfDraw(txt){
   const L = txt.split(/\r?\n/), blocks = {}, ents = [];
@@ -1845,7 +1912,7 @@ function dxfSvg(P, ext){
       const lines = p.t.split('/').slice(0, 12);
       const anc = p.mt ? ['start', 'middle', 'end'][(p.att - 1) % 3] : ['start', 'middle', 'end', 'start', 'middle', 'start'][p.ha] || 'start';
       const top = p.mt && p.att <= 3, mid = p.mt && p.att >= 4 && p.att <= 6;
-      const dy0 = top ? p.h : mid ? p.h * (1 - (lines.length - 1) * 0.83) / 2 + p.h / 2 : (p.va === 2 ? p.h / 2 : p.va === 3 ? p.h : 0);
+      const dy0 = top ? p.h : mid ? p.h * (1 - (lines.length - 1) * 1.66) / 2 : (p.va === 2 ? p.h / 2 : p.va === 3 ? p.h : 0);
       parts.push(`<text x="${f(p.x)}" y="${Y(p.y)}" font-size="${f(p.h)}" text-anchor="${anc}"${p.rot ? ` transform="rotate(${f(-p.rot)} ${f(p.x)} ${Y(p.y)})"` : ''}>${lines.map((s, k) => `<tspan x="${f(p.x)}" dy="${f(k ? p.h * 1.66 : dy0)}">${esc(s)}</tspan>`).join('')}</text>`);
     }
   });
@@ -1929,7 +1996,7 @@ function dxfFind(sp, specs){
     else hit.push(...got); });
   return hit;
 }
-const CFM = {sel:null, draw:null, sp:'model', vb:null};
+const CFM = {sel:null, draw:null, sp:'model', vb:null, edit:null};
 function openCfm(){
   if(!CUR) return;
   let el = document.getElementById('cfmBg');
@@ -1940,18 +2007,19 @@ function openCfm(){
   if(CFM.draw && !CFM.draw.model.length) CFM.sp = 'paper';
   el.innerHTML = `<div class="cfm-top"><b>図面で確認　${esc(CUR.seiban)}</b><span id="cfmState" class="note" style="margin:0 0 0 12px">${esc(cfmStateText())}</span>
       <span style="margin-left:auto"></span>${PDF_AI && CUR.fileId ? '<button class="btn small" id="cfmReread">PDFをAIで読み直す</button>' : ''}<button class="btn small" id="cfmClose">閉じる</button></div>
-    <div class="cfm-main"><div class="cfm-q" id="cfmQ"></div>
+    <div class="cfm-main dxfbig${CUR.fileId ? '' : ' nopdf'}"><div class="cfm-q" id="cfmQ"></div>
       <div class="cfm-pane"><div class="cfm-ph">製作図面（PDF）<span class="pnav"><button class="mini" data-pg="-1">前のページ</button> <span id="pdfPg"></span> <button class="mini" data-pg="1">次のページ</button></span></div><div class="cfm-view" id="pdfView"><div class="note" style="padding:20px">読み込み中…</div></div></div>
-      <div class="cfm-pane"><div class="cfm-ph">DXF（読んだ根拠）<span class="pnav"><button class="mini" id="dxfBig">大きく</button> <button class="mini${CFM.sp === 'model' ? ' on' : ''}" data-sp="model">図</button> <button class="mini${CFM.sp === 'paper' ? ' on' : ''}" data-sp="paper">表・枠</button> <button class="mini" id="dxfFit">全体</button></span></div><div class="cfm-view" id="dxfView"></div></div></div>
+      <div class="cfm-pane"><div class="cfm-ph">DXF（読んだ根拠）<span class="pnav"><button class="mini" id="dxfBig">小さく</button> <button class="mini${CFM.sp === 'model' ? ' on' : ''}" data-sp="model">図</button> <button class="mini${CFM.sp === 'paper' ? ' on' : ''}" data-sp="paper">表・枠</button> <button class="mini" id="dxfFit">全体</button></span></div><div class="cfm-view" id="dxfView"></div></div></div>
     <div class="cfm-foot"><span id="cfmLeft"></span><button class="btn primary" id="cfmGo">決定して申請書を作る</button></div>`;
   el.querySelector('#cfmClose').onclick = () => { el.classList.remove('on'); renderStep(); };
   const rr = el.querySelector('#cfmReread'); if(rr) rr.onclick = () => pdfReadAuto(true);
-  el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { CFM.sp = b.dataset.sp; el.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); dxfShow(); });
+  el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { CFM.sp = b.dataset.sp; el.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); dxfShow(); cfmHighlight(false); });
   el.querySelector('#dxfFit').onclick = () => { dxfShow(); };
-  el.querySelector('#dxfBig').onclick = e => { const m = el.querySelector('.cfm-main'), big = m.classList.toggle('dxfbig'); e.target.textContent = big ? '小さく' : '大きく'; dxfShow(); };
+  el.querySelector('#dxfBig').onclick = e => { const m = el.querySelector('.cfm-main'), big = m.classList.toggle('dxfbig'); e.target.textContent = big ? '小さく' : '大きく'; dxfShow(); cfmHighlight(true); };
   el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { if(!PDFV.doc) return; PDFV.page = Math.min(PDFV.doc.numPages, Math.max(1, PDFV.page + +b.dataset.pg)); pdfShow(); });
   el.querySelector('#cfmGo').onclick = () => { if(cfmLeftCount()) return alert('まだ確認していない行があります（左の一覧）'); CUR.cx_checked = true; save(); el.classList.remove('on'); STEP = 2; NAVSYNC = true; renderStep(); toast('図面の確認ができました。次は数値確認です'); };
-  cfmQRender(); dxfShow(); pdfOpen();
+  { const nx = cfmRows().find(r => !r.done); CFM.sel = nx ? (nx.alone ? {id:nx.id} : {gid:nx.gid}) : null; CFM.edit = null; }
+  cfmQRender(); dxfShow(); pdfOpen(); cfmHighlight(true);
   panZoom(el.querySelector('#dxfView'), 'svg'); panZoom(el.querySelector('#pdfView'), 'canvas');
 }
 function cfmLeftCount(){ const R = runCalc(CUR), L = cxConfirmList(R), ack = CUR.cx_ack || {}; return L.filter(x => !ack[x.id]).length + cxQuestionsLeft(); }
@@ -1959,9 +2027,8 @@ function cfmQRender(){
   const box = document.getElementById('cfmQ'); if(!box) return;
   const R = runCalc(CUR), L = cxConfirmList(R), ack = CUR.cx_ack || {};
   box.innerHTML = `${cxQuestionsHtml()}<ul class="cfm">${L.map(x => `<li class="${ack[x.id] ? 'done' : ''}" data-row="${x.id}" data-k="${esc(x.k || '')}"><input type="checkbox" data-ack="${x.id}"${ack[x.id] ? ' checked' : ''}><b class="k${x.lv}">${x.tag}</b>${cfmMsgHtml(x)}</li>`).join('')}</ul>`;
-  // 光らせる機能はやめた（2026-12-14）：文章を読んで、PDFを目で確かめる
   const n = cfmLeftCount(), lf = document.getElementById('cfmLeft'), go = document.getElementById('cfmGo');
-  if(lf) lf.textContent = n ? `残り ${n} 行。左の文を読んで、真ん中の製作図面（PDF）で確かめてください。` : 'すべて確認しました。';
+  if(lf) lf.textContent = n ? `残り ${n} 行。青い字が、アプリの読んだ値です。図面の数字と見くらべてください。` : 'すべて確認しました。';
   if(go) go.disabled = !!n;
 }
 function dxfShow(){
@@ -1990,35 +2057,53 @@ async function pdfShow(){
   v.innerHTML = ''; const wrap = document.createElement('div'); wrap.className = 'pdfwrap'; wrap.appendChild(cv); const hl = document.createElement('div'); hl.className = 'pdfhl'; wrap.appendChild(hl); v.appendChild(wrap);
   cv.style.width = '100%'; const pgl = document.getElementById('pdfPg'); if(pgl) pgl.textContent = `${PDFV.page} / ${PDFV.doc.numPages}`;
   v._z = {s:1, x:0, y:0}; v._apply && v._apply();
-  cfmHighlight(true);
 }
-// 光らせる：PDFは AI が返した枠（0〜1000）、DXFは同じ値の文字・寸法
+// 選んだ組（または1つの質問）の場所を光らせ、アプリが読んだ値を青い字で重ねる（2026-12-23 決定。12/14 にやめた「1問ずつ光らせる」のかわり）
+function cfmSelDraw(){ const c = $('#cxConfirm'); if(c && !document.querySelector('#cfmBg.on')) c.innerHTML = cxConfirmHtml(); if(document.querySelector('#cfmBg.on')){ cfmQRender(); cfmHighlight(true); } }
+// 仕様欄（表）の中で、その値が書いてある文字を探す。DXFを読んだときの場所が分かるものは、それを使う
+function cfmSpecAt(k, P){
+  const d = CUR, v = String(d[k] ?? ''), nm = s => z2h(String(s)).replace(/\s/g, ''), T = P.filter(p => p.k === 't'), n = parseFloat(v), m = k.match(/^cx_(P|hyd)_(src|hi)$/);
+  if(m){ const lb = T.find(p => nm(p.t) === (m[1] === 'P' ? '最高使用圧力' : '水圧試験圧力')); if(!lb) return []; const a = T.filter(p => p.x > lb.x + 1 && Math.abs(p.y - lb.y) < Math.max(3, lb.h * 1.6) && /^[\d.]+(MPa)?$/.test(nm(p.t)) && parseFloat(nm(p.t)) === n).sort((p, q) => p.x - q.x); return a.length ? [m[2] === 'src' ? a[0] : a[a.length - 1]] : []; }
+  const same = (y, h) => T.filter(p => Math.abs(p.y - y) < Math.max(2.2, h));
+  if(/^cx_(ts|cv)_mat$/.test(k)){ const lb = T.filter(p => k === 'cx_ts_mat' ? nm(p.t) === '管板' : /^(ふた板|蓋板|フランジ)$/.test(nm(p.t))); return lb.flatMap(l => same(l.y, 0)).filter(p => nm(p.t).includes(nm(v).replace(/^SUSF?/, 'SUS').replace(/^SUS/, '')) && /SS|SUS|SB|SF/.test(nm(p.t))).slice(0, 3); }
+  if(/^cx_tk_mh_(A|mat|t|std)$/.test(k)){ const l = T.find(p => /^M-1?$/.test(nm(p.t))); if(!l) return []; const re = k === 'cx_tk_mh_A' ? new RegExp('^' + v + 'A$') : k === 'cx_tk_mh_std' ? new RegExp('^' + parseInt(v.replace(/\D/g, ''), 10) + 'KF') : new RegExp('^' + String(d.cx_tk_mh_mat || '').replace(/^SUSF?/, 'SUSF?').slice(0, 9)); return same(l.y, 4.5).filter(p => re.test(nm(p.t)) && (!/mat|_t$/.test(k) || /[\d.]t/.test(nm(p.t)))).slice(0, 2); }
+  if(k === 'cx_ts_Pt') return T.filter(p => new RegExp('^P=?' + v + '(\\.0)?$').test(nm(p.t))).slice(0, 2);
+  if(k === 'cx_ts_dout') return T.filter(p => new RegExp('^φ' + v + '(\\.0)?(銅管|SUS|管|\\D*孔)').test(nm(p.t))).slice(0, 2);
+  const pre = x => { const q = k.replace(/_(mat|t|Do|A)$/, ''); return q; }, core = s => nm(s).replace(/-.*$/, '').slice(0, 6);
+  if(/^cx_(sh_src|sh_hi|hd|hd2|tk_nk)_(mat|t)$/.test(k)){ const b = pre(k), t = nf(d[b + '_t']), mt = core(d[b + '_mat'] || ''); return T.filter(p => { const s = nm(p.t), q = s.match(/([\d.]+)t/); return q && t != null && Math.abs(+q[1] - t) < .01 && mt && s.includes(mt); }).slice(0, 3); }
+  if(/^cx_sh_(src|hi)_Do$/.test(k)){ const t = nf(d[k.replace('Do', 't')]) || 0; return T.filter(p => { const q = nm(p.t).match(/^φ([\d.]+)[×xX]/); return q && (Math.abs(+q[1] - n) < .1 || Math.abs(+q[1] + 2 * t - n) < .1); }).slice(0, 2); }
+  if(/^cx_co_(Do|t)$/.test(k)) return T.filter(p => { const q = nm(p.t).match(/^φ([\d.]+)[×xX]([\d.]+)t/); return q && Math.abs((k === 'cx_co_Do' ? +q[1] : +q[2]) - n) < .01; }).slice(0, 2);
+  if(k === 'cx_co_mat') return T.filter(p => nm(p.t).includes(core(v))).slice(0, 2);
+  if(/^cx_sf_(mat_(src|hi)|face)$/.test(k)) return T.filter(p => /\d+K(型|F)/i.test(nm(p.t)) && (k === 'cx_sf_face' ? /RF|FF/.test(nm(p.t)) : nm(p.t).includes(core(v)))).filter(p => !/\d+KF/.test(nm(p.t))).slice(0, 3);
+  if(k === 'cx_sf_std' && P === (CFM.draw || {}).model) return T.filter(p => new RegExp('^(JIS)?' + parseInt(v.replace(/\D/g, ''), 10) + 'KF', 'i').test(nm(p.t))).slice(0, 3);
+  if(k === 'cx_sf_std') return T.filter(p => new RegExp('^\\D*' + parseInt(v.replace(/\D/g, ''), 10) + 'K型', 'i').test(nm(p.t))).slice(0, 2);
+  return [];
+}
+function cfmHits(x){ // 質問1つ → [{sp, p}]
+  if(/^q_tbl_/.test(x.id)) return cfmTblAt(x, (CFM.draw || {}).paper || []).map(p => ({sp:'paper', p}));
+  const D = CFM.draw || {}, X = (CUR.cx_dxf || {}).pos || {}, out = [], m = x.id.match(/^q_s_(\w+)$/), nz = x.id.match(/^q_(?:part|vl|neck|padx|side|qty)_(N-\d+)$/), add = specs => ['model','paper'].forEach(sp => dxfFind(sp, specs).slice(0, 6).forEach(p => out.push({sp, p})));
+  const e1 = cfmKind() === 'E' && x.id.match(/^q_(cx_sf_mat_(?:src|hi)|face)$/); if(m || e1 || x.id === 'q_cx_co_mat' || x.id === 'q_bmat'){ const k = m ? m[1] : e1 ? (e1[1] === 'face' ? 'cx_sf_face' : e1[1]) : 'cx_co_mat', at = X[k]; if(x.id === 'q_bmat') return out; if(at) add(at.m != null && !at.ps ? [{num:Math.round(at.m * 10) / 10, near:at}] : [{text:/./, near:at}]); else { cfmSpecAt(k, D.paper || []).forEach(p => out.push({sp:'paper', p})); if(!out.length) cfmSpecAt(k, D.model || []).forEach(p => out.push({sp:'model', p})); } return out; }
+  if(nz && !(typeof isNi === 'function' && isNi(CUR))){ dxfFind('model', [{text:new RegExp('^' + nz[1].replace('-', '\\s*-\\s*') + '$')}]).slice(0, 4).forEach(p => out.push({sp:'model', p})); return out; }
+  const pd = /^q_pad_/.test(x.id) && cfmPad(x); if(pd){ dxfFind('model', [{text:new RegExp('^\\s*' + pd.replace(/[×xX]/, '\\s*[×xX]\\s*').replace(/\./g, '\\.').replace(/t?$/, '\\s*t?') + '\\s*$')}]).slice(0, 6).forEach(p => out.push({sp:'model', p})); return out; }
+  const T = cfmTarget(x.id); add(T.dxf); return out;
+}
+const cfmTag = x => { const l = String(x.label || '').replace(/（.*?）/g, '').replace(/の(長さ|側|個数|取付)$/, '').replace(/^強め板 ?/, ''), p = cfmPad(x), v = cfmVal(x).replace(/^はい、/, ''); return p ? `${l} ${v}` : /^q_(vl|part|qty|side|ni_[LP]|np_part|neck)/.test(x.id) ? `${l} ${v}` : v; };
 function cfmHighlight(zoom){
-  if(!CFM.sel) return;
-  const T = cfmTarget(CFM.sel.id, CFM.sel.k);
-  // PDF
-  const pv = document.getElementById('pdfView'), hl = pv && pv.querySelector('.pdfhl');
-  if(hl){ hl.innerHTML = '';
-    if(T.pdf && PDFV.doc){ if(T.pdf.page !== PDFV.page && T.pdf.page <= PDFV.doc.numPages){ PDFV.page = T.pdf.page; pdfShow(); return; }
-      const [y0, x0, y1, x1] = T.pdf.box.map(Number); const r = document.createElement('div'); r.className = 'hlbox';
-      Object.assign(r.style, {left:x0 / 10 + '%', top:y0 / 10 + '%', width:(x1 - x0) / 10 + '%', height:(y1 - y0) / 10 + '%'}); hl.appendChild(r);
-      if(zoom) zoomTo(pv, (x0 + x1) / 2000, (y0 + y1) / 2000, 3); }
-    else if(zoom && pv._z){ pv._z = {s:1, x:0, y:0}; pv._apply(); } }
-  // DXF
-  const dv = document.getElementById('dxfView'), svg = dv && dv.querySelector('svg'); if(!svg) return;
-  const g = svg.querySelector('g.hl'); g.innerHTML = '';
-  let hits = dxfFind(CFM.sp, T.dxf);
-  if(!hits.length && T.dxf.length){ const other = CFM.sp === 'model' ? 'paper' : 'model'; if(dxfFind(other, T.dxf).length){ CFM.sp = other; document.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x.dataset.sp === other)); dxfShow(); return cfmHighlight(zoom); } }
-  hits.slice(0, 8).forEach(p => { const t1 = p.t.split('/')[0], w = p.h * Math.max(2, t1.length * 0.9 + 0.6), h = p.h * 1.8;
-    // 絵の文字と同じ置き方（MTEXT の上・中・下そろえ、左・中・右そろえ）で枠を置く。上そろえの表の文字で、枠が1行上にずれていた（E37572 材質欄）
-    const anc = p.mt ? (p.att - 1) % 3 : ([0, 1, 2, 0, 1, 0][p.ha] || 0), top = p.mt && p.att <= 3, mid = p.mt && p.att >= 4 && p.att <= 6;
-    const nl = p.t.split('/').slice(0, 12).length, dy0 = top ? p.h : mid ? p.h * (1 - (nl - 1) * 0.83) / 2 + p.h / 2 : (p.va === 2 ? p.h / 2 : p.va === 3 ? p.h : 0);
-    const x = anc === 1 ? p.x - w / 2 : anc === 2 ? p.x - w + p.h * 0.3 : p.x - p.h * 0.3, y = -p.y + dy0 - p.h * 0.5 - h / 2;
-    g.insertAdjacentHTML('beforeend', `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="hlr"/>`); });
-  if(zoom && hits.length){ const p = hits[0], vb = svg.getAttribute('data-vb').split(' ').map(Number), w = Math.max(p.h * 60, vb[2] / 8), h = w * vb[3] / vb[2];
-    svg.setAttribute('viewBox', `${p.x - w / 2} ${-p.y - h / 2} ${w} ${h}`); }
-  const note = document.getElementById('cfmState');
-  if(note) note.textContent = cfmStateText() + (T.dxf.length && !hits.length ? '　（DXFでは場所を見つけられませんでした）' : '') + (PDF_AI && !T.pdf && CUR.cx_pdf ? '　（PDFの場所はAIが返していません）' : '');
+  const sel = CFM.sel, dv = document.getElementById('dxfView'), svg0 = dv && dv.querySelector('svg'), note = document.getElementById('cfmState'); if(!sel || !svg0) return;
+  const row = cfmRows().find(r => sel.gid ? r.gid === sel.gid : r.id === sel.id); const g0 = svg0.querySelector('g.hl'); if(!row){ g0.innerHTML = ''; return; }
+  const H = row.items.flatMap(x => cfmHits(x).map(h => Object.assign({x}, h))), cnt = sp => H.filter(h => h.sp === sp).length;
+  if(zoom && H.length){ const sp = cnt('paper') > cnt('model') ? 'paper' : 'model'; if(sp !== CFM.sp){ CFM.sp = sp; document.querySelectorAll('[data-sp]').forEach(b => b.classList.toggle('on', b.dataset.sp === sp)); dxfShow(); } }
+  document.querySelectorAll('[data-sp]').forEach(b => { const n = cnt(b.dataset.sp); b.innerHTML = (b.dataset.sp === 'model' ? '図' : '表・枠') + (n ? ` <small>${n}か所</small>` : ''); });
+  const svg = dv.querySelector('svg'), g = svg.querySelector('g.hl'), by = new Map(); g.innerHTML = '';
+  H.filter(h => h.sp === CFM.sp).forEach(h => { const k = Math.round(h.p.x * 10) + '|' + Math.round(h.p.y * 10); const o = by.get(k) || {p:h.p, t:[]}; const t = h.x.wide ? '' : cfmTag(h.x); if(t && !o.t.includes(t)) o.t.push(t); by.set(k, o); });
+  let bx = null; by.forEach(({p, t}) => { const t1 = p.t.split('/')[0], w = p.h * Math.max(2, t1.length * 0.9 + 0.6), h = p.h * 1.8, anc = p.mt ? (p.att - 1) % 3 : ([0, 1, 2, 0, 1, 0][p.ha] || 0), top = p.mt && p.att <= 3, mid = p.mt && p.att >= 4 && p.att <= 6;
+    const nl = p.t.split('/').slice(0, 12).length, dy0 = top ? p.h : mid ? p.h * (1 - (nl - 1) * 1.66) / 2 : (p.va === 2 ? p.h / 2 : p.va === 3 ? p.h : 0);
+    const x = anc === 1 ? p.x - w / 2 : anc === 2 ? p.x - w + p.h * 0.3 : p.x - p.h * 0.3, y = -p.y + dy0 - p.h * 0.5 - h / 2, s = t.join('・'), tw = s ? p.h * (s.length * .72 + .6) : 0;
+    g.insertAdjacentHTML('beforeend', `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="hlr"/>${!s ? '' : CFM.sp === 'model' ? `<text x="${x}" y="${y + h + p.h * 1.05}" font-size="${p.h}" class="hlt">${esc(s)}</text>` : `<text x="${x + w + p.h * .3}" y="${y + h * .72}" font-size="${p.h * 1.15}" class="hlt">${esc(s)}</text>`}`);
+    const b = CFM.sp === 'model' ? [x, y, x + Math.max(w, tw), y + h + p.h * 1.4] : [x, y, x + w + p.h * .3 + tw, y + h]; bx = bx ? [Math.min(bx[0], b[0]), Math.min(bx[1], b[1]), Math.max(bx[2], b[2]), Math.max(bx[3], b[3]), Math.max(bx[4], p.h)] : [...b, p.h]; });
+  if(zoom && bx){ const pad = bx[4] * 5; let w = bx[2] - bx[0] + 2 * pad, h = bx[3] - bx[1] + 2 * pad; const mn = bx[4] * 45; if(w < mn){ bx[0] -= (mn - w) / 2; w = mn; } const r = dv.clientHeight / Math.max(1, dv.clientWidth); if(h < w * r * .6) h = w * r * .6; svg.setAttribute('viewBox', `${bx[0] - pad} ${(bx[1] + bx[3]) / 2 - h / 2} ${w} ${h}`); }
+  const other = CFM.sp === 'model' ? 'paper' : 'model', no = row.items.filter(x => !H.some(h => h.x === x)).length;
+  if(note) note.textContent = cfmStateText() + (cnt(other) ? `　${cnt(other)}個は「${other === 'paper' ? '表・枠' : '図'}」の側にあります` : '') + (no && H.length ? `　場所を示せない値 ${no}個は、製作図面（PDF）で見てください` : !H.length ? '　場所を示せないので、製作図面（PDF）で見てください' : '');
 }
 function zoomTo(view, fx, fy, s){ const z = view._z; if(!z) return; z.s = s; const W = view.clientWidth, el = view.firstElementChild; const H = el ? el.offsetHeight : view.clientHeight;
   z.x = W / 2 - fx * W * s; z.y = view.clientHeight / 2 - fy * H * s; view._apply(); }
@@ -2056,9 +2141,10 @@ function cxConfirmList(R){
   pdfCompare(CUR).filter(c => !qk.has(c.k) && !/の個数：/.test(c.msg)).forEach(c => L.push({lv:1, tag:'PDF', msg:c.msg, k:c.k}));
   // 質問で聞く所（本体フランジの座、圧力計口などの側）の注意は、質問と重なるので出さない
   // 決め事（図面に書いていないので決まりどおりにしたこと）は1行にまとめて、チェックは1回（2026-12-14）。図面から読んで判断したことは1行ずつ
-  const kime = [];
+  const kime = [], padAsk = isTank() ? cxQuestions0().filter(x => /^q_pad_(nk|mh)$/.test(x.id) && /決められませんでした/.test(x.q)).length : 0;
   ((CUR.cx_dxf || {}).warn || []).filter(w => !/平面座（RF）で計算します|は正面図で管板より.*側の胴に付いているので|の取付け位置（胴か鏡か）を図面で確かめてください|は鏡に付いていると図面から判断しました/.test(w)).forEach(w => {
-    if(/^強め板：|^平面座（RF）のガスケット座の外径|^ふた板の材料|^ふた板は SUS.*(の埋込み|板貼り)|^熱源が高温水なので|のネック厚さは、ノズル表の「Sch|^容量計算：ノズルの長さを図面の寸法から推定|本体フランジのボルト材料が図面に書いてない|継目無（-S）か溶接（-A）かが図面にない/.test(w)) return;   // 質問（はい／違う→値）で聞く
+    if(/^強め板：|^平面座（RF）のガスケット座の外径|^ふた板の材料|^ふた板は SUS.*(の埋込み|板貼り)|^熱源が高温水なので|のネック厚さは、ノズル表の「Sch|^容量計算：ノズルの長さを図面の寸法から推定|本体フランジのボルト材料が図面に書いてない|継目無（-S）か溶接（-A）かが図面にない/.test(w)) return;
+    if(padAsk && /^強め板の注記「/.test(w) && (w.match(/「[^」]+」/g) || []).length <= padAsk) return;   // 熱源接続部・マンホールの質問で聞いている   // 質問（はい／違う→値）で聞く
     if(KIME_RE.test(w)) kime.push(w.replace(/\s*図面で確かめてください。?/g, '').trim()); else L.push({lv:2, tag:'図面', msg:w}); });
   if(kime.length) L.push({lv:5, tag:'決め事', msg:'図面に書いていないので、決まりどおりにしたこと：' + kime.join(' ／ '), items:kime});
   (R.err || []).filter(w => !/^安全弁：弁の(メーカー・型式と流出面積S|設定圧力（)|手計算の書類を「4 添付」/.test(w)).forEach(w => /^コイルの外圧：支持間隔 L が空/.test(w) ? (CUR.cx_dxf && CUR.cx_dxf.got ? L.push({lv:3, tag:'入力', lIn:true, msg:'DXFを読みましたが、コイルの長さ L が図面から出せませんでした。図面を見て、ストレート部（図面の寸法）だけ入れてください。最外Rは管板の段から計算済みです。L の計算はシステムがします。'}) : L.push({lv:3, tag:'DXF', msg:'DXFが読み込まれていません。コイルの長さ L はDXFから自動で計算します。「1 基本情報」に戻って、DXFを読み込み直してください。'})) : L.push({lv:3, tag:'計算', msg:w}));   // 安全弁の型式・Sは図面と見比べる項目ではないので、図面確認には出さない（数値確認の計算結果に出る）
@@ -2077,7 +2163,7 @@ function cxConfirmHtml(){
     ${cxQuestionsHtml()}
     ${nR ? `<p class="st warn" style="margin:4px 0">赤の「つじつま」は、読んだ値どうし・規格の表とのつじつまが合わない所です。読み違いのおそれが高いので、必ず図面で確かめてください（入力欄も赤枠になっています）。</p>` : ''}
     ${L.length ? `<ul class="cfm">${L.map(x => `<li class="${ack[x.id] ? 'done' : ''}"><input type="checkbox" data-ack="${x.id}"${ack[x.id] ? ' checked' : ''}><b class="k${x.lv}">${x.tag}</b>${cfmMsgHtml(x)}</li>`).join('')}</ul>` : '<p class="note">知らせはありません。</p>'}
-    <p class="note">「質問」は、図面のその1か所を見て、合っていれば「はい」、違えば正しい値を入れてください（入力欄に入ります）。そのほかの行は、図面で確かめたら左のチェックを入れてください。入力欄のラベルの「図」は図面から読んだ値（マウスを当てると根拠）、「手」は読んだあと手で変えた値です。</p>
+    <p class="note">番号の付いた枠は、図面の同じ場所にある値のまとまりです。図面と見くらべて、合っていれば「全部合っている」を押し、違う値だけ押して正しい値に直してください。「1つずつ」の行は、読めなかった値やアプリが迷った値です。値を入れてください。そのほかの行は、図面で確かめたら左のチェックを入れてください。入力欄のラベルの「図」は図面から読んだ値（マウスを当てると根拠）、「手」は読んだあと手で変えた値です。</p>
     <p style="margin-top:10px"><label${left ? ' style="color:#888"' : ''}><input type="checkbox" data-k="cx_checked"${CUR.cx_checked ? ' checked' : ''}${left ? ' disabled' : ''}> 図面と見比べて確認した${left ? `（上の ${left} 行を確かめるとチェックできます）` : ''}</label></p>`;
 }
 function cxResultHtml(){
@@ -2413,7 +2499,8 @@ function tankQuestions(){
   num('cx_tk_nk_lim', '熱源接続部の中心から胴の端（鏡との境）まで'); num('cx_tk_nk_off', '鏡の中心から熱源接続部の中心まで');
   const padU = dw.map(w => w.match(/^強め板の注記「(.+)」が、どの穴/)).find(m => m);
   [['nk', '熱源接続部'], ['mh', 'マンホール']].forEach(([k, l]) => { const te = d[`cx_tk_${k}_te`], pw = d[`cx_tk_${k}_pw`]; Q.push({id:'q_pad_' + k, label:`${l}の強め板`, q:blank(te) && padU ? `${l}の強め板は？　図中の「${esc(padU[1].replace(/」「/g, '」・「'))}」が、どの穴のものか決められませんでした。${l}に付いていれば「幅×厚さ」（例：75×8）、なければ「なし」と入れてください` : `${l}の強め板は <b>${blank(te) ? 'なし' : `幅${esc(pw)}×${esc(te)}t`}</b> ですか？`, why:got[`cx_tk_${k}_te`], cur:blank(te) ? (padU && d[`cx_tk_${k}_te`] !== '' ? '' : 'なし') : `${pw}×${te}`, input:true, apply:x => { const m = z2h(x).match(/([\d.]+)\s*[×xX*]\s*([\d.]+)/); if(m){ d[`cx_tk_${k}_pw`] = m[1]; d[`cx_tk_${k}_te`] = m[2]; d[`cx_tk_${k}_pmat`] = d[`cx_tk_${k}_pmat`] || 'SUS304'; } else if(/なし|^0$/.test(x)){ d[`cx_tk_${k}_pw`] = ''; d[`cx_tk_${k}_te`] = ''; } }}); });
-  dw.forEach(w => { const m = w.match(/^強め板：図中「(.+?)」を (.+?)（(.+?)）に付けました（幅(\d+)・厚さ(\d+)・材料(.+?)）/); if(!m) return; const nos = m[2].split('・').filter(no => !dw.some(w2 => w2.startsWith(`強め板：${no}（`) && /強め板なしにしました/.test(w2))); Q.push({id:'q_pad_' + nos.join(''), label:`強め板 ${nos.join('・')}`, q:`強め板：図中「${esc(m[1])}」を <b>${esc(nos.join('・'))}</b>（${esc(m[3])}）に付けますか？（幅${m[4]}・厚さ${m[5]}・材料${esc(m[6])}）`, cur:(d.cx_noz || []).some(z => nos.includes(z.no) && !blank(z.te)) ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => nos.forEach(no => { const z = (d.cx_noz || []).find(y => y.no === no), on = x !== 'なし'; if(z){ z.pw = on ? m[4] : ''; z.te = on ? m[5] : ''; z.pmat = on ? m[6] : ''; } })}); });
+  const padOnce = new Set();
+  dw.forEach(w => { const m = w.match(/^強め板：図中「(.+?)」を (.+?)（(.+?)）に付けました（幅(\d+)・厚さ(\d+)・材料(.+?)）/); if(!m) return; const nos = m[2].split('・').filter(no => !dw.some(w2 => w2.startsWith(`強め板：${no}（`) && /強め板なしにしました/.test(w2))).filter(no => { const k = no + '|' + m[4] + '×' + m[5]; if(padOnce.has(k)) return false; padOnce.add(k); return true; }); if(!nos.length) return; Q.push({id:'q_pad_' + nos.join(''), label:`強め板 ${nos.join('・')}`, q:`強め板：図中「${esc(m[1])}」を <b>${esc(nos.join('・'))}</b>（${esc(m[3])}）に付けますか？（幅${m[4]}・厚さ${m[5]}・材料${esc(m[6])}）`, cur:(d.cx_noz || []).some(z => nos.includes(z.no) && !blank(z.te)) ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => nos.forEach(no => { const z = (d.cx_noz || []).find(y => y.no === no), on = x !== 'なし'; if(z){ z.pw = on ? m[4] : ''; z.te = on ? m[5] : ''; z.pmat = on ? m[6] : ''; } })}); });
   (d.cx_noz || []).filter(z => z.side === '被加熱' && z.conn !== 'ソケット' && +z.A >= 80).forEach(z => Q.push({id:'q_part_' + z.no, label:`${z.no} の取付`, q:`${esc(z.no)}（${esc(z.name)}・${esc(z.A)}A）はどこについている？`, cur:z.part || '胴', choices:[['胴','胴'],['鏡','鏡']], apply:x => { z.part = x; }}));
   if(dw.some(w => /^容量計算：ノズルの長さを図面の寸法から推定/.test(w))) (d.cx_vol || []).filter(v => /推定/.test(v.src || '')).forEach(v => Q.push({id:'q_vl_' + v.name, label:`${v.name}の長さ`, q:`容量計算：${esc(v.name)}の長さは <b>${esc(v.L)}mm</b> ですか？（図面の寸法から推定）`, why:String(v.src || ''), cur:String(v.L), input:true, apply:x => { v.L = x; }}));
   { const u = (d.cx_vol || []).filter(v => v.src === '標準（100mm）').map(v => v.name); if(u.length) Q.push({id:'q_vl100', label:'ノズルの長さ（標準）', q:`容量計算：<b>${esc(u.join('・'))}</b> は、図面に長さの寸法が見つからないので、標準の <b>100mm</b> で計算しています。図面で見て、100mm と違うノズルはありませんか？（違うときは「3 数値確認」の「内容積の内訳」で長さを直してください）`, cur:'100mmでよい', choices:[['100mmでよい','100mmでよい']], apply:() => {}}); }
@@ -2528,6 +2615,13 @@ function niView(txt){ const L = txt.split(/\r?\n/), V = []; let cur = null; for(
 const NI_FOD = {15:[95], 20:[100], 25:[125], 32:[135], 40:[140], 50:[155], 65:[175], 80:[185,200], 100:[210,225], 125:[250,270], 150:[280,305], 200:[330,350], 250:[400,430], 300:[445,480], 350:[490,540]};   // フランジの外径（10K、16K・20K）
 // 図面から読めず、はじめの値のまま残る欄は、だまって使わず必ず知らせる
 function niMiss(got, warn, K){ const B = CUR || {}; Object.keys(K).forEach(k => { if(got[k]) return; warn.push(`${K[k]}を図面から読めませんでした。${blank(B[k]) ? '「3 数値確認」で入れてください。' : `いまは「${B[k]}」が入っています。図面で確かめてください。`}`); }); }
+// 胴の長さを端から端まで区切っている寸法の列（210＋395＋…＋210＝2000）の、区切りの位置。口が付く所なのに、口径を読めていない位置を返す
+function niChain(hz, tot, xs){
+  const out = [], leg = []; let a0 = null; let paths = 0; const T = tot.filter((t, i) => !tot.slice(0, i).some(u => Math.abs(Math.min(u.d13, u.d14) - Math.min(t.d13, t.d14)) < 1));
+  T.forEach(t => { const a = Math.min(t.d13, t.d14), b = Math.max(t.d13, t.d14); if(a0 == null) a0 = a; const S = hz.filter(e => e.m < b - a - 1 && Math.min(e.d13, e.d14) > a - 1 && Math.max(e.d13, e.d14) < b + 1 && Math.abs(Math.abs(e.d13 - e.d14) - e.m) < 1).map(e => ({p:Math.min(e.d13, e.d14), q:Math.max(e.d13, e.d14), y:e.y ?? e.ty}));
+    const lv = [...new Set(S.map(e => Math.round(e.y)))]; lv.forEach(y => { const L = S.filter(e => Math.abs(e.y - y) < 2).sort((m, n) => m.p - n.p); const c = []; let x = a; for(let k = 0; k < 40; k++){ const n = L.find(e => Math.abs(e.p - x) < 1 && !c.includes(e)); if(!n) break; c.push(n); x = n.q; if(Math.abs(x - b) < 1) break; }
+      if(c.length > 1 && Math.abs(x - b) < 1){ paths++; const I = c.slice(0, -1).map(e => e.q), U = I.filter(q => !xs.some(v => Math.abs(v - q) < 12)); const sym = I.length < 4 && I.every(q => I.some(v => Math.abs(a + b - q - v) < 2)); if(U.length === I.length || (sym && U.length * 2 >= I.length)) leg.push(...I); else if(U.length && (I.length > 3 || I.length - U.length >= U.length)) U.forEach(q => { if(!out.some(v => Math.abs(v - q) < 2)) out.push(q); }); } }); });
+  return {paths, un:out.filter(v => !leg.some(q => Math.abs(q - v) < 2)).map(v => Math.round(v - a0)).sort((p, q) => p - q)}; }
 function niRead(items, txt){
   if(isFi(CUR)) return fiRead(items, txt);
   if(isNp(CUR)) return npRead(items, txt);
@@ -2595,14 +2689,19 @@ function niRead(items, txt){
   if(cn.length > 1) warn.push(`フランジの接続口が${cn.length}種類あります（${cn.map(q => q.std + '・' + q.mat).join('、')}）。ノズルごとの規格と材料を確かめてください。`);
   { const left = M.filter(e => /(^|[^\d.])\d+A(?![a-zA-Z\d])/.test(e.t) && !lab.some(l => l.e === e) && !/SGP|STPG|STGP|SUS|架台|脚|サポート|ボルト|バルブ|用\s*W|継手|予備品|[×xX]/.test(e.t) && !/^\(?\d+A\s*[×xX]/.test(e.t)); if(left.length) warn.push(`図中の「${[...new Set(left.map(e => e.t))].slice(0, 6).join('」「')}」を、ノズルとして読んでいません。ノズルなら、「3 数値確認」のノズルの表に足してください。`); }
   // 強め板「45×6t」：いちばん近いノズル（同じ口径のノズルにもそろえる）
-  M.filter(e => /^\d+\s*[×xX]\s*\d+\s*t$/i.test(e.t)).forEach(e => { const m = e.t.match(/(\d+)\s*[×xX]\s*(\d+)/), q = tipOf(e), px = q ? q[0] : e.x, py = q ? q[1] : e.y, yc = sy0.length > 1 ? (Math.max(...sy0) + Math.min(...sy0)) / 2 : null, side = z => yc != null && Math.abs(py - yc) < 700 && (z.y - yc) * (py - yc) < 0 ? 1 : 0, c = noz.filter(z => +z.A >= 80).sort((a, b) => side(a) - side(b) || Math.max(0, Math.abs(a.x - px) - OD(+a.A) / 2) - Math.max(0, Math.abs(b.x - px) - OD(+b.A) / 2) || Math.abs(a.x - px) - Math.abs(b.x - px))[0]; if(!c || +m[1] > 200){ warn.push(`図中の「${e.t}」が、どのノズルの強め板か分かりません。強め板なら、ノズルの表に入れてください。`); return; } noz.filter(z => z.A === c.A && z.std === c.std).forEach(z => { z.pw = m[1]; z.pt = m[2]; z.pmat = /^SUS/.test((got.ni_mat || {}).v || '') ? 'SUS304' : 'SS400'; }); info.pad = (info.pad || []).concat({t:e.t, A:c.A, x:e.x, y:e.y}); });
+  { const p = M.filter(e => /^\d{2,3}\s*[×xX*]\s*(t\s*\d{1,2}|\d{1,2}\s*(mm)?)$/i.test(e.t)); if(p.length) warn.push(`図中の「${[...new Set(p.map(e => e.t))].join('」「')}」を読んでいません。強め板なら、ノズルの表に入れてください。`); }
+  M.filter(e => /^\d+\s*[×xX*]\s*\d+\s*t$/i.test(e.t)).forEach(e => { const m = e.t.match(/(\d+)\s*[×xX*]\s*(\d+)/), q = tipOf(e), px = q ? q[0] : e.x, py = q ? q[1] : e.y, yc = sy0.length > 1 ? (Math.max(...sy0) + Math.min(...sy0)) / 2 : null, side = z => yc != null && Math.abs(py - yc) < 700 && (z.y - yc) * (py - yc) < 0 ? 1 : 0, c = noz.filter(z => +z.A >= 80).sort((a, b) => side(a) - side(b) || Math.max(0, Math.abs(a.x - px) - OD(+a.A) / 2) - Math.max(0, Math.abs(b.x - px) - OD(+b.A) / 2) || Math.abs(a.x - px) - Math.abs(b.x - px))[0]; if(!c || +m[1] > 200){ warn.push(`図中の「${e.t}」が、どのノズルの強め板か分かりません。強め板なら、ノズルの表に入れてください。`); return; } noz.filter(z => z.A === c.A && z.std === c.std).forEach(z => { z.pw = m[1]; z.pt = m[2]; z.pmat = /^SUS/.test((got.ni_mat || {}).v || '') ? 'SUS304' : 'SS400'; }); info.pad = (info.pad || []).concat({t:e.t, A:c.A, x:e.x, y:e.y}); });
+  { const c = niChain(hz, tot, uniq.map(l => l.x)); if(c.un.length) warn.push(`胴の長さの寸法の列に、口径を読めない区切りが${c.un.length}か所あります（胴の左の端から ${c.un.join('mm、')}mm）。ノズルなら、「3 数値確認」のノズルの表に足してください。`); }
+  { const nn = uniq.flatMap(l => l.note.concat(l.nm || [])).join('｜').replace(/ /g, ''), u = [...new Set(M.filter(e => /^(ブロー|ドレン|予備|圧力計|安全弁|温度計|エアー抜き?)(口|用|取付口)?$/.test(e.t.replace(/ /g, ''))).map(e => e.t.replace(/ /g, '')))].filter(t => !nn.includes(t)); if(u.length) warn.push(`図の中の「${u.join('」「')}」の口径を読めませんでした。ノズルなら、「3 数値確認」のノズルの表に足してください。`); }
+  { const u8 = m => Math.round(m * 10) / 10, us = new Set(lab.filter(l => l.d).map(l => u8(l.d.m)).concat(noz.map(z => +z.L), skip.map(l => +l.L))), un = [...new Set(vt.filter(e => e.m <= 450 && sy0.some(y => Math.abs(e.d23 - y) < .7 || Math.abs(e.d24 - y) < .7) && !us.has(u8(e.m)) && Math.abs(e.m - 100) > .1 && ![1, .5].some(k => Math.abs(e.m - (info.Do || 0) * k) < 1)).map(e => u8(e.m)))]; if(un.length) warn.push(`胴の表面から出ている寸法 ${un.join('・')} を、どのノズルの長さにも使っていません。読めていないノズルがないか、図面で見てください。`); }
+  if(info.Do && got.ni_A && PIPE_OD[+got.ni_A.v] && Math.abs(PIPE_OD[+got.ni_A.v] - info.Do) > 1) warn.push(`仕様欄の胴の外径 φ${info.Do} と、材質の欄の ${got.ni_A.v}A（外径 ${PIPE_OD[+got.ni_A.v]}）が合いません。図面を確かめてください。`);
   info.skip = skip.map(l => ({A:l.A, n:l.cnt || 1, name:l.note.join(' '), L:l.L == null ? '' : String(l.L), std:l.fl.std, face:l.fl.face, fmat:l.fl.mat, x:l.lx ?? l.x, y:l.ly ?? l.y})); noz.sort((a, b) => +b.A - +a.A || a.x - b.x);
   // 胴の板厚から、管のスケジュール（Sch40・80）を決める（H36799：200A STPG370 8.2t → Sch40）
   if(info.t && got.ni_A && !got.ni_sch && /^STPG/.test((got.ni_mat || {}).v || '')){ const T = NI_F['設計仕様'] || {}, r = Array.from({length:28}, (_, i) => 9 + i).find(r => +T['CF' + r] === +got.ni_A.v); if(r && Math.abs(+T['CJ' + r] - info.t) > .05){ const c = [['CK', 40], ['CL', 80]].find(([c]) => Math.abs(+T[c + r] - info.t) < .05); if(c){ set('ni_sch', c[1], `仕様欄の板厚 ${info.t}mm は Sch${c[1]}`); warn.push(`胴の板厚 ${info.t}mm から、管を Sch${c[1]} にしました。`); } } }
   // 会社のExcelの決まり：STPG370 は、400A 以下が継目無し（-S）、450A 以上が電縫（-E）
   if(got.ni_A && +got.ni_A.v >= 450 && (got.ni_mat || {}).v === 'STPG370-S'){ got.ni_mat.v = 'STPG370-E'; got.ni_mat.why += '（450A 以上なので STPG370-E）'; }
   if(info.t && got.ni_A && !/^SUS/.test((got.ni_mat || {}).v || '')){ info.tw = info.t; }
-  niMiss(got, warn, {ni_P:'最高使用圧力', ni_gasket:'ガスケット', ni_mat:'胴の材料', ni_A:'胴の口径', ni_L:'胴の長さ', ni_fmat:'本体フランジの材料', ni_std:'本体フランジの規格', ni_ct:'ふた板の厚さ'});
+  niMiss(got, warn, {ni_P:'最高使用圧力', ni_gasket:'ガスケット', ni_mat:'胴の材料', ni_A:'胴の口径', ni_L:'胴の長さ', ni_fmat:'本体フランジの材料', ni_std:'本体フランジの規格', ni_ct:'ふた板の厚さ', ni_nmat:'ノズルの材料', ni_Pt:'水圧試験圧力'});
   return {got, noz, info, warn}; }
 
 /* ---------- 二圧（圧力タンク）の図面（DXF）を読む ---------- */
@@ -2622,7 +2721,7 @@ function npRead(items, txt){
   { const s = PS.find(e => /^[A-Z]{1,2}-?\d{5}$/.test(e.t)); info.seiban = s ? s.t : ''; } { const h = f(/^製作台数$/), e = h && PS.find(x => Math.abs(x.y - h.y) < 1.6 && /^\d+\s*[基台]$/.test(x.t)); if(e) set('ni_n', mt(/^(\d+)/, e.t), `仕様欄 製作台数「${e.t}」`, e); }
   // ノズル表：「N-」「1」で始まる行
   const head = f(/^No$/), top = f(/^ノズル表$/), hx = re => { const e = PS.find(x => head && Math.abs(x.y - head.y) < 1.6 && re.test(x.t.replace(/ /g, ''))); return e ? e.x : null; }, rowsOf = L => PS.filter(e => e.t === L && head && e.y < head.y && Math.abs(e.x - head.x) < 12).map(e => ({y:e.y, c:PS.filter(x => Math.abs(x.y - e.y) < 1.2 && x.x > e.x).sort((a, b) => a.x - b.x)})), R = [];
-  rowsOf('N-').forEach(r => { const no = (r.c[0] || {}).t; if(!/^\d+$/.test(no || '')) return; const c = r.c.slice(1), A = c.findIndex(x => /^\d+A$/.test(x.t)); if(A < 0) return; const rest = c.slice(A + 1), qn = rest.find(x => /^\d+$/.test(x.t)), nmat = rest.find(x => /^(SUS|STPG|SGP)/.test(x.t)), con = rest.find(x => /KF|ソケット/.test(x.t)), note = rest.filter(x => x !== qn && x !== nmat && x !== con).map(x => x.t).join(' '); R.push({no:+no, name:c.slice(0, A).map(x => x.t).join(' '), A:+c[A].t.replace('A', ''), n:qn ? +qn.t : 1, nmat:nmat ? nmat.t : '', con:con ? con.t : '', note, e:c[A]}); });
+  rowsOf('N-').forEach(r => { const no = (r.c[0] || {}).t, some = r.c.filter(x => /[^\s\-―ー—]/.test(x.t)).length; if(!/^\d+$/.test(no || '')){ if(some > 1) warn.push(`ノズル表に、番号を読めない行があります（${r.c.slice(0, 5).map(x => x.t).join(' ')}）。「3 数値確認」のノズルの表で確かめてください。`); return; } const c = r.c.slice(1), A = c.findIndex(x => /^\d+A$/.test(x.t)); if(A < 0){ if(some > 1) warn.push(`ノズル表の N-${no}（${c.slice(0, 5).map(x => x.t).join(' ')}）の口径を読めないので、入れていません。ノズルなら、「3 数値確認」のノズルの表に足してください。`); return; } const rest = c.slice(A + 1), qn = rest.find(x => /^\d+$/.test(x.t)), nmat = rest.find(x => /^(SUS|STPG|SGP)/.test(x.t)), con = rest.find(x => /KF|ソケット/.test(x.t)), note = rest.filter(x => x !== qn && x !== nmat && x !== con).map(x => x.t).join(' '); R.push({no:+no, name:c.slice(0, A).map(x => x.t).join(' '), A:+c[A].t.replace('A', ''), n:qn ? +qn.t : 1, nmat:nmat ? nmat.t : '', con:con ? con.t : '', note, e:c[A]}); });
   // 図の中の「N-1」の風船（円）と引出線：線の端は円の上にある。横（縦）にくっついて並んだ風船は、1本の引出線をいっしょに使う
   const nr = (a, b, d) => Math.abs(a - b) <= d, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), r1 = m => Math.abs(m - Math.round(m)) < 0.02 ? Math.round(m) : Calc.round(+m.toFixed(4), 1);
   const bal = {}, balL = []; { const B = items.filter(e => (e.type === 'ATTRIB' || e.type === 'TEXT' || e.type === 'MTEXT') && !e.ps && /^[NM]\s*-\s*\d+$/.test(nk(e.t)) && inV(e)).map(a => ({no:nk(a.t).replace(/\s/g, ''), a, c:a.ins || [a.x, a.y]}));
@@ -2680,7 +2779,10 @@ function npRead(items, txt){
   // 気体の送入量計算：気体が入る管（入口・加圧口など。水の口は除く）と、製図番号
   { const z = noz.find(z => /(入口|加圧|流入|供給|空気|エア)/.test(z.name) && !/(水|排気|安全弁|計)/.test(z.name)); if(z && got.np_svA){ const r = R.find(r => 'N-' + r.no === z.no); set('ks_A', z.A, `ノズル表 ${z.no}「${z.name}」`, r && r.e); set('ks_n', z.name, `ノズル表 ${z.no}`, r && r.e); set('ks_k', {SGP:'3', STP:'4', SUS:'6'}[String(z.nmat).slice(0, 3)] || '6', `ノズル表 ${z.no} の材料`, r && r.e); } const e = f(/^Z[A-Z]\d{4}-\d+[A-Z]?$/); if(e && got.np_svA) set('ks_zu', e.t, `図面の番号「${e.t}」`, e); }
   if(!got.np_t && PS.some(e => /^\d+A\s*(SUS|SGP|STPG)/.test(e.t) && Math.abs((PIPE_OD[+e.t.match(/^\d+/)[0]] || 0) - +((got.np_Di || {}).v || 0)) < 1)){ delete got.np_Di; warn.push('胴が管（呼び径のある管）でできたタンクです。このアプリの圧力タンクは板を巻いた胴だけなので、作れません。図面の φ は外径です。'); }
-  niMiss(got, warn, {ni_P:'最高使用圧力', ni_gasket:'ガスケット', np_mat:'胴の材料', np_hmat:'鏡の材料', np_t:'胴の板厚', np_ht:'鏡の板厚', np_Di:'胴の内径', np_L:'胴の長さ'});
+  { const u = [...new Set(info.B.filter(b => /^N-\d+$/.test(b.no) && !R.some(r => 'N-' + r.no === b.no)).map(b => b.no))].filter(n => !warn.some(w => w.includes(`ノズル表の ${n}（`))); if(u.length) warn.push(`図の中の ${u.join('・')} が、読んだノズル表にありません。図面を見て、「3 数値確認」のノズルの表で確かめてください。`); }
+  if(Di && !D.some(e => [Di, Do].some(v => nr(e.m, v, .6)))) warn.push(`仕様欄の胴の内径 φ${Di}（外径 φ${Do}）と同じ寸法が、図の中に見つかりません。図面を確かめてください。`);
+  if(Lt && !D.some(e => nr(e.m, Lt, .6))) warn.push(`仕様欄の胴の長さ ${Lt} と同じ寸法が、図の中に見つかりません。図面を確かめてください。`);
+  niMiss(got, warn, {ni_Pt:'水圧試験圧力', ni_P:'最高使用圧力', ni_gasket:'ガスケット', np_mat:'胴の材料', np_hmat:'鏡の材料', np_t:'胴の板厚', np_ht:'鏡の板厚', np_Di:'胴の内径', np_L:'胴の長さ'});
   delete info.B; return {got, noz, info, warn}; }
 
 /* ---------- 気体の送入量計算書（安全弁が付く圧力タンク） ---------- */
@@ -2728,7 +2830,7 @@ function runCalcNp(d){
   R.holes = [H('穴の補強_胴板 (MH)')].concat(G.filter((g, i) => G.findIndex(x => x.A === g.A && x.part === g.part) === i).map(g => Object.assign(H(g.part === '鏡' ? '穴の補強_鏡板 (80A)' : '穴の補強_胴板 (100A)', g.A), {nos:npNos(g.nos)}))).filter(h => h.need); R.holes.forEach(h => { if(!(h.Af > h.A0)) R.ng.push({name:`穴の補強（${h.A == null ? 'マンホール' : h.A + 'A'}）`}); });
   { const seen = {}; G.forEach(g => { const k = g.A + g.part, u = [g.nmat, g.pw, g.pt].join('|'); if(seen[k] != null && seen[k] !== u) R.chk.push({k:'ni_noz', t:`${g.A}A のノズルに、材料か強め板が違うものがあります。穴の補強は口径ごとに1枚なので、強め板のいちばん小さいもの（安全側）で計算しています。`}); seen[k] = seen[k] ?? u; }); }
   niNG(R, X, ['設計仕様(1)','容量（新）','規格フランジ使用一覧表',W,R.body].concat(R.nz), 'P:');
-  if(!(v('平ふた板', 'AG11') < v('平ふた板', 'AL11'))) R.ng.push({name:'マンホールのふた板の厚さ'});
+  if(!(v('平ふた板', 'AG11') < v('平ふた板', 'AL11'))) R.ng.push({name:'マンホールのふた板の厚さ'}); { const tc = v('平ふた板', 'AG11'), tu = v('平ふた板', 'AL11'); if(tc > 0 && tu > 1.6 * tc + 8) R.chk.push({k:'np_ct', t:`マンホールのふた板の使用厚さ ${tu}mm が、計算厚さ ${(+tc).toFixed(1)}mm よりずっと厚くなっています。図の別の寸法を読んでいないか確かめてください。`}); }
   if(!blank(d.ni_Pt) && R.pt != null && Math.abs(nf(d.ni_Pt) - R.pt) > 0.0051) R.chk.push({k:'ni_Pt', t:`図面の水圧試験圧力 ${d.ni_Pt} と、計算の ${R.pt.toFixed(2)} が違います。${Math.abs(nf(d.ni_Pt) - P * 1.5) < 0.02 ? '図面は旧規格（1.5倍）です。二圧は新規格（1.3倍）だけ作れます。' : '図面を確かめてください。'}`});
   return R; }
 function npPages(R){ const d = CUR, P = []; if(!R.X) return P; const pg = (tpl, X, o) => { const v = {}; NI_TPL.sheets['P:' + tpl].data.forEach(a => { let x = X.val(tpl, a); if(typeof x === 'string' && x[0] === '#') x = ''; v[a] = x; }); Object.assign(v, o || {}); P.push({book:'ni', tpl:'P:' + tpl, v}); }, sb = sbPlain(d.seiban);
@@ -2757,7 +2859,7 @@ function npQuestions(){ const d = CUR, Q = [], X = d.cx_dxf; if(!X) return Q; co
   const G = {}; (d.ni_noz || []).forEach(z => { const k = `${z.A}_${z.L0 ?? z.L}`; (G[k] = G[k] || []).push(z); });
   Object.entries(G).forEach(([k, a]) => { const z = a[0], nm = npNos(a.map(q => +String(q.no).replace(/\D/g, ''))); if(blank(z.L)){ Q.push({id:'q_ni_P' + k, label:`${nm} の長さ`, q:`<b>${esc(nm)}</b>（${esc(z.A)}A${z.name ? '・' + esc(z.name) : ''}）の長さは何mmですか？（${esc(z.why || '図面から読めません')}。右の欄に入れてください。あとで「3 数値確認」でも入れられます）`, cur:'（未入力）', input:true, apply:x => { if(nf(x) != null) a.forEach(q => { q.L = String(nf(x)); }); }}); return; } Q.push({id:'q_ni_P' + k, label:`${nm} の長さ`, q:`<b>${esc(nm)}</b>（${esc(z.A)}A）の長さは <b>${esc(z.L)}mm</b> ですか？`, why:a.map(q => `${q.no}：${q.why}`).join('、'), cur:String(z.L), input:true, apply:x => { a.forEach(q => { q.L = x; }); }}); });
   (d.ni_noz || []).filter(z => +z.A >= 80).forEach(z => Q.push({id:'q_np_part' + z.no, label:`${z.no} の取付`, q:`<b>${esc(z.no)}</b>（${esc(z.name || '')}・${esc(z.A)}A）はどこについている？`, cur:z.part || '胴', choices:[['胴','胴'],['鏡','鏡']], apply:x => { z.part = x; }}));
-  (K.pad || []).forEach((p, i) => { const a = (d.ni_noz || []).filter(z => z.A === p.A), on = a.some(z => !blank(z.pt)), m = p.t.match(/(\d+)\s*[×xX]\s*(\d+)/); Q.push({id:'q_ni_pad' + i, label:`強め板 ${p.A}A`, q:`強め板「${esc(p.t)}」は <b>${esc(npNos(a.map(q => +String(q.no).replace(/\D/g, ''))))}</b>（${esc(p.A)}A）に付けますか？`, cur:on ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => { a.forEach(z => { z.pw = x === 'なし' ? '' : m[1]; z.pt = x === 'なし' ? '' : m[2]; z.pmat = x === 'なし' ? '' : (/^SUS/.test(d.np_mat || '') ? 'SUS304' : 'SS400'); }); }}); });
+  (K.pad || []).forEach((p, i) => { const a = (d.ni_noz || []).filter(z => z.A === p.A), on = a.some(z => !blank(z.pt)), m = p.t.match(/(\d+)\s*[×xX*]\s*(\d+)/); Q.push({id:'q_ni_pad' + i, label:`強め板 ${p.A}A`, q:`強め板「${esc(p.t)}」は <b>${esc(npNos(a.map(q => +String(q.no).replace(/\D/g, ''))))}</b>（${esc(p.A)}A）に付けますか？`, cur:on ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => { a.forEach(z => { z.pw = x === 'なし' ? '' : m[1]; z.pt = x === 'なし' ? '' : m[2]; z.pmat = x === 'なし' ? '' : (/^SUS/.test(d.np_mat || '') ? 'SUS304' : 'SS400'); }); }}); });
   if(!blank(d.np_svA)) Q.push({id:'q_np_np_svf', label:'安全弁の型式', q:`安全弁（${esc(d.np_svA)}A）の型式は？`, why:g.np_svf, cur:d.np_svf, choices:[['揚程式','揚程式'],['全量式','全量式']], apply:x => { d.np_svf = x; }}); if(ksOn(d) && !blank(d.ks_A)){ const zs = (d.ni_noz || []).filter(z => String(z.A) === String(d.ks_A) && z.name === d.ks_n); Q.push({id:'q_np_ks', label:'気体が入る管', q:'気体（空気・窒素など）が入る管はどれ？（気体の送入量計算に使います）', why:zs[0] ? `${zs[0].no}「${zs[0].name}」` : '', cur:zs[0] ? zs[0].no : '', choices:(d.ni_noz || []).map(z => [z.no, `${z.no} ${z.name || ''} ${z.A}A`]), apply:x => { const z = (d.ni_noz || []).find(q => q.no === x); if(z){ d.ks_A = z.A; d.ks_n = z.name; } }}); } return Q; }
 function npTarget(id){ const d = CUR, X = d.cx_dxf || {}, T = {pdf:null, dxf:[]}; let m; const nt = p => ({x:p.x, y:p.y, ps:false}), P = X.pos || {}, zz = a => a.filter(z => z.x != null).forEach(z => T.dxf.push({text:new RegExp('^' + z.no.replace('-', '\\s*-\\s*') + '$'), near:nt(z)}));
   if((m = String(id).match(/^q_np_(np_\w+)$/)) && P[m[1]]){ const p = P[m[1]]; T.dxf = p.m != null ? [{num:Math.round(p.m * 10) / 10, near:p}] : [{text:/./, near:p}]; } else if(id === 'q_np_ks') zz((d.ni_noz || []).filter(z => String(z.A) === String(d.ks_A) && z.name === d.ks_n)); else if(id === 'q_np_mpad' && P.np_mpw) T.dxf = [{text:/^\d+\s*[×xX]\s*\d+\s*t$/i, near:P.np_mpw}];
@@ -2777,7 +2879,7 @@ function fiRead(items, txt){
   const PS = items.filter(e => e.ps && e.t != null && nk(e.t)).map(e => ({t:nk(e.t), x:e.x, y:e.y, ps:true})), D = items.filter(e => e.type === 'DIMENSION' && e.m != null), lb = re => PS.find(e => re.test(e.t.replace(/ /g, ''))), val = (re, vr) => { const h = lb(re); return h ? PS.filter(q => q !== h && Math.abs(q.y - h.y) < 1.6 && q.x > h.x + 1 && q.x < h.x + 60 && (!vr || vr.test(q.t))).sort((a, b) => a.x - b.x)[0] : null; };
   { const h = lb(/^仕様$/), e = h && PS.filter(x => x.y > h.y + 1 && x.y < h.y + 7 && Math.abs(x.x - h.x) < 20).sort((a, b) => a.y - b.y)[0]; if(e) set('f_hin', e.t, '仕様欄の見出し', e); }
   { const e = val(/^容量$/, /^[\d,]+ ?(l|L|ℓ|リットル)/); if(e) set('f_cap', e.t.replace(/,/g, '').match(/^\d+/)[0], `仕様欄 容量「${e.t}」`, e); }
-  { const e = val(/^材質$/, /^(SS|SUS|SB|SM)\d+/); if(e) set('f_mat', normMat(e.t.match(/^(?:SS|SB|SM)\d+|^SUS\d+L?/)[0]), `仕様欄 材質「${e.t}」`, e); }
+  { const e = val(/^材質$/, /^(SS|SUS|SB|SM) ?\d+/); if(e) set('f_mat', normMat(e.t.replace(/^(SS|SUS|SB|SM) /, '$1').match(/^(?:SS|SB|SM)\d+|^SUS\d+L?/)[0]), `仕様欄 材質「${e.t}」`, e); }
   { const e = val(/^適用法規$/); info.law = e ? e.t : ''; if(!e || !/消防/.test(e.t)) warn.push(`図面の適用法規欄に「消防法」の字がありません（${e ? e.t : '空欄'}）。消防検査が必要なタンクか確かめてください。`); }
   { const e = val(/^板厚$/, /\d ?t/); if(e){ const g = re => (e.t.match(re) || [])[1], w = `仕様欄 板厚「${e.t}」`; set('f_t1', g(/(?:胴|側)板? ?([\d.]+) ?t/), w, e); set('f_t2', g(/(?:鏡|底)板? ?([\d.]+) ?t/), w, e); set('f_t3', g(/蓋板? ?([\d.]+) ?t/), w, e); set('f_t4', g(/仕切板? ?([\d.]+) ?t/), w, e); } }
   const s = val(/^寸法$/, /\d ?[×xX]/), C = PS.filter(e => { const h = lb(/^容量計算$/); return h && e.y < h.y + 1 && e.y > h.y - 45 && e.x > h.x - 4 && e.x < h.x + 110; }), nm = re => { for(const e of C){ const m = e.t.replace(/ /g, '').match(re); if(m) return {m, e}; } return null; };
@@ -2800,6 +2902,9 @@ function fiRead(items, txt){
   // 圧力のかかるタンク（第二種圧力容器を兼ねる）：常用圧力と水圧は、仕様欄の値（OT32666）
   { const a = PS.map(e => [e, e.t.match(/^最高使用圧力 ?([\d.]+) ?MPa/)]).find(x => x[1]), b = PS.map(e => [e, e.t.match(/^水圧試験圧力 ?([\d.]+) ?MPa/)]).find(x => x[1]);
     if(a){ set('f_pmax', a[1][1], `仕様欄「${a[0].t}」`, a[0]); if(b) set('f_test', `水圧検査　${Math.round(+b[1][1] * 1000)}kPa`, `仕様欄「${b[0].t}」`, b[0]); set('f_kbn', '屋内タンク貯蔵所', '圧力のかかるタンクの前例（OT32666）', null); warn.push(`圧力のかかるタンクです（最高使用圧力 ${a[1][1]} MPa）。常用圧力と水圧は図面の値にしました。貯蔵所の区分と検査の種類を確かめてください。`); } }
+  { const u = PS.filter(e => /^(最高使用圧力|水圧試験圧力|常用圧力) ?[\d.]+/.test(e.t) && !/^(最高使用圧力|水圧試験圧力|常用圧力) ?[\d.]+ ?MPa/.test(e.t)); if(u.length) warn.push(`仕様欄の「${u.map(e => e.t).join('」「')}」の圧力を読めませんでした。圧力のかかるタンクなら、「3 数値確認」で常用圧力と検査の種類を入れてください。`); if(got.f_pmax && !PS.some(e => /^水圧試験圧力 ?[\d.]+ ?MPa/.test(e.t))) warn.push('圧力のかかるタンクですが、図面の水圧試験圧力を読めませんでした。検査の種類（水圧の値）を確かめてください。'); }
+  if(!got.f_pmax && PS.some(e => /^水圧試験圧力 ?[\d.]+/.test(e.t))) warn.push('仕様欄に水圧試験圧力がありますが、最高使用圧力を読めませんでした。圧力のかかるタンクなら、「3 数値確認」で常用圧力と検査の種類を入れてください。');
+  niMiss(got, warn, {f_mat:'材質', f_cap:'容量'});
   return {got, noz:[], info, warn}; }
 /* 計算 */
 function runCalcFi(d){ const R = {ni:true, fi:true, err:[], ng:[], chk:[], holes:[], T:{}, P:{}, vol:{}, shell:{}, hyd:{}}, need = a => a.forEach(([k, l]) => { if(blank(d[k])) R.err.push(`${l}が空です`); else if(!(nf(d[k]) > 0)) R.err.push(`${l}「${d[k]}」は、0より大きい数字で入れてください`); });
@@ -3009,7 +3114,7 @@ function niQuestions(){
   if(!blank(d.ni_ct)) Q.push({id:'q_ni_ct', label:'ふた板の厚さ', q:`ふた板の厚さは <b>${esc(d.ni_ct)}mm</b> ですか？`, why:g.ni_ct, cur:String(d.ni_ct), input:true, apply:x => { d.ni_ct = x; }});
   const G = {}; (d.ni_noz || []).forEach(z => { const k = `${z.A}_${z.std}_${z.L0 ?? z.L}`; (G[k] = G[k] || []).push(z); });
   Object.entries(G).forEach(([k, a]) => { const z = a[0], n = a.reduce((s, q) => s + (nf(q.n) || 1), 0); if(blank(z.L)){ Q.push({id:'q_ni_L' + k, label:`${z.A}A の長さ`, q:`<b>${esc(z.A)}A</b>${z.name ? `（${esc(z.name.slice(0, 30))}）` : ''} ${n}個の長さは何mmですか？（図から読めません。右の欄に入れてください。あとで「3 数値確認」でも入れられます）`, cur:'（未入力）', input:true, apply:x => { if(nf(x) != null) a.forEach(q => { q.L = String(nf(x)); }); }}); return; } Q.push({id:'q_ni_L' + k, label:`${z.A}A の長さ`, q:`<b>${esc(z.A)}A</b>（${esc(z.std)}）は <b>${n}個</b>、長さは <b>${esc(z.L)}mm</b> ですか？${a.some(q => q.name) ? `（${esc([...new Set(a.map(q => q.name).filter(Boolean))].join('、').slice(0, 40))}）` : ''}`, why:z.why ? z.why : '', cur:String(z.L), input:true, apply:x => { a.forEach(q => { q.L = x; }); }}); });
-  (K.pad || []).forEach((p, i) => { const a = (d.ni_noz || []).filter(z => z.A === p.A), on = a.some(z => !blank(z.pt)), m = p.t.match(/(\d+)\s*[×xX]\s*(\d+)/); Q.push({id:'q_ni_pad' + i, label:`強め板 ${p.A}A`, q:`強め板「${esc(p.t)}」は <b>${esc(p.A)}A</b> に付けますか？（幅${m[1]}・厚さ${m[2]}）`, cur:on ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => { a.forEach(z => { z.pw = x === 'なし' ? '' : m[1]; z.pt = x === 'なし' ? '' : m[2]; z.pmat = x === 'なし' ? '' : (/^SUS/.test(d.ni_mat || '') ? 'SUS304' : 'SS400'); }); }}); });
+  (K.pad || []).forEach((p, i) => { const a = (d.ni_noz || []).filter(z => z.A === p.A), on = a.some(z => !blank(z.pt)), m = p.t.match(/(\d+)\s*[×xX*]\s*(\d+)/); Q.push({id:'q_ni_pad' + i, label:`強め板 ${p.A}A`, q:`強め板「${esc(p.t)}」は <b>${esc(p.A)}A</b> に付けますか？（幅${m[1]}・厚さ${m[2]}）`, cur:on ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => { a.forEach(z => { z.pw = x === 'なし' ? '' : m[1]; z.pt = x === 'なし' ? '' : m[2]; z.pmat = x === 'なし' ? '' : (/^SUS/.test(d.ni_mat || '') ? 'SUS304' : 'SS400'); }); }}); });
   (K.skip || []).forEach((s, i) => { const id = 'q_ni_skip' + i, z = (d.ni_noz || []).find(z => z.sk === i), n = +s.n > 1 ? ` ${s.n}個` : ''; Q.push({id, label:`${s.A}A の口`, q:`<b>${esc(s.A)}A${n}</b>${s.name ? `（${esc(s.name.slice(0, 30))}）` : ''}は、計算に入れますか？${s.L ? `（長さ ${esc(s.L)}mm）` : '（図に長さの寸法がありません）'}`, why:'フランジ付きで、本体に直接つく口は入れます。ソケットや、ほかの管の途中につく口は入れません', cur:z ? '入れる' : '入れない', choices:[['入れる','入れる'],['入れない','入れない']], apply:x => { d.ni_noz = (d.ni_noz || []).filter(q => q.sk !== i); if(x === '入れる') d.ni_noz.push({A:String(s.A), n:String(s.n || 1), L:s.L || '', L0:s.L || '', std:s.std || d.ni_std, face:s.face || NI_FACE(s.std || d.ni_std), fmat:s.fmat || d.ni_fmat, pw:'', pt:'', pmat:'', name:s.name, sk:i}); }}); });
   return Q; }
 function niConfirm(R){ const out = ((CUR.cx_dxf || {}).warn || []).map((w, i) => ({id:'nw' + i, lv:2, tag:'図面', msg:w})); (R && R.err || []).forEach((e, i) => out.push({id:'ne:' + e, lv:3, tag:'計算', msg:e})); (R && R.ng || []).forEach(x => out.push({id:'ng:' + x.name, lv:1, tag:'強度NG', msg:`${x.name} が足りません`})); (R && R.chk || []).forEach(c => out.push({id:'nc:' + c.t.slice(0, 40), lv:2, tag:'確認', msg:c.t}));
@@ -3510,7 +3615,7 @@ function dxfParse(txt){
 }
 function dxfPlain(s){
   return s.replace(/\\P/g, '/').replace(/\\[ACFHQTWLOlo][^;]*;?/g, '').replace(/\\S([^;^]*)[\^#]\s*([^;]*);/g, '$1').replace(/\\p[^;]*;/g, '')
-          .replace(/[{}]/g, '').replace(/%%[cC]/g, 'φ').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').trim();
+          .replace(/[{}]/g, '').replace(/%%[cC]/g, 'φ').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').trim().replace(/^(\d+)[ 　]+A$/, '$1A').replace(/(^|[^A-Za-z])(SS|SM|SB|SUSF?|STPG)\s*-\s*(400|330|490|410|450|480|304|316|444|329|321|347|370)(?!\d)/g, '$1$2$3');
 }
 const z2h = s => String(s || '').replace(/[０-９Ａ-Ｚａ-ｚ．－（）]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[ｍ]/g, 'm').replace(/　/g, ' ');
 // 表（ペーパー空間）の行に分ける
@@ -4216,6 +4321,21 @@ const MH_FL = {JIS5K:{300:[430,390,12,20], 350:[480,435,12,22], 400:[540,495,16,
 const DXF_VER = 2;
 const dxfOld = () => !!(CUR && CUR.cx_dxf && (CUR.cx_dxf.ver || 1) < DXF_VER);
 // 画面から呼ぶ：DXFファイルを読んで入力欄に入れる
+// 読み取りのあとの見張り（熱交換器・貯湯槽）：いつもの図面なら必ず読める値が読めていない、ノズル表の行や風船が抜けている、強め板らしい字を読んでいない、を知らせる。だまって初めの値のまま進まないため
+function cxGuard(items, res){
+  const got = res.got, W = res.warn, tk = !!(got.cx_kind && got.cx_kind.v === 'tank'), nk = s => z2h(String(s || '')).replace(/\s+/g, ' ').trim();
+  const K = ['cx_P_src','cx_P_hi','cx_hyd_src','cx_hyd_hi','cx_sh_src_mat','cx_sh_src_Do','cx_sh_src_t','cx_sh_hi_mat','cx_sh_hi_Do','cx_sh_hi_t','cx_hd_mat','cx_hd_t','cx_ts_mat','cx_ts_t','cx_ts_Pt','cx_ts_dout','cx_co_mat','cx_co_Do','cx_co_t','cx_co_L','cx_sf_std','cx_sf_face','cx_sf_A','cx_sf_n','cx_sf_M','cx_sf_T_src','cx_sf_T_hi','len_hi','len_src','cx_sv_kW','cx_sv_size'].concat(tk ? [] : ['cx_sf_mat_src'], tk ? ['cx_cv_mat','cx_cv_t','cx_hd2_mat','cx_hd2_t','cx_hd2_Do','cx_tk_nk_A','cx_tk_nk_mat','cx_tk_nk_t','cx_tk_nk_L','cx_tk_mh_A','cx_tk_mh_mat','cx_tk_mh_t','cx_tk_mh_L','cx_tk_mh_std','cx_tk_mh_C'] : []);
+  const m = K.filter(k => !got[k]); if(m.length) W.push(`いつもの図面なら読める値を、この図面からは読めませんでした：${m.map(k => { const b = CUR[k]; return `${DXF_LAB[k] || k}${blank(b) ? '（空欄）' : `（いまは「${b}」）`}`; }).join('、')}。図面を見て、「3 数値確認」で確かめてください。`);
+  // 管の全長（m）と伝熱面積（m2）は図面に書いてある。読んだ管の外径・いちばん長い管の長さと照らし合わせる
+  { const T = items.filter(e => e.t && e.type !== 'DIMENSION').map(e => nk(e.t)), a = T.map(x => x.match(/([\d.]+) ?m ?\( ?([\d.]+) ?(?:m2|m\^?2|㎡)/)).find(Boolean), n = T.map(x => x.match(/(\d+) ?[×xX] ?(\d) ?(?:パス|PASS|P)/i)).find(Boolean), Do = got.cx_co_Do && +got.cx_co_Do.v, L = got.cx_co_L && +got.cx_co_L.v;
+    if(a && Do){ const q = Math.PI * Do / 1000 * +a[1] / +a[2]; if(!(Math.abs(q - 1) < .035 || Math.abs(q - .5) < .02 || Math.abs(q - 1) * +a[2] < .25)) W.push(`図面の管の全長 ${a[1]}m と伝熱面積 ${a[2]}m2 が、読んだ管の外径 φ${Do} と合いません（計算すると ${(Math.PI * Do / 1000 * +a[1]).toFixed(1)}m2）。管の外径を確かめてください。`); }
+    if(a && n && L){ const q = +a[1] * 1000 / (+n[1] * +n[2] / 2) / L; if(q > 1.05 || q < .7) W.push(`図面の管の全長 ${a[1]}m（${n[0]}）から出した管1本の平均の長さ ${Math.round(q * L)}mm と、読んだいちばん長い管の長さ ${L}mm が合いません。コイルの長さを確かめてください。`); } }
+  const has = no => (res.noz || []).some(n => n.no === no), rows = dxfRows(items).filter(r => /^N-/.test(String(r.s[0] || '').replace(/\s/g, ''))), bad = [], seen = new Set();
+  rows.forEach(r => { const s = r.s.map(nk).filter(x => x && !/^[-―ー—\s]+$/.test(x)), j = s.join(' '), n = j.match(/^N-\s*(\d+)(?!\d*A)\b/), no = n ? 'N-' + n[1] : ''; if(no) seen.add(no); if(no ? !has(no) && s.length > (s[0] === 'N-' ? 3 : 2) : s.length > 3) bad.push(j.slice(0, 40)); });
+  if(bad.length) W.push(`ノズル表の「${bad.join('」「')}」の行を読めないので、入れていません。ノズルなら、「3 数値確認」のノズルの表に足してください。`);
+  const bl = [...new Set(items.filter(e => !e.ps && (e.type === 'ATTRIB' || e.type === 'TEXT' || e.type === 'MTEXT') && /^N\s*-\s*\d+$/.test(nk(e.t))).map(e => nk(e.t).replace(/\s/g, '')))].filter(no => !has(no) && !seen.has(no)); if(bl.length) W.push(`図の中の ${bl.join('・')} が、読んだノズル表にありません。図面を見て、「3 数値確認」のノズルの表で確かめてください。`);
+  const pd = [...new Set(items.filter(e => !e.ps && e.type !== 'DIMENSION' && e.t && /^\d{2,3} ?[×xX*✕] ?(t ?\d{1,2}(\.\d)?|\d{1,2}(\.\d)? ?(mm)?|\d{1,2} ?T)$/.test(nk(e.t)) ).map(e => nk(e.t)))]; const p2 = [...new Set(items.filter(e => !e.ps && e.type !== 'DIMENSION' && e.t && /^\d{2,3} ?[*✕] ?\d{1,2} ?t$/i.test(nk(e.t))).map(e => nk(e.t)))]; if(pd.concat(p2).length) W.push(`図中の「${pd.concat(p2).join('」「')}」を読んでいません。強め板なら、「3 数値確認」のノズルの表に入れてください。`);
+}
 function dxfImport(file){
   const miss = [['受検希望日（検査日）', CUR.d_juken], ['種類', CUR.shurui], ['型式', CUR.keishiki]].filter(x => blank(x[1])).map(x => x[0]);
   if(miss.length && !isNi(CUR)){ alert('基本情報に未記入があります：' + miss.join('、') + '\n先に入れてから、DXFを読み込んでください。'); return; }
@@ -4232,6 +4352,11 @@ function dxfImport(file){
     if(Object.keys(res.got).filter(k => k[0] !== '_').length < (isFi(CUR) ? 5 : isNi(CUR) ? 8 : 15) || (!res.noz.length && !isFi(CUR) && !(isNp(CUR) && ((res.info || {}).sock || []).length))) return ng('製作指示図の仕様欄・ノズル表が見つかりません。別の図面ではないか確かめてください。');
     if((!res.info.seiban || /^S123456$/.test(res.info.seiban)) && !String(file.name).normalize('NFKC').replace(/-/g, '').includes(String(CUR.seiban).replace(/-/g, '')) && !confirm(`図面の製造番号を読めませんでした。\nファイル：${file.name}\nこの画面：${CUR.seiban}\nこの案件の図面で合っていますか。`)) return;
     if(res.info.seiban && CUR.seiban && res.info.seiban.replace(/-/g, '') !== String(CUR.seiban).replace(/-/g, '') && !/^S123456$/.test(res.info.seiban) && !confirm(`図面の製造番号は ${res.info.seiban} です。この画面は ${CUR.seiban} です。このまま入れますか。`)) return;
+    if(!isNi(CUR)) try { cxGuard(dxfParse(txt), res); } catch(e){ console.error(e); }
+    // 寸法の数字だけを手で書き換えてあるもの（線の長さと違う数字）。アプリは線の長さで読むので、使った寸法なら知らせる
+    { const used = new Set(), num = s => (String(s ?? '').match(/\d+(?:\.\d+)?/g) || []).forEach(n => used.add(Math.round(+n * 10) / 10)); Object.entries(res.got).forEach(([k, o]) => { if(k[0] !== '_') num(o.v); }); (res.noz || []).forEach(z => num(z.L)); (res.vol || []).forEach(v => num(v.L));
+      const ov = [...new Map(dxfParse(txt).filter(e => e.type === 'DIMENSION' && !e.ps && e.m > 0 && /^\s*(φ|R|r)?\s*\d+(\.\d+)?\s*$/.test(e.t || '')).map(e => [e.t.trim(), Math.round(e.m * 10) / 10]).filter(([t, m]) => Math.abs(parseFloat(t.replace(/^\D+/, '')) - m) > 0.6 && used.has(m) && !used.has(parseFloat(t.replace(/^\D+/, ''))))).entries()];
+      if(ov.length) res.warn.push(`図面の寸法に、数字だけ手で書き換えたものがあります（${ov.slice(0, 6).map(([t, m]) => `図の字は「${t}」、線の長さは ${m}`).join('、')}）。アプリは線の長さで読んでいます。図面の字が正しいときは、値を直してください。`); }
     // 前に図面から入った値で、今回は図面から読めなかったものは、初期の値に戻す（古い値を残さない）
     { const o = (CUR.cx_dxf || {}).val || {}, bl = isNi(CUR) ? (isFi(CUR) ? Object.assign(fiBlank(), {f_V:''}) : isNp(CUR) ? npBlank() : niBlank()) : cxBlank(); Object.keys(o).forEach(k => { if(!res.got[k] && String(CUR[k]) === String(o[k])) CUR[k] = bl[k] ?? ''; }); }
     Object.entries(res.got).forEach(([k, o]) => { if(k[0] !== '_') CUR[k] = o.v; });
@@ -4430,6 +4555,14 @@ function rulesHtml(tbl){
         '<b>容量計算書</b>：角型（平板・浪板）と小判型は、社内のExcelと同じ様式で作る。縦置は作れないので、添付する。横置円筒は付けない（消防検査作業手順 Rev.3）。',
         '<b>日付</b>：申請日は検査の7日前、製造年月日は検査の2日前を仮に入れる。必ず確かめる。',
         '<b>図面</b>：正しい縮尺で、製造番号の入った図面を付ける。2部出す。'])}
+  <h4>6-6. 図面確認の見方と、読み落としの見張り（2026-12-23 追加）</h4>
+  ${li(['<b>まとめて見る</b>：図面の同じ場所にある値を1つの枠にまとめる。オレンジの枠が図面の中の場所、青い字がアプリの読んだ値。合っていれば「全部合っている」、違う値だけ押して直す。「PDFで」の印は、DXFの絵では場所を示せない値。',
+        '<b>1つずつ</b>：読めなかった値と、アプリが迷った値は、枠に入れずに1つずつ聞く。',
+        '<b>いっしょに直る値</b>：胴・鏡・コイルの外径や厚さを直すと、容量計算の表の同じ値も直る。胴の材料を直すと強め板の材料、マンホールの規格か口径を直すとボルトの寸法も直る。手で別の値にしてある欄は変えない。',
+        '<b>見張り（熱交換器・貯湯槽）</b>：いつもの図面なら必ず読める値が読めないとき、ノズル表の行を読めないとき、図の N-○ が表にないとき、強め板らしい字を読めないとき、管の全長・伝熱面積と読んだ管の外径・長さが合わないときに知らせる。',
+        '<b>見張り（蒸気ヘッダー）</b>：胴の長さの寸法の区切りに口径がないとき、どのノズルの長さにも使っていない寸法があるとき、仕様欄の外径と口径が合わないとき、「ブロー」などの口径を読めないときに知らせる。',
+        '<b>見張り（圧力タンク）</b>：ノズル表の行を読めないとき、図の N-○ が表にないとき、仕様欄の内径・長さが図の寸法にないとき、ふた板が計算よりずっと厚いときに知らせる。',
+        '<b>見張り（共通）</b>：図面の寸法が、数字だけ手で書き換えてあるときに知らせる。'])}
   <h4>7. フランジの寸法（10K＝JIS B 2220、16K・20K＝社内「一圧フランジ寸法表 改訂0」）</h4>
   <div class="rl-fls">${fl('10K', JIS10K)}${fl('16K', FL16)}${fl('20K', FL20)}</div>
   <h4>7-2. ノズルネックの厚さ（設計標準 C1105A 取出口溶接詳細図・溶接脚長寸法表 t1、mm）</h4>
@@ -5216,6 +5349,7 @@ function bindStep(){
   const mc = $('#makeCbXlsx'); if(mc) mc.onclick = calcBookDownload;
   hinaLayout(document);
 }
+let DEP0 = null; document.addEventListener('focusin', e => { if(CUR && e.target.dataset && (e.target.dataset.k !== undefined || e.target.dataset.arr !== undefined)) DEP0 = depSnap(); });   // 直す前の値をおぼえる
 document.addEventListener('input', e => {
   const t = e.target;
   if(t.dataset.k !== undefined && CUR){ CUR[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if(!blank(t.value)) t.classList.remove('need'); save(); }
@@ -5238,7 +5372,7 @@ document.addEventListener('change', e => {
   if(CUR && CUR.cx_resp && ((/^cx_/.test(t.dataset.k || '') && !/^cx_(resp|author|checked)$/.test(t.dataset.k)) || /^cx_/.test(t.dataset.arr || '') || t.dataset.ansin)){ CUR.cx_resp = false; const c = $('input[data-k="cx_resp"]'); if(c) c.checked = false; toast('値を変えたので「全数値を確認しました」のチェックを外しました'); }
   if(t.dataset.ansin && CUR){ cxAnswer(t.dataset.ansin, t.value.trim()); return; }
   if(t.dataset.ack && CUR){ (CUR.cx_ack = CUR.cx_ack || {})[t.dataset.ack] = t.checked; save(); const c = $('#cxConfirm'); if(c) c.innerHTML = cxConfirmHtml(); if(document.querySelector('#cfmBg.on')) cfmQRender(); return; }
-  if(t.dataset.k !== undefined && CUR){ CUR[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if(t.dataset.k === 'welder') CUR.welder_auto = false;
+  if(t.dataset.k !== undefined && CUR){ CUR[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if(t.dataset.k === 'welder') CUR.welder_auto = false; if(depSync(DEP0)){ save(); setTimeout(renderStep, 0); } DEP0 = depSnap();
     if(t.dataset.k === 'd_juken' && /^\d{4}-\d\d-\d\d$/.test(t.value) && (blank(CUR.m_seizo) || CUR.m_seizo === CUR.m_seizo_auto)){ CUR.m_seizo = t.value.slice(0, 7); CUR.m_seizo_auto = CUR.m_seizo; renderStep(); }   // 製造年月は受検月。受検希望日を入れたら入る（手で直した値は変えない）
     if(/^cx_co_(S|Ro)$/.test(t.dataset.k)){   // コイルの長さ L ＝ ストレート部×2＋最外Rの半円（システムが計算）
       const S = nf(CUR.cx_co_S), Ro = nf(CUR.cx_co_Ro);
@@ -5256,6 +5390,10 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   { const b = e.target.closest && e.target.closest('[data-ansq]'); if(b && CUR){ cxAnswer(b.dataset.ansq, b.dataset.v); return; } }
+  { const t = e.target.closest ? e.target : null, g = t && t.closest('[data-grpok]'); if(g && CUR){ cfmGroupOk(g.dataset.grpok); return; }
+    const ed = t && t.closest('[data-gedit]'), li = t && t.closest('[data-grp],[data-one]');
+    if(ed && CUR){ CFM.edit = ed.dataset.gedit; const l = ed.closest('[data-grp]'); if(l) CFM.sel = {gid:l.dataset.grp}; cfmSelDraw(); const i = document.querySelector((document.querySelector('#cfmBg.on') ? '#cfmQ ' : '') + `[data-ansin="${CFM.edit}"]`); if(i) i.focus(); return; }
+    if(li && CUR && !t.closest('input,button,label')){ CFM.sel = li.dataset.grp ? {gid:li.dataset.grp} : {id:li.dataset.one}; cfmSelDraw(); return; } }
   const b = e.target.closest('button'); if(!b) return;
   if(b.dataset.open){ openCase(b.dataset.open); return; }
   if(b.dataset.takelist){ takeList(b.dataset.takelist); return; }
