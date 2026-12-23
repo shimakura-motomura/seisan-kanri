@@ -238,7 +238,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月24日 02:28</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月24日 02:45</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -1801,7 +1801,7 @@ function cfmBal(items, noz, warn){ const I = items.filter(e => typeof e.t === 's
 const cfmTbl2 = z => { const g = s => (String(s || '').match(/^SUSF?(\d+)/) || [])[1], a = String(z.nmat || z.mat || ''), f = String(z.fmat || ''), K = +((String(z.std || z.conn || '').match(/(\d+)K/) || [])[1] || 0), ni = isNi(CUR);
   if(g(a) || g(f)){ if(!g(a) || g(a) !== g(f) || /SUSF?\d+L/.test(a) !== /SUSF?\d+L/.test(f)) return false; } else if(/^SGP/.test(a)){ if(f !== 'SS400' || K !== 10) return false; } else if(!/^STPG/.test(a) || (ni && K < 16) || !/^(SS400|S25C|SF440A|SM400)/.test(f)) return false;
   const P = ni ? nf(CUR.ni_P) : nf(z.side === '熱源' ? CUR.cx_P_src : CUR.cx_P_hi); return !!P && (P <= 1 ? K === 10 : K >= 16); };
-const cfmGeo = x => { const X = CUR.cx_dxf || {}, G = X.geo, id = x.id, Z = isNi(CUR) ? CUR.ni_noz || [] : CUR.cx_noz || []; if(/^q_vl_N/.test(id)){ const v = (CUR.cx_vol || []).find(v => v.name === id.slice(5)); return !!(v && v.gl && String(v.L0) === String(v.L)); } if(/^q_tbl_/.test(id)) return id.slice(6).split('_').map(no => Z.find(z => z.no === no)).every(z => z && (z.gk === 1 || z.gk === 3) && (X.gt || {})[z.no] === `${z.A}|${z.std || z.conn}|${z.nmat || z.mat}|${z.fmat}` && String((X.bal || {})[z.no] ?? '') === String(z.A) && cfmTbl2(z)); if(!G) return false; if(id === 'q_np_mpad') return G.mp != null && (G.ok || []).includes('np_mpad') && G.mp === `${CUR.np_mpw}×${CUR.np_mpt}`; { const m = id.match(/^q_ni_pad(\d+)$/), p = m && ((X.ni || {}).pad || [])[+m[1]], a = p ? Z.filter(z => z.A === p.A && !blank(z.pt)) : []; if(m) return a.length > 0 && a.every(z => z.gp && z.gp === `${z.pw}×${z.pt}`); } { const m = id.match(/^q_np_part(.+)$/), z = m && Z.find(z => z.no === m[1]); if(z) return !!((z.gl || z.gk === 3) && String(z.L0 ?? '') === String(z.L)); } const m = id.match(/^q_(?:s_|np_|fi_)?((?:n[ip]|f)_\w+)$/); if(m && (G.ok || []).includes(m[1])) return String((X.val || {})[m[1]]) === String(CUR[m[1]]);
+const cfmGeo = x => { const X = CUR.cx_dxf || {}, G = X.geo, id = x.id, Z = isNi(CUR) ? CUR.ni_noz || [] : CUR.cx_noz || []; if(/^q_vl_N/.test(id)){ const v = (CUR.cx_vol || []).find(v => v.name === id.slice(5)); return !!(v && v.gl && String(v.L0) === String(v.L)); } if(/^q_tbl_/.test(id)) return id.slice(6).split('_').map(no => Z.find(z => z.no === no)).every(z => z && (z.gk === 1 || z.gk === 3) && (X.gt || {})[z.no] === `${z.A}|${z.std || z.conn}|${z.nmat || z.mat}|${z.fmat}` && String((X.bal || {})[z.no] ?? '') === String(z.A) && cfmTbl2(z)); if(!G) return false; if(id === 'q_np_mpad') return G.mp != null && (G.ok || []).includes('np_mpad') && G.mp === `${CUR.np_mpw}×${CUR.np_mpt}`; { const m = id.match(/^q_ni_pad(\d+)$/), p = m && ((X.ni || {}).pad || [])[+m[1]], a = p ? Z.filter(z => z.A === p.A && !blank(z.pt)) : []; if(m) return a.length > 0 && a.every(z => z.gp && z.gp === `${z.pw}×${z.pt}`); } { const m = id.match(/^q_np_part(.+)$/), z = m && Z.find(z => z.no === m[1]); if(z) return !!((z.gl || z.gk === 3) && String(z.L0 ?? '') === String(z.L)); } const m = id.match(/^q_(?:s_|np_|fi_)?((?:n[ip]|f|cx)_\w+)$/); if(m && (G.ok || []).includes(m[1])) return String((X.val || {})[m[1]]) === String(CUR[m[1]]);
   const same = z => String(z.L0 ?? '') === String(z.L); let a = null, k; if((k = id.match(/^q_ni_L(\d+)_([^_]+)_(.*)$/))) return (a = Z.filter(z => z.A === k[1] && z.std === k[2] && String(z.L0 ?? z.L) === k[3])).length > 0 && a.every(z => (z.gk === 1 || z.gk === 3) && same(z));
   if((k = id.match(/^q_ni_P(\d+)_(.*)$/))) return (a = Z.filter(z => z.A === k[1] && String(z.L0 ?? z.L) === k[2])).length > 0 && a.every(z => (z.gl || z.gk === 3) && same(z)); return false; };
 const cfmPad = x => { const m = String(x.q).match(/「(\d+\s*[×xX]\s*[\d.]+\s*t?)」/); return m && /強め板/.test(x.label || '') ? m[1].replace(/\s/g, '') : ''; };
@@ -2798,6 +2798,28 @@ function niTwo(txt, items, res){ const got = res.got, warn = res.warn, info = re
   { const a = sq(v(F ? 'f_hin' : 'ni_hin')).replace(/[\s（(].*$/, ''), b = sq(CUR.hinmei || '').replace(/[\s（(].*$/, ''), z = s => s.replace(/ー|-/g, '').replace(/蒸気/, 'スチーム'); if(a && b && z(a) === z(b)) ok(F ? 'f_hin' : 'ni_hin'); }
   // ガスケット：社内で使う型番と、メーカー名の組が正しい
   { const g = v('ni_gasket').replace(/\s/g, ''); if(/^(T\d{4}(-[A-Z0-9-]+)?（ニチアス）|No\.?\d{4}（(日本)?バルカー）|V\d+.*（(日本)?バルカー）)$/.test(g)) ok('ni_gasket'); } }
+/* 一圧（熱交換器・貯湯槽）。印を付けるだけで、値も知らせも変えない */
+function hxTwo(txt, items, res){ const got = res.got, info = res.info = res.info || {}, I = info.geo = info.geo || {ok:[], ng:0, n:0, t:0}, ok = k => { if(got[k] && !I.ok.includes(k)) I.ok.push(k); }, v = k => got[k] ? String(got[k].v) : '', n = k => nf(v(k));
+  const sq = s => z2h(String(s)).replace(/\s/g, ''), rows = dxfRows(items).map(r => sq(r.s.join(''))), gr = s => (String(s).toUpperCase().match(/SUSF?(\d+L?)/) || [])[1], base = m => String(m || '').toUpperCase().replace(/-.*$/, '');
+  // 圧力 ⇔ 水圧試験圧力（左右それぞれ）
+  [['cx_P_src', 'cx_hyd_src'], ['cx_P_hi', 'cx_hyd_hi']].forEach(([a, b]) => { const p = n(a), q = n(b); if(p && q && [1.3, 1.5].some(x => Math.abs(q - p * x) < .0101)){ ok(a); ok(b); } });
+  // 材料 ⇔ 同じ行の JIS の番号。ステンレスは、別の行にも同じ種類があること。厚さの字がある材料は、厚さも同じ行にあること
+  const J = m => (TWO_JIS.find(x => x[0].test(m)) || [])[1], cnt = m => rows.filter(r => gr(r) && gr(r) === gr(m)).length;
+  [['cx_sh_src_mat', 'cx_sh_src_t', /胴/], ['cx_sh_hi_mat', 'cx_sh_hi_t', /胴/], ['cx_hd_mat', 'cx_hd_t', /鏡/], ['cx_hd2_mat', 'cx_hd2_t', /鏡/], ['cx_ts_mat', '', /管板/], ['cx_tk_nk_mat', 'cx_tk_nk_t', /接続部/]].forEach(([k, tk, re]) => { const m = base(v(k)), j = J(m), th = tk ? n(tk) : 0; if(!m || !j) return;
+    const R = rows.filter(r => re.test(r) && r.toUpperCase().includes(m) && !(new RegExp(m + 'L')).test(r.toUpperCase()) && /JISG\d{4}/.test(r) && (!th || (r.match(/([\d.]+)t/) || [])[1] * 1 === th)); if(R.length && R.every(r => new RegExp('JISG(' + j + ')').test(r)) && (!gr(m) || cnt(m) > R.length)) ok(k); });
+  // 図の線の間隔
+  let M = []; try { M = dxfDraw(txt, true).model; } catch(e){ console.error(e); } const pos = [new Map(), new Map()]; M.forEach(p => { const S = p.k === 'l' ? [[p.x1, p.y1, p.x2, p.y2]] : p.k === 'p' ? p.pts.slice(1).map((q, i) => [p.pts[i][0], p.pts[i][1], q[0], q[1]]) : []; S.forEach(([a, b, c, d]) => { const ax = Math.abs(a - c) < .1 ? 0 : Math.abs(b - d) < .1 ? 1 : -1; if(ax < 0) return; const L = ax ? Math.abs(a - c) : Math.abs(b - d), q = Math.round((ax ? b : a) * 10) / 10; if(L > 100) pos[ax].set(q, 1); }); });
+  const wall = (Do, t) => Do > 0 && t > 0 && pos.some(m => { const A = [...m.keys()].sort((a, b) => a - b), has = x => A.some(a => Math.abs(a - x) < .35); return A.some(a => has(a + Do) && has(a + t) && has(a + Do - t)); });
+  const arcs = items.filter(e => (e.type === 'ARC' || e.type === 'CIRCLE') && !e.ps && e.r > 80), arcT = (t, lo) => t > 0 && arcs.some(a => a.r > lo && a.r < lo * 1.95 && arcs.some(b => Math.hypot(a.x - b.x, a.y - b.y) < 1 && Math.abs(b.r - a.r - t) < .15));
+  [['cx_sh_src_Do', 'cx_sh_src_t'], ['cx_sh_hi_Do', 'cx_sh_hi_t']].forEach(([a, b]) => { if(wall(n(a), n(b))){ ok(a); ok(b); } });
+  if(arcT(n('cx_hd_t'), (n('cx_sh_src_Do') || 1e9) * .6)) ok('cx_hd_t'); if(arcT(n('cx_hd2_t'), (n('cx_sh_hi_Do') || 1e9) * .6)) ok('cx_hd2_t');
+  if(I.ok.includes('cx_sh_src_Do') && PIPE_OD[n('cx_sf_A')] && Math.abs(PIPE_OD[n('cx_sf_A')] - n('cx_sh_src_Do')) < .6) ok('cx_sf_A');
+  // 本体フランジ：熱源側・被加熱側・ふた板・管板の「10K型」は別々のますに書いてある。全部同じなら規格の裏付け。材料は同じ行の JIS の番号
+  { const F = rows.filter(r => /\d+K型/.test(r)), k = F.map(r => r.match(/(\d+)K型/)[1]); if(k.length > 1 && k.every(x => x === k[0]) && v('cx_sf_std') === `JIS${k[0]}K`) ok('cx_sf_std');
+    ['cx_sf_mat_src', 'cx_sf_mat_hi'].forEach(q => { const m = base(v(q)), j = J(m), R = F.filter(r => !/管板|\+/.test(r) && /JISG\d{4}/.test(r)); if(m && j && !gr(m) && R.length > 1 && R.every(r => r.toUpperCase().includes(m) && new RegExp('JISG(' + j + ')').test(r))) ok(q); }); }
+  if(/^C1220T/.test(v('cx_co_mat')) && rows.some(r => /C1220T/.test(r) && /JISH3300/.test(r))) ok('cx_co_mat');
+  // 管：仕様欄の加熱コイル ⇔ 管板の図の穴の注記
+  if(n('cx_co_Do') && n('cx_co_Do') === n('cx_ts_dout')){ ok('cx_co_Do'); ok('cx_ts_dout'); } }
 
 /* ---------- 二圧（蒸気ヘッダー）の図面（DXF）を読む ---------- */
 // 用紙に出ている図の範囲（VIEWPORT の2つ目から）。耐震計算用などの別の図が同じファイルに入っていることがあるため
@@ -4622,6 +4644,7 @@ function dxfImport(file){
     if((!res.info.seiban || /^S123456$/.test(res.info.seiban)) && !String(file.name).normalize('NFKC').replace(/-/g, '').includes(String(CUR.seiban).replace(/-/g, '')) && !confirm(`図面の製造番号を読めませんでした。\nファイル：${file.name}\nこの画面：${CUR.seiban}\nこの案件の図面で合っていますか。`)) return;
     if(res.info.seiban && CUR.seiban && res.info.seiban.replace(/-/g, '') !== String(CUR.seiban).replace(/-/g, '') && !/^S123456$/.test(res.info.seiban) && !confirm(`図面の製造番号は ${res.info.seiban} です。この画面は ${CUR.seiban} です。このまま入れますか。`)) return;
     if(!isNi(CUR)) try { cxGuard(dxfParse(txt), res); if(typeof geoCheckE === 'function') geoCheckE(txt, res.noz, res.warn, res); } catch(e){ console.error(e); }
+    if(!isNi(CUR) && typeof hxTwo === 'function') try { hxTwo(txt, dxfParse(txt), res); } catch(e){ console.error(e); }
     let balA = {}; if(!isNi(CUR) || isNp(CUR)) try { balA = cfmBal(dxfParse(txt), res.noz, res.warn); } catch(e){ console.error(e); }
     if(isNi(CUR) && typeof niTwo === 'function') try { niTwo(txt, dxfParse(txt), res); } catch(e){ console.error(e); }
     if(typeof vocCheck === 'function') try { vocCheck(dxfParse(txt), res.warn); } catch(e){ console.error(e); }
@@ -4644,6 +4667,7 @@ function dxfImport(file){
     if(isTank(CUR)){ if(CUR.circ_src === STD_HEX.circ_src) CUR.circ_src = TK_CIRC; if(blank(CUR.circ_hi) || CUR.circ_hi === '-'){ CUR.circ_hi = '突合せ両側溶接(プラズマ+ティグ溶接)'; CUR.circ_hi_g = 'V形'; } if(blank(CUR.cx_tk_pitch)) CUR.cx_tk_pitch = '三角'; } else if(CUR.circ_src === TK_CIRC){ CUR.circ_src = STD_HEX.circ_src; CUR.circ_hi = STD_HEX.circ_hi; CUR.circ_hi_g = STD_HEX.circ_hi_g; }
     CUR.cx_dxf = {ver:DXF_VER, name:file.name, at:new Date().toLocaleString('ja-JP'), val:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.v])), got:Object.fromEntries(Object.entries(res.got).filter(([k]) => k[0] !== '_').map(([k, o]) => [k, o.why])), pos:Object.fromEntries(Object.entries(res.got).filter(([k, o]) => k[0] !== '_' && o.at).map(([k, o]) => [k, o.at])), warn:res.warn, n:res.noz.length, volWhy:res.got._volWhy ? res.got._volWhy.why : ''}; if(isNi(CUR)) Object.assign(CUR.cx_dxf, {geo:res.info.geo || null, tw:res.info.tw || null, ni:{pad:res.info.pad || [], skip:res.info.skip || [], xray:res.info.xray || ''}});
     CUR.cx_dxf.bal = balA;
+    if(!isNi(CUR) && res.info && res.info.geo) CUR.cx_dxf.geo = res.info.geo;
     CUR.cx_dxf.gt = Object.fromEntries((isNi(CUR) ? CUR.ni_noz || [] : CUR.cx_noz || []).filter(z => z.no).map(z => [z.no, `${z.A}|${z.std || z.conn}|${z.nmat || z.mat}|${z.fmat}`]));
     CUR.cx_checked = false; CUR.cx_resp = false; save(); STEP = 1; renderStep();
     DXF_TXT[CUR.seiban] = txt; openCfm();
