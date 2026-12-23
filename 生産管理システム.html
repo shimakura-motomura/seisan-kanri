@@ -4406,6 +4406,7 @@
     wkReload(); wkLoadSaved();
   }
   const wkMk = ["", "☆", "◎", "消", "■"];
+  const wkMkShow = m => m === "■" || m === "灰" ? "" : m === "消" ? "☆" : m;   // マス目に出す印。消防は中では「消」で持ち(上の「消検」の見出しに使う)、見た目は☆
   const wkSchedMap = t => { const o = {}; String(t || "").split(";").forEach(x => { const i = x.indexOf(":"); if (i > 0) o[x.slice(0, i)] = x.slice(i + 1); }); return o; };
   const wkSchedStr = o => Object.keys(o).filter(k => o[k]).map(k => k + ":" + o[k]).join(";");
   function wkSkSched(r) { if (!wkInWeek(r)) return ""; const m = /[一二小]/.test(r.ku) ? "☆" : r.ku === "外" ? "◎" : r.ku === "消" ? "消" : ""; return m && r.kan ? wkMd(r.kan) + ":" + m : ""; }
@@ -4460,7 +4461,7 @@
     const r = wkState.mine[+td.dataset.i]; if (!r) return;
     const o = wkSchedMap(r.sched);
     if (nx) o[td.dataset.d] = nx; else delete o[td.dataset.d];
-    r.sched = wkSchedStr(o); td.textContent = (nx === "■" || nx === "灰") ? "" : nx; td.classList.toggle("m4", nx === "■"); td.classList.toggle("m5", nx === "灰");
+    r.sched = wkSchedStr(o); td.textContent = wkMkShow(nx); td.classList.toggle("m4", nx === "■"); td.classList.toggle("m5", nx === "灰");
     wkState.dirty = true; document.getElementById("wkSaveMsg").textContent = "（保存していません）";
   }
   function wkMenu(td) {   // マス目をクリックすると出る、印のプルダウン
@@ -4472,7 +4473,7 @@
       document.addEventListener("keydown", e => { if (e.key === "Escape") m.style.display = "none"; });
     }
     m._td = td;
-    m.innerHTML = [["☆", "☆ 受検"], ["◎", "◎ 適用外完成"], ["消", "消 消防"], ["灰", "▒ 塗装期間(灰色)"], ["■", "■ 完成(黒)"], ["", "空にする"]].map(x => '<button type="button" data-m="' + x[0] + '">' + x[1] + "</button>").join("");
+    m.innerHTML = [["☆", "☆ 受検"], ["◎", "◎ 適用外完成"], ["消", "☆ 消防"], ["灰", "▒ 塗装期間(灰色)"], ["■", "■ 完成(黒)"], ["", "空にする"]].map(x => '<button type="button" data-m="' + x[0] + '">' + x[1] + "</button>").join("");
     const rc = td.getBoundingClientRect();
     m.style.display = "block"; m.style.left = Math.min(rc.left, window.innerWidth - 140) + "px"; m.style.top = Math.min(rc.bottom + 2, window.innerHeight - m.offsetHeight - 4) + "px";
   }
@@ -4553,7 +4554,7 @@
       const o = wkSchedMap(sched); let h = "", i = 0;
       const sp = subSpan(o);
       if (sub && sp >= 3) { h += "<td class='g sub' colspan='" + sp + "' style='font-size:" + fit(sub, GW * sp, 8) + "pt'>" + e(sub) + "</td>"; i = sp; }
-      for (; i < days.length; i++) { const m = o[wkMd(days[i])] || ""; h += "<td class='g" + (m === "■" ? " blk" : m === "灰" ? " gry" : "") + "'>" + (m === "■" || m === "灰" ? "" : m) + "</td>"; }
+      for (; i < days.length; i++) { const m = o[wkMd(days[i])] || ""; h += "<td class='g" + (m === "■" ? " blk" : m === "灰" ? " gry" : "") + "'>" + wkMkShow(m) + "</td>"; }
       return h;
     };
     let n = 0;
@@ -4690,7 +4691,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     document.getElementById("wkCg").innerHTML = W.concat(days.map(() => GW), [180]).map(w => '<col style="width:' + w + 'px">').join("");
     document.getElementById("wkTr").style.minWidth = (W.reduce((a, b) => a + b, 0) + GW * 19 + 180) + "px";
     document.getElementById("wkThead").innerHTML = "<tr><th></th><th>№</th><th>製造番号</th><th>納期</th><th>工事名</th><th>品名</th><th>寸法</th><th>適用法</th>" + days.map(d => '<th class="g' + (wkIsHol(d) ? " h" : "") + (wkMd(d) === kdk ? " k" : "") + '" title="' + wkMdw(d) + '"><span class="mo">' + (d.getDate() === 1 || d === days[0] ? (d.getMonth() + 1) + "月" : "&nbsp;") + "</span>" + d.getDate() + "</th>").join("") + "<th>備考</th></tr>" + '<tr class="vl"><th colspan="8"></th>' + days.map((d, i) => '<th class="g">' + (i === 9 ? "受<br>検" : i === 8 ? "消<br>検" : "") + "</th>").join("") + "<th></th></tr>";
-    const gcells = (sched, i) => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return '<td class="g' + (wkIsHol(d) ? " h" : "") + (k === kdk ? " k" : "") + (m === "■" ? " m4" : m === "灰" ? " m5" : "") + '"' + (i == null ? "" : ' data-i="' + i + '" data-d="' + k + '"') + ">" + (m === "■" || m === "灰" ? "" : m) + "</td>"; }).join(""); };
+    const gcells = (sched, i) => { const o = wkSchedMap(sched); return days.map(d => { const k = wkMd(d), m = o[k] || ""; return '<td class="g' + (wkIsHol(d) ? " h" : "") + (k === kdk ? " k" : "") + (m === "■" ? " m4" : m === "灰" ? " m5" : "") + '"' + (i == null ? "" : ' data-i="' + i + '" data-d="' + k + '"') + ">" + wkMkShow(m) + "</td>"; }).join(""); };
     const ro = v => '<span class="wk-ro" title="' + hkEsc(v) + '">' + hkEsc(v) + "</span>";
     const valid = new Set(sk.map((_, i) => "s" + i).concat(wkState.mine.map((_, i) => "m" + i)));
     [...wkState.rsel].forEach(k => { if (!valid.has(k)) wkState.rsel.delete(k); });
@@ -8417,7 +8418,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月22日 16:01";
+  const APP_REV = "2026年12月23日 09:03";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
