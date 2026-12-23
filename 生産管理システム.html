@@ -2320,16 +2320,61 @@
 
   // 出荷日を入れた行は、画面を開き直すまで一覧に残す(入力ミスにその場で気づけるように)
   const ich2KeepMake = new Set(), ich2KeepBuy = new Set();
+  // 新しく登録した製品を、開いてある画面にも載せる(Ctrl+F5 をしなくてよいように)。
+  // 一覧は「まだ無い製造番号の行」だけを足す。もとからある行には触らないので、入力や選択はそのまま残る
+  const navStale = { tosou: false, koutei: false };
+  let ich2PullBusy = false, ich2PullAgain = false;
+  async function ich2PullNew(tries) {
+    if (ich2PullBusy) { ich2PullAgain = true; return; }
+    ich2PullBusy = true;
+    let later = false;
+    const busy0 = bgN > 0;
+    try {
+      const [rows] = await ich2FetchSheetsRanges(["製作手配一覧"]);
+      const H = (rows[0] || []).map(h => String(h).trim() === "受・完" ? "検完" : h), iNo = H.indexOf("製造番号"), iG = H.indexOf("現場名");
+      const live = rows.slice(1).filter(r => r[0] && r[iG]);
+      if (initialized.ichiran) {
+        const all = ich2ArchMode ? ich2LiveAll : ich2All, head = ich2ArchMode ? ich2LiveHeader : ich2Header;
+        const ae = document.activeElement, typing = !!(ae && ae.closest && ae.closest("#ich2Tbody") && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== "checkbox");
+        if (!head || !head.length || typing || busy0 || bgN > 0) later = true;   // 最初の読み込み中・表の中を入力中・裏で保存や削除の途中なら、少し待ってから(消した行が戻らないように)
+        else {
+          const have = new Set(all.map(r => String(r[iNo] || "").trim())), add = live.filter(r => !have.has(String(r[iNo]).trim()));
+          if (add.length) {
+            all.push(...add);
+            if (H.length > head.length) { if (ich2ArchMode) ich2LiveHeader = H; else ich2Header = H; }
+            if (!ich2ArchMode) ich2RenderAll();
+          }
+        }
+      }
+      if (initialized.tosou) {
+        const c = n => H.indexOf(n), g = (r, i) => i === -1 ? "" : r[i] || "";
+        live.forEach(r => { const no = r[iNo]; if (!tsProductMap[no]) tsProductMap[no] = { genbaMei: g(r, iG), hinmei: g(r, c("品名")), sunpou: g(r, c("寸法")), zumen: g(r, c("図")), juken: g(r, c("検完")), ku: g(r, c("区")), seisaku: g(r, c("製")), biko: String(g(r, c("備考"))).trim() }; });
+      }
+    } catch (e) { console.error("一覧の読み足しに失敗", e); later = true; }
+    ich2PullBusy = false;
+    if (ich2PullAgain) { ich2PullAgain = false; return ich2PullNew(tries); }
+    if (later && (tries || 0) < 10) setTimeout(() => ich2PullNew((tries || 0) + 1), 3000);
+  }
+  function skAfterRegister() {   // 製作手配の登録が終わったとき
+    navStale.tosou = !!initialized.tosou; navStale.koutei = !!initialized.koutei;
+    ich2PullNew();
+    const on = id => document.getElementById("screen-" + id).classList.contains("active");
+    if (on("koutei") && document.getElementById("ktOverlay").hidden) { navStale.koutei = false; ktLoad(); }
+    if (on("wkhyo") && initialized.wkhyo) wkReload();
+  }
   function nav(screen) {
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     document.getElementById("screen-" + screen).classList.add("active");
     if (screen === "tosou" && !initialized.tosou) { initTosou(); initialized.tosou = true; }
+    else if (screen === "tosou" && navStale.tosou) { navStale.tosou = false; tsRender(); }   // 新しい登録があったあとは読み直す
     else if (screen === "tosou" && typeof tsApply === "function") {   // 塗装に戻ってきたとき、納品を入れた行を「未完」から外す(再読み込みはしない)
       [TSP.main, TSP.sub].forEach(p => { if (p.all && p.all.length && p.tabKey && p.tabKey !== TS_SCHEDULE_KEY && p.tabKey !== TS_PAINT_KEY) tsApply(p); });
     }
     if (screen === "shukka" && !initialized.shukka) { initShukka(); initialized.shukka = true; }
     if (screen === "renraku" && !initialized.renraku) { initRenraku(); initialized.renraku = true; }
     if (screen === "koutei" && !initialized.koutei) { initKoutei(); initialized.koutei = true; }
+    else if (screen === "koutei" && navStale.koutei) { navStale.koutei = false; ktLoad(); }
+    if (screen === "ichiran" && initialized.ichiran) ich2PullNew();   // 別のタブや別のパソコンで登録した分も、一覧に戻ったときに載せる
     if (screen === "wkhyo") { if (!initialized.wkhyo) { initialized.wkhyo = true; wkInit(); } else wkReload(); }
     if (screen === "ichiran" && !initialized.ichiran) { initIchiran(); initialized.ichiran = true; }
     else if (screen === "ichiran" && ich2ArchMode) { ich2SetArch(false); }   // 出荷済み表示は、別の画面から戻ってきたら通常表示に戻す
@@ -4131,6 +4176,7 @@
         if (r.ng) { alert(r.ng + "行が塗装画面に登録できませんでした。少し待って、もう一度押してください。"); skRenderHome(); return; }
         skTsFailed = [];
       }
+      skAfterRegister();
       skBg.msgs = ["登録し直しました(一覧 " + prodOk + "件・塗装 " + r.ok + "行" + (r.skipped ? "、すでに入っていた " + r.skipped + "行はそのまま" : "") + ")"
         + (skProdFailed.length ? " ※まだ一覧に入らないもの:" + skProdFailed.map(f => f.payload.seizouBangou).join("、") : "")];
       skBg.err = !!skProdFailed.length;
@@ -5073,6 +5119,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     if (tosouFail) msg += " ※塗装画面への登録に失敗したものが " + tosouFail + "件あります。";
     if (failNums.length || tosouFail) skBg.err = true;
     skBg.msgs.push(msg);
+    if (regNums.length) skAfterRegister();
   }
 
 
@@ -8418,7 +8465,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月23日 09:03";
+  const APP_REV = "2026年12月23日 10:16";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
