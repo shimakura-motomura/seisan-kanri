@@ -238,7 +238,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月24日 06:13</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月24日 06:53</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -1792,6 +1792,9 @@ const cfmVal = x => { if(x.choices){ const c = x.choices.find(c => String(c[0]) 
 const cfmLab = x => { const m = x.id.match(/^q_vl_(N-\d+)$/), z = m && (CUR.cx_noz || []).find(z => z.no === m[1]); if(z && z.A) return `${m[1]}（${z.A}A）`; return String(x.label || '').replace(/（ハブを含む全体）/, '').replace(/^本体フランジの材料（(.+)）$/, 'フランジ材料 $1').replace(/^本体フランジ（(.+)）の厚さ$/, 'フランジ厚さ $1').replace(/（明細書）/, '').replace(x.id === 'q_pad_mh' ? /^$/ : /^マンホールの(?=筒|長さ|ふた|強め)/, '').replace(/^長さ（胴からふた板の面まで）/, '長さ').replace(/^強め板 (?=N|\d)/, ''); };
 const cfmTblAt = (x, P) => { const T = P.filter(p => p.k === 't'), nm = s => z2h(String(s)).replace(/\s/g, ''), out = []; x.id.slice(6).split('_').forEach(no => { const n = no.slice(2); T.filter(p => /^N-$/.test(nm(p.t))).forEach(h => { const r = T.filter(q => q !== h && Math.abs(q.y - h.y) < 1.6 && q.x > h.x).sort((a, b) => a.x - b.x); if(r[0] && nm(r[0].t) === n){ r.filter(q => /^\d+A$|^(SUS|STPG|STGP|SGP|SS\d)|ソケット|KF/.test(nm(q.t))).forEach(c => out.push(c)); } }); }); return out; };
 // 図の線を測っても同じだった値か（geoCheckH・geoCheckP の結果）。画面で直したあとの値には付けない
+// 仕様欄の「適用法規」と、これから作る申請書の種類が合うか
+function lawCheck(items, warn){ if(isNi(CUR) && isFi(CUR)) return; const s = e => z2h(String(e.t)).replace(/\s/g, ''), h = items.find(e => e.type !== 'DIMENSION' && e.t && s(e) === '適用法規'); if(!h) return;
+  const v = items.filter(e => e !== h && e.type !== 'DIMENSION' && e.t && e.ps === h.ps && Math.abs(e.y - h.y) < 1.2 && e.x > h.x && e.x - h.x < 80).map(s).join(' '), want = isNi(CUR) ? /第[二2]種/ : /第[一1]種/; if(v && !want.test(v)) warn.push(`仕様欄の適用法規が「${v}」です。${isNi(CUR) ? '第二種' : '第一種'}圧力容器の申請書でよいか確かめてください。`); }
 // 図の中の番号札（丸の中の「N-1」と、その下の「100A」）の口径。ノズル表と違えば知らせる
 function cfmBal(items, noz, warn){ const I = items.filter(e => typeof e.t === 'string').map(e => ({x:e.x, y:e.y, h:e.h || 75, s:z2h(e.t).replace(/%%[uo]/gi, '').replace(/\s/g, '')})), A = I.filter(e => /^\d+A$/.test(e.s)), o = {}, out = {};
   I.filter(e => /^N-\d+$/.test(e.s)).forEach(e => { const c = A.map(a => ({a, dx:Math.abs(a.x - e.x), dy:e.y - a.y})).filter(q => q.dx < 3.2 * e.h && q.dy > 0 && q.dy < 2.6 * e.h).sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))[0]; if(c) (o[e.s] = o[e.s] || new Set()).add(parseInt(c.a.s)); });
@@ -1862,7 +1865,7 @@ function dxfDraw(txt, noDim){
     }
     if(!sec && c === '2'){ sec = v.trim(); continue; }
     if(blk && blk.hdr){ if(c === '2') blk.name = v.trim(); else if(c === '10') blk.x = +v; else if(c === '20') blk.y = +v; continue; }
-    if(!cur) continue;
+    if(!cur || cur.emb) continue; if(c === '101'){ cur.emb = 1; continue; }
     const n = +v;
     switch(c){
       case '10': if(cur.type === 'LWPOLYLINE' || cur.type === 'LEADER') cur.pts.push([n, 0]); else cur.x = n; break;
@@ -2631,7 +2634,7 @@ const XL = (() => {
   return {make, parse};
 })();
 
-const VOC = {"H":"102blz4 10y899f 11lje38 11wt80w 12fafmw 12tjrk9 12ybg3o 141p97m 14kcmpc 14vb15 159g101 15j9w91 15rrav5 1730bxw 17p9e6w 18d7x4x 18yt2gr 1alww1c 1bhrlk0 1cs1dnt 1e7w4jj 1edn5ie 1ehg2hs 1gvrfx1 1hm54l2 1hqokqk 1ioviin 1itbclx 1jqf6vy 1ksarpq 1l4meg3 1m6kxmr 1nd8p7k 1nypjoc 1onybsw 1qbryoq 1rbg7kc 1rwfa5w 1s7g7j3 1uu61cw 1ykzwt3 3gdlv6 3ueapy 40jk01 4ey9l0 5m602k 600q35 61t7bf 6gmtnf 8r5l40 9bq9e9 bbtvks c5xea0 dnr4xk e12z4m e6m1k7 fr7a21 hoom3e iu4izs k1sc9j kdj72q kjy4mr l0zq8i m1ppaj n5k6h2 nb2fcd nh73ka nihqln njnkjg o0gky9 o9b6p ofjye8 ofz2t5 ohqzq0 p56v7d qwqfel rij5ws s2u3uf sgyutt tbnhhb tit0n2 w84m2y wri73l wzfkzk xdsd8r","P":"102blz4 10y899f 12n32yv 12n47sa 12tjrk9 12vprze 12xig1p 13k1apf 13zy5y4 15rrav5 17p9e6w 17s2fkf 1a9dwh8 1anr0nr 1aoqk33 1arl5e6 1bhrlk0 1bkc2za 1ce5jy4 1cuf7ef 1dcqa0r 1ef86ei 1gujl63 1itbclx 1j6ogg9 1jxeqkr 1ksarpq 1l4meg3 1mv7gw8 1o1f01c 1o4k0ih 1onybsw 1prdsdw 1r699ud 1si07nk 1x9eq82 1xdbf4c 267jb7 2rt57k 31wk5n 38jwmt 3ueapy 4ey9l0 6ey83a 7bvrkk 8r5l40 9bq9e9 9vkd3p b7p5ir ca8101 dz1cbp e12z4m far236 fr7a21 gm39qm goo62b hgi1jy i4chbm ja2uiv k2lqvs l0zq8i m1ppaj n5ccmj nihqln o9b6p ocxfm8 ofjye8 ofz2t5 p56v7d qs7g02 qwqfel rij5ws tit0n2 uigly3 vqinpl wd54ey wzfkzk xmwjq1 zf1bhx","F":"10y899f 10zkap0 12xig1p 14fp0gx 16634xs 16f8jvu 16ubvv0 17b6um8 17p9e6w 18l8gps 18yt2gr 1bhrlk0 1bxopxz 1ce5jy4 1dxujd8 1ihq3hx 1jixll4 1jt6s4z 1jxeqkr 1jy4bhp 1ksarpq 1l4meg3 1mv7gw8 1obnibr 1rbg7kc 1rek27f 1si3b3g 1tz7p9s 1urr1g7 1v7ua6l 1y9ol0k 2rt57k 3kt9sg 3ueapy 4tdtsc 68brxx 6a04me 75l2oc 7zl6p1 8r5l40 b7p5ir dqb59g du3pcd far236 fr7a21 i4chbm l0zq8i l945o7 laeoiz m1ppaj n5ccmj o9b6p ocdr7i ofz2t5 om4a6 p56v7d pwjqw2 qartgq qfdvc1 qwqfel rk6hi0 t3nc1f ti5dmb ur8rwr w8j0jj wd54ey wzfkzk x8ecp8","S":"102blz4 10r12p2 10y899f 128z4bo 12hii7r 12q0w08 12vprze 12xig1p 13hm6ru 14q71lu 159g101 15e5sq8 16s0r5f 17p9e6w 18ofq6p 19ag9i5 19iy5rq 19zonwy 1anr0nr 1arl5e6 1bhrlk0 1bm2rjk 1bvattj 1byaw4i 1c68izo 1ce5jy4 1cuf7ef 1cxx8of 1dgoeca 1dh3rzx 1ef86ei 1en1fhj 1foswcp 1hibl42 1hn0eui 1jee0d1 1jxeqkr 1ksarpq 1kvxskl 1l4meg3 1lfzv9c 1lo003v 1mv7gw8 1o1f01c 1om1b8s 1omb0jt 1phfxyq 1pw1s32 1quqfzu 1r699ud 1si07nk 1sw4m8z 1syi0w6 1ucnb09 1urr1g7 1vihovp 1w0dfcz 1w2zikk 1wftdys 1x9eq82 1xh4cue 1y1k5vx 1ys3uqk 1yt40ea 1ytfcg8 2rt57k 31wk5n 3gdlv6 3ueapy 49ilvn 5b1qsj 64hgtp 6ey83a 7464z1 74r4ze 7741a2 7kuz8y 803r9u 8r5l40 92vypk 9q52yx atoj2a b7p5ir br33s3 ca8101 cbzpsy cf2ri2 ckzrnv clwgl0 e0hhx1 e6m1k7 f8iytn far236 fr7a21 fuwft7 hukier i4chbm im8nk7 ja2uiv jhfgjy jmxtdy l0zq8i lyxy9n m1ppaj mkiae9 n5ccmj nniswm nzaw47 o0gky9 o9b6p ofz2t5 qee4mj qs7g02 qwqfel rvusn1 s8o5o0 v5go2x vilyrk wckp6d wd54ey wzfkzk x8ecp8 xmrrlz xynk8y yc9v0f yty4qx yxsewy z5bwxy zv73xx","E":"102blz4 10r12p2 12tjrk9 12xig1p 181w5lq 18lhv9a 1ao388u 1arl5e6 1bhrlk0 1c68izo 1f1lm93 1ge2im2 1j6ogg9 1lo003v 1o1f01c 1o4k0ih 1orwdmq 1tes88n 1urr1g7 1xz040j 3gdlv6 3jyvrf 5g6uud 63uygb 8foxsv 8r5l40 agkt9k at33yo br33s3 cq3qd0 e0hhx1 fr7a21 gchipd h0xa3l i4chbm j13sh6 lyxy9n o9b6p ofz2t5 onn40w pwjqw2 q1ukzo qhdx4k rij5ws rvusn1 s8o5o0 uguxwn v5b603 wzfkzk zepwpq"};
+const VOC = {"H":"102blz4 10y899f 11lje38 11wt80w 12fafmw 12tjrk9 12ybg3o 141p97m 14kcmpc 14vb15 159g101 15j9w91 15rrav5 1730bxw 17p9e6w 18d7x4x 18yt2gr 1alww1c 1bhrlk0 1cs1dnt 1e7w4jj 1edn5ie 1ehg2hs 1gvrfx1 1hm54l2 1hqokqk 1ioviin 1itbclx 1jqf6vy 1ksarpq 1l4meg3 1m6kxmr 1nd8p7k 1nypjoc 1onybsw 1qbryoq 1rbg7kc 1rwfa5w 1s7g7j3 1uu61cw 1ykzwt3 3gdlv6 3ueapy 40jk01 4ey9l0 5m602k 600q35 61t7bf 6gmtnf 8r5l40 9bq9e9 bbtvks c5xea0 dnr4xk e12z4m e6m1k7 fr7a21 hoom3e iu4izs k1sc9j kdj72q kjy4mr l0zq8i m1ppaj n5k6h2 nb2fcd nh73ka nihqln njnkjg o0gky9 o9b6p ofjye8 ofz2t5 ohqzq0 p56v7d qwqfel rij5ws s2u3uf sgyutt tbnhhb tit0n2 w84m2y wri73l wzfkzk xdsd8r","P":"102blz4 10y899f 12n32yv 12n47sa 12tjrk9 12vprze 12xig1p 13k1apf 13zy5y4 15rrav5 17p9e6w 17s2fkf 1a9dwh8 1anr0nr 1aoqk33 1arl5e6 1bhrlk0 1bkc2za 1ce5jy4 1cuf7ef 1dcqa0r 1ef86ei 1gujl63 1itbclx 1j6ogg9 1jxeqkr 1ksarpq 1l4meg3 1mv7gw8 1o1f01c 1o4k0ih 1onybsw 1prdsdw 1r699ud 1si07nk 1x9eq82 1xdbf4c 267jb7 2rt57k 31wk5n 38jwmt 3ueapy 4ey9l0 6ey83a 7bvrkk 8r5l40 9bq9e9 9vkd3p b7p5ir ca8101 dz1cbp e12z4m far236 fr7a21 gm39qm goo62b hgi1jy i4chbm ja2uiv k2lqvs l0zq8i m1ppaj n5ccmj nihqln o9b6p ocxfm8 ofjye8 ofz2t5 p56v7d qs7g02 qwqfel rij5ws tit0n2 uigly3 vqinpl wd54ey wzfkzk xmwjq1 zf1bhx","F":"10y899f 10zkap0 12xig1p 14fp0gx 16634xs 16c4x81 16f8jvu 16ubvv0 17b6um8 17p9e6w 18l8gps 18yt2gr 1bhrlk0 1bxopxz 1ce5jy4 1dxujd8 1ihq3hx 1jixll4 1jt6s4z 1jxeqkr 1jy4bhp 1ksarpq 1l4meg3 1mv7gw8 1obnibr 1rbg7kc 1rek27f 1si3b3g 1tz7p9s 1urr1g7 1v7ua6l 1y9ol0k 2rt57k 3kt9sg 3ueapy 4tdtsc 68brxx 6a04me 75l2oc 7zl6p1 8r5l40 b7p5ir dqb59g du3pcd far236 fr7a21 i4chbm l0zq8i l945o7 laeoiz m1ppaj n5ccmj o9b6p ocdr7i ofz2t5 om4a6 p56v7d pwjqw2 qartgq qfdvc1 qwqfel rk6hi0 rwmqij t3nc1f ti5dmb ur8rwr w8j0jj wd54ey wzfkzk x8ecp8","S":"102blz4 10r12p2 10y899f 128z4bo 12hii7r 12q0w08 12vprze 12xig1p 13hm6ru 14q71lu 159g101 15e5sq8 16s0r5f 17p9e6w 18ofq6p 19ag9i5 19iy5rq 19zonwy 1a3d18q 1anr0nr 1arl5e6 1bhrlk0 1bm2rjk 1bvattj 1byaw4i 1c68izo 1ce5jy4 1cuf7ef 1cxx8of 1dgoeca 1dh3rzx 1ef86ei 1en1fhj 1foswcp 1hibl42 1hn0eui 1jee0d1 1jxeqkr 1ksarpq 1kvxskl 1l4meg3 1lfzv9c 1lo003v 1mv7gw8 1o1f01c 1om1b8s 1omb0jt 1phfxyq 1pw1s32 1quqfzu 1r699ud 1si07nk 1sw4m8z 1syi0w6 1ucnb09 1urr1g7 1vihovp 1w0dfcz 1w2zikk 1wftdys 1x9eq82 1xh4cue 1y1k5vx 1ys3uqk 1yt40ea 1ytfcg8 2rt57k 31wk5n 3gdlv6 3ueapy 49ilvn 5b1qsj 64hgtp 6ey83a 7464z1 74r4ze 7741a2 7kuz8y 803r9u 8r5l40 92vypk 9q52yx atoj2a b7p5ir br33s3 ca8101 cbzpsy cf2ri2 ckzrnv clwgl0 e0hhx1 e6m1k7 f8iytn far236 fr7a21 fuwft7 hukier i4chbm im8nk7 ja2uiv jhfgjy jmxtdy l0zq8i lyxy9n m1ppaj mkiae9 n5ccmj nniswm nzaw47 o0gky9 o9b6p ofz2t5 qee4mj qs7g02 rvusn1 s8o5o0 v5go2x vilyrk wckp6d wd54ey wzfkzk x8ecp8 xmrrlz xynk8y yc9v0f yty4qx yxsewy z5bwxy zv73xx","E":"102blz4 10r12p2 12tjrk9 12xig1p 181w5lq 18lhv9a 1ao388u 1arl5e6 1bhrlk0 1c68izo 1f1lm93 1ge2im2 1j6ogg9 1lo003v 1o1f01c 1o4k0ih 1orwdmq 1tes88n 1urr1g7 1xz040j 3gdlv6 3jyvrf 5g6uud 63uygb 8foxsv 8r5l40 agkt9k at33yo br33s3 cq3qd0 e0hhx1 fr7a21 gchipd h0xa3l i4chbm j13sh6 lyxy9n o9b6p ofz2t5 onn40w pwjqw2 q1ukzo qhdx4k rij5ws rvusn1 s8o5o0 uguxwn v5b603 wzfkzk zepwpq"};
 
 /* ---------- 2つ目の読み方：文字と寸法を使わず、図の線を直接測る（2026-12-24 追加） ----------
    図面は 1mm＝1mm で描かれているので、管は「外径だけ離れた平行な2本の線」、フランジは「決まった幅の線が2本（厚さの分だけ離れる）」で見つかる。
@@ -3884,26 +3887,31 @@ function dxfParse(txt){
   let i = 0, inEnt = false, cur = null; const noPlot = new Set(); // 印刷しない画層（LAYER の 290＝0、非表示・フリーズ）の文字は読まない
   // 別のレイアウト（ブロック *Paper_Space1 など）の図形は読まない。表が重ねて入っていることがある（E37004：仕様欄が3組あって行がまざった）
   let blk = null, blkHdr = false, skipBlk = false, insOn = false, ins = null; // ins＝直前の INSERT の位置（風船の円の中心）
+  // 部品（ブロック）：中の図形は、貼った場所に動かして読む。どこにも貼っていない部品は読まない（S36277・S34878。2026-12-24 ezdxf と全図面をくらべて直した）
+  const base = {}, IN = []; let cin = null;
   const flush = () => { if(cur && skipBlk) cur = null; if(cur && (cur.t != null || cur.att != null || cur.type === 'DIMENSION' || ((cur.type === 'CIRCLE' || cur.type === 'ARC') && cur.r) || (cur.type === 'LEADER' && cur.pts.length > 1) || cur.type === 'LINE')){ out.push(cur); } cur = null; };
   while(i < L.length - 1){
     const code = L[i].trim(), val = L[i+1]; i += 2;
     if(code === '0'){
       flush();
-      blkHdr = false; insOn = val.trim() === 'INSERT'; if(insOn) ins = [0, 0];
+      blkHdr = false; insOn = val.trim() === 'INSERT'; if(insOn){ ins = [0, 0]; cin = {n:'', x:0, y:0, sx:1, sy:1, r:0, layer:'0', bk:blk, ps:false, skip:skipBlk}; IN.push(cin); }
       if(val.trim() === 'BLOCK'){ blkHdr = true; continue; }
       if(val.trim() === 'ENDBLK'){ blk = null; skipBlk = false; continue; }
       if(val === 'SECTION' || val === 'ENDSEC'){ inEnt = false; blk = null; skipBlk = false; }
-      if(['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(val.trim())) { cur = {type:val.trim(), t:null, x:0, y:0, ps:false, m:null}; if(cur.type === 'ATTRIB') cur.ins = ins; }
+      if(['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(val.trim())) { cur = {type:val.trim(), t:null, x:0, y:0, ps:false, m:null}; if(cur.type === 'ATTRIB'){ cur.ins = ins; cur.inl = cin ? cin.layer : '0'; } }
       else if(val.trim() === 'CIRCLE') cur = {type:'CIRCLE', t:null, x:0, y:0, ps:false, r:0};
       else if(val.trim() === 'ARC') cur = {type:'ARC', t:null, x:0, y:0, ps:false, r:0}; // 側面図の胴を円弧で描いた図面（E37588）
       else if(val.trim() === 'LEADER') cur = {type:'LEADER', t:null, pts:[], ps:false};
       else if(val.trim() === 'LINE') cur = {type:'LINE', t:null, x:0, y:0, x2:0, y2:0, ps:false}; // 管板の図のピッチの線（管穴を見分ける）
       else if(val.trim() === 'LAYER') cur = {type:'LAYER', name:null, plot:true, hide:false};
+      if(cur && blk) cur.bk = blk;
       continue;
     }
-    if(blkHdr && code === '2'){ blk = val.trim(); skipBlk = /^\*PAPER_SPACE\d+$/i.test(blk); continue; }
-    if(insOn && !cur){ if(code === '10') ins[0] = +val; else if(code === '20') ins[1] = +val; }
-    if(!cur) continue;
+    if(blkHdr && code === '2'){ blk = val.trim(); skipBlk = /^\*PAPER_SPACE\d+$/i.test(blk); base[blk] = [0, 0]; continue; }
+    if(blkHdr && blk && (code === '10' || code === '20')){ base[blk][code === '10' ? 0 : 1] = +val; continue; }
+    if(insOn && !cur){ if(code === '10') cin.x = ins[0] = +val; else if(code === '20') cin.y = ins[1] = +val; else if(code === '2') cin.n = val.trim(); else if(code === '8') cin.layer = val.trim(); else if(code === '41') cin.sx = +val; else if(code === '42') cin.sy = +val; else if(code === '50') cin.r = +val; else if(code === '67') cin.ps = val.trim() === '1'; }
+    if(!cur || cur.emb) continue;
+    if(code === '101'){ cur.emb = 1; continue; }   // 文字の後ろに付く付録（段組みの情報）の座標を、本体の位置と読まない（OT36909：容量の字）
     if(code === '8' && cur.type !== 'LAYER') cur.layer = val.trim();
     if(cur.type === 'LAYER'){ if(code === '2') cur.name = val.trim(); else if(code === '290') cur.plot = val.trim() !== '0'; else if(code === '70') cur.hide = cur.hide || (+val & 1) === 1; else if(code === '62') cur.hide = cur.hide || +val < 0;
       if(cur.name && (!cur.plot || cur.hide)) noPlot.add(cur.name); continue; }
@@ -3918,12 +3926,26 @@ function dxfParse(txt){
     else if(code === '11' && cur.type === 'DIMENSION') cur.tx = +val; else if(code === '21' && cur.type === 'DIMENSION') cur.ty = +val;
     else if(cur.type === 'DIMENSION' && /^(13|23|14|24|50)$/.test(code)) cur['d' + code] = +val;
     else if(code === '2' && cur.type === 'ATTRIB') cur.tag = val;
+    else if(code === '2' && cur.type === 'DIMENSION') cur.db = val.trim();
   }
   flush();
-  return out.filter(e => !(e.layer && noPlot.has(e.layer))).map(e => e.type === 'CIRCLE' || e.type === 'ARC' || e.type === 'LEADER' || e.type === 'LINE' ? e : Object.assign(e, {t: e.type === 'DIMENSION' ? (e.t && e.t !== '<>' ? e.t.replace('<>', e.m) : String(e.m)) : dxfPlain(e.t || '')}));
+  // 部品の中の図形を、貼った場所に動かす。画層 0 の図形は、貼った部品の画層に従う
+  const isD = n => /^\*D\d/i.test(n || ''), real = n => !n || /^\*(MODEL_SPACE|PAPER_SPACE)/i.test(n), by = {}; out.forEach(e => { if(!real(e.bk)) (by[e.bk] = by[e.bk] || []).push(e); });
+  const sub = {}; IN.forEach(q => { if(!q.skip && !real(q.bk)) (sub[q.bk] = sub[q.bk] || []).push(q); }); const add = [];
+  const mv = (e, M, ps, ly) => { const p = (x, y) => [M[0] * x + M[1] * y + M[4], M[2] * x + M[3] * y + M[5]], sc = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) || 1, rot = Math.atan2(M[2], M[0]) * 180 / Math.PI, o = Object.assign({}, e, {ps:e.ps || ps, bk:null}); if(o.layer === '0' || o.layer == null) o.layer = o.inl && o.inl !== '0' ? o.inl : ly;
+    if(e.x != null) [o.x, o.y] = p(e.x, e.y); if(e.x2 != null) [o.x2, o.y2] = p(e.x2, e.y2); if(e.tx != null) [o.tx, o.ty] = p(e.tx, e.ty); if(e.ins) o.ins = p(e.ins[0], e.ins[1]); if(e.pts) o.pts = e.pts.map(q => p(q[0], q[1])); if(e.r != null) o.r = e.r * sc; if(e.a1 != null){ o.a1 = e.a1 + rot; o.a2 = e.a2 + rot; }
+    [['d13', 'd23'], ['d14', 'd24']].forEach(([a, b]) => { if(e[a] != null) [o[a], o[b]] = p(e[a], e[b]); }); if(e.type === 'DIMENSION' && rot) o.d50 = (e.d50 || 0) + rot; add.push(o); };
+  const put = (q, M, ps, ly, dep) => { if(dep > 8 || !q.n || real(q.n)) return; const b = base[q.n] || [0, 0], c = Math.cos(q.r * Math.PI / 180), s = Math.sin(q.r * Math.PI / 180), A = [c * q.sx, -s * q.sy, s * q.sx, c * q.sy], ox = q.x - A[0] * b[0] - A[1] * b[1], oy = q.y - A[2] * b[0] - A[3] * b[1], l = q.layer === '0' ? ly : q.layer,
+      N = [M[0] * A[0] + M[1] * A[2], M[0] * A[1] + M[1] * A[3], M[2] * A[0] + M[3] * A[2], M[2] * A[1] + M[3] * A[3], M[0] * ox + M[1] * oy + M[4], M[2] * ox + M[3] * oy + M[5]]; (by[q.n] || []).forEach(e => { mv(e, N, ps, l); if(e.db) (by[e.db] || []).forEach(z => mv(z, N, ps, e.layer === '0' ? l : e.layer)); }); (sub[q.n] || []).forEach(z => put(z, N, ps, l, dep + 1)); };
+  IN.forEach(q => { if(!q.skip && real(q.bk)) put(q, [1, 0, 0, 1, 0, 0], q.ps, q.layer, 0); });
+  // 寸法の字の部品（*D…）は、いま図面にある寸法のものだけ読む（消した寸法の抜けがらが残っている。S36719）
+  const own = {}; out.forEach(e => { if(e.type === 'DIMENSION' && e.db && real(e.bk) && !(noPlot.has(e.layer))) own[e.db] = e; });
+  const ALL = add.concat(out.filter(e => real(e.bk) || (isD(e.bk) && own[e.bk]))); ALL.forEach(e => { if(isD(e.bk) && own[e.bk].ps) e.ps = true; }); ALL.forEach(e => { if(e.inl && e.layer === '0') e.layer = e.inl; delete e.bk; delete e.inl; delete e.emb; });
+  const r4 = m => m == null ? '' : Math.round(m * 1e4) / 1e4;
+  return ALL.filter(e => !(e.layer && noPlot.has(e.layer))).map(e => e.type === 'CIRCLE' || e.type === 'ARC' || e.type === 'LEADER' || e.type === 'LINE' ? e : Object.assign(e, {t: e.type === 'DIMENSION' ? (e.t && e.t !== '<>' ? dxfPlain(e.t.replace('<>', r4(e.m))) : String(e.m)) : dxfPlain(e.t || '')}));
 }
 function dxfPlain(s){
-  return s.replace(/\\P/g, '/').replace(/\\[ACFHQTWLOlo][^;]*;?/g, '').replace(/\\S([^;^]*)[\^#]\s*([^;]*);/g, '$1').replace(/\\p[^;]*;/g, '')
+  return s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\P/g, '/').replace(/\\[LOKlok]/g, '').replace(/\\[ACFHQTWcf][^;]*;?/g, '').replace(/\\S([^;^]*)[\^#]\s*([^;]*);/g, '$1').replace(/\\p[^;]*;/g, '')
           .replace(/[{}]/g, '').replace(/%%[cC]/g, 'φ').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').trim().replace(/^(\d+)[ 　]+A$/, '$1A').replace(/(^|[^A-Za-z])(SS|SM|SB|SUSF?|STPG)\s*-\s*(400|330|490|410|450|480|304|316|444|329|321|347|370)(?!\d)/g, '$1$2$3');
 }
 const z2h = s => String(s || '').replace(/[０-９Ａ-Ｚａ-ｚ．－（）]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[ｍ]/g, 'm').replace(/　/g, ' ');
@@ -4675,6 +4697,7 @@ function dxfImport(file){
     if(res.info.seiban && CUR.seiban && res.info.seiban.replace(/-/g, '') !== String(CUR.seiban).replace(/-/g, '') && !/^S123456$/.test(res.info.seiban) && !confirm(`図面の製造番号は ${res.info.seiban} です。この画面は ${CUR.seiban} です。このまま入れますか。`)) return;
     if(!isNi(CUR)) try { cxGuard(dxfParse(txt), res); if(typeof geoCheckE === 'function') geoCheckE(txt, res.noz, res.warn, res); } catch(e){ console.error(e); }
     if(!isNi(CUR) && typeof hxTwo === 'function') try { hxTwo(txt, dxfParse(txt), res); } catch(e){ console.error(e); }
+    try { lawCheck(dxfParse(txt), res.warn); } catch(e){ console.error(e); }
     let balA = {}; if(!isNi(CUR) || isNp(CUR)) try { balA = cfmBal(dxfParse(txt), res.noz, res.warn); } catch(e){ console.error(e); }
     if(isNi(CUR) && typeof niTwo === 'function') try { niTwo(txt, dxfParse(txt), res); } catch(e){ console.error(e); }
     if(typeof vocCheck === 'function') try { vocCheck(dxfParse(txt), res.warn); } catch(e){ console.error(e); }
@@ -4894,6 +4917,7 @@ function rulesHtml(tbl){
         '<b>見張り（蒸気ヘッダー）</b>：胴の長さの寸法の区切りに口径がないとき、どのノズルの長さにも使っていない寸法があるとき、仕様欄の外径と口径が合わないとき、「ブロー」などの口径を読めないときに知らせる。',
         '<b>見張り（圧力タンク）</b>：ノズル表の行を読めないとき、図の N-○ が表にないとき、仕様欄の内径・長さが図の寸法にないとき、ふた板が計算よりずっと厚いときに知らせる。',
         '<b>見張り（共通）</b>：図面の寸法が、数字だけ手で書き換えてあるときに知らせる。これまでの約800枚の図面にない書き方（圧力・材料・規格・厚さなど）があれば「はじめて見る書き方」と知らせる。',
+        '<b>DXFの読み方（2026-12-24 見直し）</b>：部品（ブロック）の中の図形は、貼った場所に動かして読む。どこにも貼っていない部品、消した寸法の抜けがら、印刷しない画層に貼った番号札は読まない。文字の後ろに付く付録の座標は読まない。読み取り専用の道具（ezdxf）で図面774枚を読み直し、見える字 約16万8千個がそろうことを確かめた。',
         '<b>2通りで確かめる（2026-12-24 追加）</b>：読んだ値を、同じ図面の別の所と照らし合わせる。材料 ⇔ 同じ行の JIS の番号と、別のますに書いた種類、圧力 ⇔ 水圧試験圧力（1.3倍・1.5倍）、口径 ⇔ 図の中の番号札、フランジの規格 ⇔ 線の大きさと圧力、板厚と内径 ⇔ 図の線の間隔、内径と長さ ⇔ 容量、強め板の幅 ⇔ 図の線、外径 ⇔ 図の円の半径、フランジ・管板・ふた板の厚さ ⇔ 詳細図の板の輪郭と並び順、管のピッチ ⇔ 穴と穴の間、本体フランジの座 ⇔ ハブの有無、鏡の形 ⇔ 円弧の半径。合えば「2通りで確認」、合わなければ知らせる。どちらでもない値は印なしで、人が見る。',
         '<b>図の線を測る（2026-12-23 追加）</b>：図面は 1mm＝1mm で描かれているので、文字と寸法を使わずに、線の間かくから管の口径・フランジの大きさ・長さ・ふた板の厚さを測る。文字から読んだ値と同じなら「2通りで確認」の印を付け、違うときは1つずつ聞く。寸法のない長さは、線の値を入れる。ヘッダー222枚・圧力タンク130枚で確かめ、文字と線が食い違った図面は0枚。',
         '<b>圧力タンクの、管の先にソケットが付く口（2026-12-23 決定）</b>：ノズル表の「ノズルネック」に管の材料か「詳細図」があれば計算に入れる（フランジの一覧には書かない）。空なら入れない。会社の計算書6件（P32520・P32563・P32725・P33735・P34536・P35399）がすべてこの決まりどおり。',
