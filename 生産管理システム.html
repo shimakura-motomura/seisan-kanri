@@ -6109,7 +6109,9 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   function odMkHin(o) {
     const b = String(o.get("部位") || "").trim(), h = String(o.get("品名") || "").trim().replace(/熱交換器/, "熱交");
     if (/[（(]/.test(b)) return b;   // 部位がすでに「架（熱交）」の形なら、そのまま
-    return b ? b + "（" + h + "）" : h;
+    const nz = t => t.normalize("NFKC").replace(/\s/g, "");
+    if (b && h && nz(h).startsWith(nz(b))) return h;   // 品名が「脚（ﾍｯﾀﾞ）」「ﾈｰﾑ台」のように部位から始まっているときは、二重にしないで品名だけ
+    return b && h ? b + "（" + h + "）" : b || h;
   }
   const OD_ROWS = 12;
   const od = { src: [] };
@@ -8465,7 +8467,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月23日 10:16";
+  const APP_REV = "2026年12月23日 11:25";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
