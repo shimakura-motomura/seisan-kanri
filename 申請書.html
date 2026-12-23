@@ -236,7 +236,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月23日 12:01</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月23日 12:05</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -518,7 +518,7 @@ function renderList(){
   const L = CASES.filter(c => (MIRROR.all || ((c.kubun === '一圧' || niCan(c)) && !c.shipped) || c.sample) && (!q || (c.seiban + c.koji + c.genba + c.hinmei).toLowerCase().includes(q)));
   const rows = L.slice(0, 300).map(c => {
     const made = S.made[c.seiban], doing = S.cases[c.seiban] && !made;
-    const yet = /ヘッダー|蒸気発生|フラッシュ/.test(String(c.hinmei || '').normalize('NFKC'));   // 一圧のうち、まだ様式がないもの
+    const yet = /ヘッダ|蒸気発生|フラッシュ/.test(String(c.hinmei || '').normalize('NFKC'));   // 一圧のうち、まだ様式がないもの
     const btn = c.kubun === '一圧' && yet ? `<button class="btn small" disabled title="一圧で作れるのは、熱交換器と貯湯槽・ストレージタンクです。蒸気発生器などは、社内のExcelで作ってください">準備中</button>`
       : c.kubun === '一圧' || niCan(c)
       ? `<button class="btn primary small" data-open="${esc(c.seiban)}">申請書作成</button>`
@@ -580,7 +580,7 @@ function openCase(seiban){
   attLoad(seiban).then(n => { if(n && CUR && CUR.seiban === seiban && typeof renderStep === 'function') renderStep(); });
   if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[seiban] || cxBlank())); CUR.cx_init = true; }
   if(c.kubun === '消防' && !CUR.ni_kind) Object.assign(CUR, fiBlank(), {d_juken:CUR.d_juken || CUR.kensa || ''});
-  if(c.kubun === '二圧' && !CUR.ni_kind) Object.assign(CUR, /ヘッダー/.test(String(c.hinmei).normalize('NFKC')) ? Object.assign(niBlank(), {ni_hin:/スチーム/.test(c.hinmei) ? 'スチームヘッダー' : '蒸気ヘッダー'}) : Object.assign(npBlank(), {ni_hin:String(c.hinmei).normalize('NFKC')}));
+  if(c.kubun === '二圧' && !CUR.ni_kind) Object.assign(CUR, /ヘッダ/.test(String(c.hinmei).normalize('NFKC')) ? Object.assign(niBlank(), {ni_hin:/スチーム/.test(c.hinmei) ? 'スチームヘッダー' : '蒸気ヘッダー'}) : Object.assign(npBlank(), {ni_hin:String(c.hinmei).normalize('NFKC')}));
   syncFromCalc(runCalc(CUR)); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}   // 開いただけでは保存に送らない（ほかのパソコンの直しを消さないため）
   STEP = 0;
   $('#wizTitle').textContent = `申請書作成　${seiban}`;
@@ -2910,7 +2910,7 @@ function niStep5(){ if(isFi(CUR)) return fiStep5(); const lk = niLacks(), R = ru
    <div class="card"><h2>強度計算書のプレビュー</h2><div class="sheets" id="calcPages">${niPages(R).map(p => calcBookHtml(p).replace('class="sheet hs cb"', 'class="sheet hs cb" data-g="A"')).join('')}</div></div>`; }
 document.addEventListener('change', e => { const t = e.target; if(!CUR || !isNi(CUR) || !t.dataset || !t.dataset.nire) return; if(CUR.cx_resp && /^(n[ip]|ks|f)_/.test(t.dataset.k || t.dataset.arr || '') && !/^(ni_(au\d|n|hin|kata)|f_(seizo|mgr|fac|owna|etc|place))$/.test(t.dataset.k || '')){ CUR.cx_resp = false; toast('値を変えたので「全数値を確認しました」のチェックを外しました'); save(); } setTimeout(renderStep, 0); });
 document.addEventListener('click', e => { const t = e.target; if(!CUR || !isNi(CUR)) return; if(t.id === 'niAdd'){ CUR.ni_noz.push(isNp(CUR) ? {no:'N-' + (CUR.ni_noz.length + 1), A:'', n:'1', L:'', part:'胴', nmat:'SUS304TP-A', std:'JIS10K', face:'SOP.FF', fmat:'SUSF304', pw:'', pt:'', pmat:''} : {A:'', n:'1', L:'', std:CUR.ni_std, face:NI_FACE(CUR.ni_std), fmat:CUR.ni_fmat, pw:'', pt:'', pmat:''}); CUR.cx_resp = false; save(); renderStep(); } else if(t.dataset && t.dataset.nidel !== undefined){ CUR.ni_noz.splice(+t.dataset.nidel, 1); CUR.cx_resp = false; save(); renderStep(); } });
-const NP_RE = /タンク|槽|レシーバ/, niCan = c => c.kubun === '消防' || c.kubun === '二圧' && /ヘッダー|タンク|槽|レシーバ/.test(String(c.hinmei || '').normalize('NFKC'));
+const NP_RE = /タンク|槽|レシーバ/, niCan = c => c.kubun === '消防' || c.kubun === '二圧' && /ヘッダ|タンク|槽|レシーバ/.test(String(c.hinmei || '').normalize('NFKC'));
 // 図面確認の質問：図から読んだもの（寸法・強め板・計算に入れない口）だけを聞く
 function niQuestions(){
   if(isFi(CUR)) return fiQuestions();
