@@ -236,7 +236,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月23日 12:05</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月23日 12:07</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -2531,7 +2531,7 @@ function niRead(items, txt){
   const M = items.filter(e => !e.ps && (e.type === 'MTEXT' || e.type === 'TEXT') && nk(e.t) && inV(e)).map(e => ({t:nk(e.t), x:e.x, y:e.y, ps:false})), D = items.filter(e => !e.ps && e.type === 'DIMENSION' && e.m != null && inV({x:e.tx ?? e.x, y:e.ty ?? e.y}));
   const f = re => PS.find(e => re.test(e.t)), mt = (re, s) => (nk(s).match(re) || [])[1];
   // 仕様欄
-  { const e = PS.filter(e => /ヘッダー/.test(e.t)).sort((a, b) => b.y - a.y)[0]; if(e) set('ni_hin', e.t, '仕様欄の見出し', e); }
+  { const e = PS.filter(e => /ヘッダ/.test(e.t)).sort((a, b) => b.y - a.y)[0]; if(e) set('ni_hin', e.t, '仕様欄の見出し', e); }
   { const e = f(/^[φΦ]\s*[\d.]+\s*[×xX]\s*\d+/); if(e){ info.Do = +mt(/^[φΦ]\s*([\d.]+)/, e.t); set('ni_L', mt(/[×xX]\s*([\d.]+)/, e.t), `仕様欄 寸法「${e.t}」`, e); } }
   const matOf = s => { s = nk(s).toUpperCase(); if(/STPG\s*370/.test(s)) return /E\b|電縫/.test(s.replace(/STPG\s*370/, '')) ? 'STPG370-E' : 'STPG370-S'; if(/SGP/.test(s)) return 'SGP-E'; const m = s.match(/SUS\s*(304|316)L?\s*TP?/); return m ? `SUS${m[1]}TP-A` : ''; }, sch = s => mt(/SCH\s*(\d+)/i, s);
   { const e = f(/^\d+A\s+(SGP|STPG|SUS).*t\b/i) || f(/^\d+A\s+(SGP|STPG|SUS)/i); if(e){ set('ni_A', mt(/^(\d+)A/, e.t), `仕様欄 材質「${e.t}」`, e); set('ni_mat', matOf(e.t), `仕様欄 材質「${e.t}」`, e); info.t = +(mt(/([\d.]+)\s*t\b/i, e.t) || 0) || null; if(info.t) set('_t', info.t, ''); if(sch(e.t)) set('ni_sch', sch(e.t), `仕様欄 材質「${e.t}」`, e); if(/^SUS/.test(matOf(e.t))) set('ni_t', info.t, `仕様欄 材質「${e.t}」`, e); } }
