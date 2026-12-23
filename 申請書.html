@@ -236,7 +236,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月23日 12:07</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月23日 15:16</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -1055,7 +1055,7 @@ function tsujiCheck(d, R){
     if(z.A && PIPE_OD[+z.A] == null) add('cx_noz', `${z.no}（${z.name}）の口径 ${z.A}A は、管の表にない大きさです。`);
     const zf = fam(z.mat); if(zf && shF[z.side] && zf !== shF[z.side]) add('cx_noz', `${z.no}（${z.name}）のネック ${z.mat} は${zf === 'SUS' ? 'ステンレス' : '炭素鋼'}ですが、${z.side}側の胴は${shF[z.side] === 'SUS' ? 'ステンレス' : '炭素鋼'}です。ノズルの側（被加熱・熱源）か材料の読み違いのおそれがあります。`); });
   { const sv = (d.cx_noz || []).filter(z => /安全弁|逃し弁|逃がし弁/.test(z.name)), sz = n(d.cx_sv_size);
-    if(sz != null && sv.length && !sv.some(z => +z.A === sz)) add('cx_sv_size', `安全弁の呼び径 ${sz}A が、ノズル表の${sv.map(z => `${z.no}（${z.A}A）`).join('・')}と違います。`);
+    if(sz != null && sv.length && !sv.some(z => +z.A === sz)) add('cx_sv_size', sv.every(z => +z.A > sz) ? `安全弁の呼び径 ${sz}A は、ノズル表の${sv.map(z => `${z.no}（${z.A}A）`).join('・')}より小さいです。異形ソケットで口径を変えて付けるときは、これで正しいです（申請書・計算書は、小さい方＝弁の口径と断面積を使う決まり）。` : `安全弁の呼び径 ${sz}A が、ノズル表の${sv.map(z => `${z.no}（${z.A}A）`).join('・')}と違います。`);
     if(!sv.length && (d.cx_noz || []).length) add('cx_noz', 'ノズル表に安全弁口（逃し弁口）がありません。被加熱側には安全弁が要ります（第64条）。'); }
   (d.cx_vol || []).forEach(v => { const s = v.side === '被加熱' ? 'hi' : 'src', z = /^N-/.test(v.name || '') ? (d.cx_noz || []).find(q => q.no === v.name) : null;
     const w = z ? [PIPE_OD[+z.A], n(z.t)] : v.name === '胴' ? [n(d['cx_sh_' + s + '_Do']), n(d['cx_sh_' + s + '_t'])] : v.name === '鏡板' ? (s === 'hi' ? [n(d.cx_hd2_Do), n(d.cx_hd2_t)] : [n(d.cx_sh_src_Do), n(d.cx_hd_t)]) : /コイル/.test(v.name || '') ? [n(d.cx_co_Do), v.kind === '差し引き' ? null : n(d.cx_co_t)] : null; if(!w) return;
@@ -1358,6 +1358,7 @@ function runCalcTank(d){
   R.stdAuto = gs.length && gs.every(x => x === gs[0]) ? gs[0] : (gs.length ? 'x' : null);
   R.std = d.cx_std === 'old' || d.cx_std === 'new' ? d.cx_std : (R.stdAuto === 'old' ? 'old' : 'new'); R.k = R.std === 'old' ? 1.5 : 1.3;
   R.tblName = R.std === 'old' ? '旧規格（許容引張応力表 Rev.2）' : '新規格（許容引張応力表 Rev.4）';
+  if((d.cx_noz || []).some(n => /蒸気(取出|収集|出口)/.test(n.name || ''))) R.err.push('ノズル表に「蒸気取出口・蒸気収集口」があります。蒸気発生器の計算書は、見本の原本がないので、この画面では作れません。手計算が必要です');
   if(R.std === 'old') R.err.push('貯湯槽の旧規格（水圧試験1.5倍）の計算書は、見本の原本がないので、この画面では作れません。手計算が必要です');
   const Tin = nf(d.cx_T), rowS = Tin ? sigRowT(R.std, Tin) : R.P.src == null ? null : sigRow(R.std, R.P.src), rowP = R.P.hi == null ? null : sigRow(R.std, R.P.hi), Ts = rowS ? (Tin || rowS[1]) : null;
   const useP = rowS && rowP && rowP[1] < Ts, rowH = rowS && rowP ? (useP ? rowP : rowS) : null;
@@ -1498,7 +1499,7 @@ function tsujiTank(d, R){
     if(o != null && c != null && Math.abs(o - c) > .05) add('cx_ts_dout', `管板の管の外径 ${o} と、コイルの管の外径 ${c} が違います（同じ管のはず）。`);
     if(A && sDi){ const r = A / (Math.PI / 4 * sDi ** 2); if(r < .15 || r > .95) add('cx_ts_A', `管板の多角形の面積 A＝${A} が、胴の内側の面積の ${(r * 100).toFixed(0)}% です（ふつうは 23〜85%）。管穴の読み取りを確かめてください。`); }
     if(A && C && C * C < 4 * Math.PI * A * .999) add('cx_ts_C', `管板の多角形の面積 A＝${A} と辺の長さ C＝${C} のつじつまが合いません。`); }
-  const sv = (d.cx_noz || []).filter(z => /安全弁|逃し|逃がし/.test(z.name)), sz = n(d.cx_sv_size); if(sz != null && sv.length && !sv.some(z => +z.A === sz)) add('cx_sv_size', `安全弁の呼び径 ${sz}A が、ノズル表の${sv.map(z => `${z.no}（${z.A}A）`).join('・')}と違います。`); if(!sv.length && (d.cx_noz || []).length) add('cx_noz', 'ノズル表に安全弁口（逃がし口）がありません。被加熱側には安全弁が要ります（第64条）。');
+  const sv = (d.cx_noz || []).filter(z => /安全弁|逃し|逃がし/.test(z.name)), sz = n(d.cx_sv_size); if(sz != null && sv.length && !sv.some(z => +z.A === sz)) add('cx_sv_size', sv.every(z => +z.A > sz) ? `安全弁の呼び径 ${sz}A は、ノズル表の${sv.map(z => `${z.no}（${z.A}A）`).join('・')}より小さいです。異形ソケットで口径を変えて付けるときは、これで正しいです（申請書・計算書は、小さい方＝弁の口径と断面積を使う決まり）。` : `安全弁の呼び径 ${sz}A が、ノズル表の${sv.map(z => `${z.no}（${z.A}A）`).join('・')}と違います。`); if(!sv.length && (d.cx_noz || []).length) add('cx_noz', 'ノズル表に安全弁口（逃がし口）がありません。被加熱側には安全弁が要ります（第64条）。');
   (d.cx_noz || []).forEach(z => { if(z.A && PIPE_OD[+z.A] == null) add('cx_noz', `${z.no}（${z.name}）の口径 ${z.A}A は、管の表にない大きさです。`); if(z.conn !== 'ソケット' && z.mat && /^SUS/.test(z.mat) !== (z.side === '被加熱')) add('cx_noz', `${z.no}（${z.name}）のネック ${z.mat} は、${z.side}側の胴と材料の種類が違います。側か材料の読み違いのおそれがあります。`); });
   { const v = k => { const r = (d.cx_vol || []).find(q => q.name === k); return r ? n(r.L) : null; }; [['M-1', 'mh', 'マンホール'], ['熱源接続部', 'nk', '熱源接続部']].forEach(([nm, k, l]) => { const a = v(nm), b = n(d[`cx_tk_${k}_L`]); if(a != null && b != null && Math.abs(a - b) > .5) add('cx_vol', `容量計算の ${l} の長さ ${a} と、上の欄の長さ ${b} が違います。`); }); }
   ['nk', 'mh'].forEach(k => { const te = n(d[`cx_tk_${k}_te`]), pw = n(d[`cx_tk_${k}_pw`]); if((te && !pw) || (!te && pw)) add(`cx_tk_${k}_te`, `${TK_NM[k]}の強め板は、幅と厚さの両方を入れてください。`); });
@@ -1622,7 +1623,7 @@ function step2(){
     </details>
     ${nf(CUR.cx_sv_size) != null && (blank(CUR.cx_sv_model) || nf(CUR.cx_sv_S) == null || nf(CUR.cx_sv_P) == null) ? '<p class="svwarn"><b>安全弁：弁のメーカー・型式、弁の設定圧力、弁の吹出し面積のどれかが未入力です。</b>下の「安全弁（逃し弁）」に入力してください（弁は客先が選定。カタログは営業から入手し、4 添付に付けます）。設定圧力が最高使用圧力と同じときも、その値を入れてください。</p>' : ''}
     <details${nf(CUR.cx_sv_size) != null && (blank(CUR.cx_sv_model) || nf(CUR.cx_sv_S) == null) ? ' open' : ''}><summary>安全弁（逃し弁）</summary>
-      <div class="fields" style="margin-top:8px">${cxIn('cx_sv_kind','種類','150px',{opts:['ばね式安全弁','逃がし弁']})}${cxIn('cx_sv_form','形式','110px',{opts:['揚程式','全量式']})}${cxIn('cx_sv_note','熱源側の書き方','160px',{opts:['64条','一次側','減圧弁']})}${cxIn('cx_sv_model','型式・メーカー','180px')}${cxIn('cx_sv_size','呼び径 A','90px')}${isTank() ? cxIn('cx_sv_n','個数','70px') : ''}${cxIn('cx_sv_P','弁の設定圧力 MPa（カタログの値）','210px')}${cxIn('cx_sv_kW','交換熱量 kW','120px')}${cxIn('cx_sv_Tw','温水出口温度 ℃','120px')}${cxIn('cx_sv_S','弁の吹出し面積 mm²','150px')}${cxIn('cx_sv_alpha','吹出し係数α','110px')}${cxIn('cx_sv_kappa',isTank() ? '修正係数κ（空欄＝0.75）' : '修正係数κ（空欄＝Δt100℃以上で0.75）','260px')}${cxIn('cx_sv_gamma','比重量γ','90px')}${cxIn('cx_sv_h1','蒸気のエンタルピ h1','150px')}</div>
+      <div class="fields" style="margin-top:8px">${cxIn('cx_sv_kind','種類','150px',{opts:['ばね式安全弁','逃がし弁']})}${cxIn('cx_sv_form','形式','110px',{opts:['揚程式','全量式']})}${cxIn('cx_sv_note','熱源側の書き方','160px',{opts:['64条','一次側','減圧弁']})}${cxIn('cx_sv_model','型式・メーカー','180px')}${cxIn('cx_sv_size','呼び径 A（弁の口径）','130px')}${isTank() ? cxIn('cx_sv_n','個数','70px') : ''}${cxIn('cx_sv_P','弁の設定圧力 MPa（カタログの値）','210px')}${cxIn('cx_sv_kW','交換熱量 kW','120px')}${cxIn('cx_sv_Tw','温水出口温度 ℃','120px')}${cxIn('cx_sv_S','弁の吹出し面積 mm²','150px')}${cxIn('cx_sv_alpha','吹出し係数α','110px')}${cxIn('cx_sv_kappa',isTank() ? '修正係数κ（空欄＝0.75）' : '修正係数κ（空欄＝Δt100℃以上で0.75）','260px')}${cxIn('cx_sv_gamma','比重量γ','90px')}${cxIn('cx_sv_h1','蒸気のエンタルピ h1','150px')}</div>
     </details>
     <details><summary>水圧試験の部材（材料から許容応力を自動で引く）</summary>
       ${cxArr('cx_hp',[['side','側','90px',['被加熱','熱源']],['name','部材',''],['mat','材料','150px',null,'dl-cxmat']])}
@@ -1746,12 +1747,12 @@ function cxQuestionsHtml(){
     let ctl;
     if(x.pdfSame) ctl = `<span class="st ok">PDFでも同じ</span>`;
     else if(x.choices) ctl = x.choices.map(([v, l]) => btn(v, (String(v) === String(x.cur) && !/^はい/.test(l) ? 'はい：' : '') + l)).join(' ');
-    else ctl = `${btn(x.cur, 'はい、' + x.cur)}${x.pdfOther != null ? ' ' + btn(x.pdfOther, 'PDFの ' + x.pdfOther) : ''} <input class="ansin" data-ansin="${x.id}" placeholder="違う→値" style="width:96px">`;
+    else ctl = `${blank(x.cur) || x.cur === '（未入力）' ? '' : btn(x.cur, 'はい、' + x.cur)}${x.pdfOther != null ? ' ' + btn(x.pdfOther, 'PDFの ' + x.pdfOther) : ''} <input class="ansin" data-ansin="${x.id}" placeholder="${blank(x.cur) || x.cur === '（未入力）' ? '値を入れる' : '違う→値'}" style="width:96px">`;
     return `<li class="${ok ? 'done' : ''}" data-row="${x.id}"${x.why ? ` title="DXFの根拠：${esc(x.why)}"` : ''}><b class="k${x.pdfOther != null ? 1 : 4}">${x.pdfOther != null ? 'PDFと違う' : '質問'}</b><span style="flex:1 1 170px">${x.q}${x.pdfOther != null ? `（図面PDFでは <b>${esc(x.pdfOther)}</b> に見えます）` : ''}${x.why ? ` <span class="why" title="DXFの根拠：${esc(x.why)}">ⓘ</span>` : ''}</span><span style="flex:0 0 auto;margin-left:auto">${ctl}</span></li>`; };
   return `<ul class="cfm cfmq">${Q.map(row).join('')}</ul>`;
 }
 function cxQuestionsLeft(){ const Q = cxQuestions(), ans = CUR.cx_ans || {}; return Q.filter(x => !(x.pdfSame || (ans[x.id] != null && String(ans[x.id]) === String(x.cur)))).length; }
-function cxAnswer(id, v){ const x = (cxQuestions()).find(q => q.id === id); if(!x || blank(v)) return; x.apply(String(v)); (CUR.cx_ans = CUR.cx_ans || {})[id] = String(v); save(); renderStep(); if(document.querySelector('#cfmBg.on')){ cfmQRender(); cfmHighlight(false); } }
+function cxAnswer(id, v){ const x = (cxQuestions()).find(q => q.id === id); if(!x || blank(v)) return; { const z = z2h(v).replace(/,/g, '').replace(/mm$/i, '').trim(), len = /^q_(vl_|ni_[PL]\d)/.test(id); if(x.input && !x.choices && (len || /^[\d.]+$/.test(String(x.cur ?? ''))) && !/^\d+(\.\d+)?$/.test(z) && !(/なし/.test(z) && !len)){ toast('数字だけで入れてください（例：475）'); return; } if(len) v = z; } x.apply(String(v)); (CUR.cx_ans = CUR.cx_ans || {})[id] = String(v); save(); renderStep(); if(document.querySelector('#cfmBg.on')){ cfmQRender(); cfmHighlight(false); } }
 /* ---------- DXFを絵にする（確認画面用）：線・円・円弧・ポリライン・文字・寸法（寸法のブロック）・ブロックの挿入。モデル空間と用紙（表）を分ける ---------- */
 function dxfDraw(txt){
   const L = txt.split(/\r?\n/), blocks = {}, ents = [];
@@ -1909,7 +1910,7 @@ function cfmTarget(id, k){
   else if(/^cx_\w+_mat(_src|_hi)?$/.test(key || '') && v) T.dxf = [{text:new RegExp(v.replace(/[-/()]/g, m => '\\' + m).replace(/-?O$/, '-?[O0]'))}];
   else if(v && /\d/.test(v)){ const n = parseFloat(v.replace(/[^\d.]/g, '')); if(!isNaN(n)) T.dxf = [{num:n}]; }
   if(isTank(d)){ const m = (id || '').match(/^q_pad_(nk|mh)$/), z = (id || '').match(/^q_(?:part|vl)_(N-\d+)$/), tx = m ? (got => got && (got.match(/「(.+?)」/) || [])[1])(((d.cx_dxf || {}).got || {})[`cx_tk_${m[1]}_te`]) : key === 'cx_tk_R' ? 'R' + v : key === 'cx_tk_r' ? 'r' + v : key === 'cx_tk_dish' ? 'R' + (d.cx_tk_R || '') : null;
-    if(tx) T.dxf = [{text:new RegExp('^\\s*' + tx.replace(/[()（）.*+]/g, '.') + '(\\.0+)?\\s*$')}]; else if(z) T.dxf = [{text:new RegExp('^' + z[1].replace('-', '\\s*-\\s*') + '$')}]; }
+    if(tx) T.dxf = [{text:new RegExp('^\\s*' + tx.replace(/[()（）.*+]/g, '.') + '(\\.0+)?\\s*$')}]; else if(z) T.dxf = [{text:new RegExp('^' + z[1].replace('-', '\\s*-\\s*') + '$')}]; else if(id === 'q_vl100') T.dxf = (d.cx_vol || []).filter(v => v.src === '標準（100mm）').map(v => ({text:new RegExp('^' + v.name.replace('-', '\\s*-\\s*') + '$')})); }
   return T;
 }
 // DXFの絵の中から、光らせる文字・寸法を探す
@@ -2410,10 +2411,13 @@ function tankQuestions(){
   num('cx_cv_t', 'マンホールのふた板の厚さ'); num('cx_tk_mh_L', 'マンホールの長さ（胴からふた板の面まで）', 'mm', x => vol('M-1', x)); num('cx_tk_nk_L', '熱源接続部の長さ', 'mm', x => vol('熱源接続部', x));
   if(/^横/.test(d.keishiki || '')){ ch('cx_tk_nk_part', '熱源接続部の取付', '熱源接続部はどこについている？', [['胴','胴'],['鏡','鏡']]); ch('cx_tk_mh_part', 'マンホールの取付', 'マンホールはどこについている？', [['胴','胴'],['鏡','鏡']]); }
   num('cx_tk_nk_lim', '熱源接続部の中心から胴の端（鏡との境）まで'); num('cx_tk_nk_off', '鏡の中心から熱源接続部の中心まで');
-  [['nk', '熱源接続部'], ['mh', 'マンホール']].forEach(([k, l]) => { const te = d[`cx_tk_${k}_te`], pw = d[`cx_tk_${k}_pw`]; Q.push({id:'q_pad_' + k, label:`${l}の強め板`, q:`${l}の強め板は <b>${blank(te) ? 'なし' : `幅${esc(pw)}×${esc(te)}t`}</b> ですか？`, why:got[`cx_tk_${k}_te`], cur:blank(te) ? 'なし' : `${pw}×${te}`, input:true, apply:x => { const m = z2h(x).match(/([\d.]+)\s*[×xX*]\s*([\d.]+)/); if(m){ d[`cx_tk_${k}_pw`] = m[1]; d[`cx_tk_${k}_te`] = m[2]; d[`cx_tk_${k}_pmat`] = d[`cx_tk_${k}_pmat`] || 'SUS304'; } else if(/なし|^0$/.test(x)){ d[`cx_tk_${k}_pw`] = ''; d[`cx_tk_${k}_te`] = ''; } }}); });
+  const padU = dw.map(w => w.match(/^強め板の注記「(.+)」が、どの穴/)).find(m => m);
+  [['nk', '熱源接続部'], ['mh', 'マンホール']].forEach(([k, l]) => { const te = d[`cx_tk_${k}_te`], pw = d[`cx_tk_${k}_pw`]; Q.push({id:'q_pad_' + k, label:`${l}の強め板`, q:blank(te) && padU ? `${l}の強め板は？　図中の「${esc(padU[1].replace(/」「/g, '」・「'))}」が、どの穴のものか決められませんでした。${l}に付いていれば「幅×厚さ」（例：75×8）、なければ「なし」と入れてください` : `${l}の強め板は <b>${blank(te) ? 'なし' : `幅${esc(pw)}×${esc(te)}t`}</b> ですか？`, why:got[`cx_tk_${k}_te`], cur:blank(te) ? (padU && d[`cx_tk_${k}_te`] !== '' ? '' : 'なし') : `${pw}×${te}`, input:true, apply:x => { const m = z2h(x).match(/([\d.]+)\s*[×xX*]\s*([\d.]+)/); if(m){ d[`cx_tk_${k}_pw`] = m[1]; d[`cx_tk_${k}_te`] = m[2]; d[`cx_tk_${k}_pmat`] = d[`cx_tk_${k}_pmat`] || 'SUS304'; } else if(/なし|^0$/.test(x)){ d[`cx_tk_${k}_pw`] = ''; d[`cx_tk_${k}_te`] = ''; } }}); });
   dw.forEach(w => { const m = w.match(/^強め板：図中「(.+?)」を (.+?)（(.+?)）に付けました（幅(\d+)・厚さ(\d+)・材料(.+?)）/); if(!m) return; const nos = m[2].split('・').filter(no => !dw.some(w2 => w2.startsWith(`強め板：${no}（`) && /強め板なしにしました/.test(w2))); Q.push({id:'q_pad_' + nos.join(''), label:`強め板 ${nos.join('・')}`, q:`強め板：図中「${esc(m[1])}」を <b>${esc(nos.join('・'))}</b>（${esc(m[3])}）に付けますか？（幅${m[4]}・厚さ${m[5]}・材料${esc(m[6])}）`, cur:(d.cx_noz || []).some(z => nos.includes(z.no) && !blank(z.te)) ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => nos.forEach(no => { const z = (d.cx_noz || []).find(y => y.no === no), on = x !== 'なし'; if(z){ z.pw = on ? m[4] : ''; z.te = on ? m[5] : ''; z.pmat = on ? m[6] : ''; } })}); });
   (d.cx_noz || []).filter(z => z.side === '被加熱' && z.conn !== 'ソケット' && +z.A >= 80).forEach(z => Q.push({id:'q_part_' + z.no, label:`${z.no} の取付`, q:`${esc(z.no)}（${esc(z.name)}・${esc(z.A)}A）はどこについている？`, cur:z.part || '胴', choices:[['胴','胴'],['鏡','鏡']], apply:x => { z.part = x; }}));
   if(dw.some(w => /^容量計算：ノズルの長さを図面の寸法から推定/.test(w))) (d.cx_vol || []).filter(v => /推定/.test(v.src || '')).forEach(v => Q.push({id:'q_vl_' + v.name, label:`${v.name}の長さ`, q:`容量計算：${esc(v.name)}の長さは <b>${esc(v.L)}mm</b> ですか？（図面の寸法から推定）`, why:String(v.src || ''), cur:String(v.L), input:true, apply:x => { v.L = x; }}));
+  { const u = (d.cx_vol || []).filter(v => v.src === '標準（100mm）').map(v => v.name); if(u.length) Q.push({id:'q_vl100', label:'ノズルの長さ（標準）', q:`容量計算：<b>${esc(u.join('・'))}</b> は、図面に長さの寸法が見つからないので、標準の <b>100mm</b> で計算しています。図面で見て、100mm と違うノズルはありませんか？（違うときは「3 数値確認」の「内容積の内訳」で長さを直してください）`, cur:'100mmでよい', choices:[['100mmでよい','100mmでよい']], apply:() => {}}); }
+  { const e = (d.cx_vol || []).filter(v => /エルボ付き/.test(v.src || '')); e.forEach(v => Q.push({id:'q_vl_' + v.name, label:`${v.name}の長さ`, q:`容量計算：${esc(v.name)}は「エルボ付き」（曲がったノズル）です。長さは <b>${blank(v.L) ? '（空）' : esc(v.L) + 'mm'}</b> ですか？　鏡・胴の表面から曲がりの中心まで ＋ 曲がりの中心からフランジ面まで の合計を入れてください（例：175＋300＝475）`, why:'ノズル表の備考「エルボ付き」', cur:blank(v.L) ? '' : String(v.L), input:true, need:true, apply:x => { v.L = x; }})); }
   if(dw.some(w => /本体フランジのボルト材料が図面に書いてない/.test(w))) Q.push({id:'q_bmat', label:'フランジのボルト材料', q:`本体フランジのボルト材料は <b>${esc(d.cx_sf_bmat || 'SS400ボルト')}</b> ですか？（図面に書いていないので、決まりどおり SS400 で計算）`, cur:String(d.cx_sf_bmat || 'SS400ボルト'), input:true, apply:x => { d.cx_sf_bmat = x; }});
   if(!blank(d.cx_T)) Q.push({id:'q_hotT', label:'熱源側の設計温度', q:`熱源が高温水です。熱源側の設計温度は <b>${esc(d.cx_T)}℃</b> ですか？（仕様欄の入口温度）`, why:got.cx_T, cur:String(d.cx_T), input:true, apply:x => { d.cx_T = x; }});
   if(!blank(d.cx_sv_n)) Q.push({id:'q_svn', label:'安全弁の個数', q:`安全弁は <b>${esc(d.cx_sv_n)}個</b> ですか？`, why:got.cx_sv_n, cur:String(d.cx_sv_n), input:true, apply:x => { d.cx_sv_n = x; }});
@@ -2521,7 +2525,7 @@ const XL = (() => {
 // 用紙に出ている図の範囲（VIEWPORT の2つ目から）。耐震計算用などの別の図が同じファイルに入っていることがあるため
 function niView(txt){ const L = txt.split(/\r?\n/), V = []; let cur = null; for(let i = 0; i < L.length - 1; i += 2){ const c = L[i].trim(), v = L[i + 1].trim(); if(c === '0'){ if(cur) V.push(cur); cur = v === 'VIEWPORT' ? {} : null; continue; } if(cur && /^(12|22|40|41|45|69)$/.test(c) && !(c in cur)) cur[c] = +v; } if(cur) V.push(cur);
   return V.filter(v => v['69'] !== 1 && v['45'] > 0 && v['41'] > 0).map(v => { const h = v['45'], w = h * v['40'] / v['41']; return {x1:v['12'] - w / 2, x2:v['12'] + w / 2, y1:v['22'] - h / 2, y2:v['22'] + h / 2}; }); }
-const NI_FOD = {80:[185,200], 100:[210,225], 125:[250,270], 150:[280,305], 200:[330,350], 250:[400,430], 300:[445,480], 350:[490,540]};   // フランジの外径（10K、16K・20K）
+const NI_FOD = {15:[95], 20:[100], 25:[125], 32:[135], 40:[140], 50:[155], 65:[175], 80:[185,200], 100:[210,225], 125:[250,270], 150:[280,305], 200:[330,350], 250:[400,430], 300:[445,480], 350:[490,540]};   // フランジの外径（10K、16K・20K）
 function niRead(items, txt){
   if(isFi(CUR)) return fiRead(items, txt);
   if(isNp(CUR)) return npRead(items, txt);
@@ -2533,14 +2537,14 @@ function niRead(items, txt){
   // 仕様欄
   { const e = PS.filter(e => /ヘッダ/.test(e.t)).sort((a, b) => b.y - a.y)[0]; if(e) set('ni_hin', e.t, '仕様欄の見出し', e); }
   { const e = f(/^[φΦ]\s*[\d.]+\s*[×xX]\s*\d+/); if(e){ info.Do = +mt(/^[φΦ]\s*([\d.]+)/, e.t); set('ni_L', mt(/[×xX]\s*([\d.]+)/, e.t), `仕様欄 寸法「${e.t}」`, e); } }
-  const matOf = s => { s = nk(s).toUpperCase(); if(/STPG\s*370/.test(s)) return /E\b|電縫/.test(s.replace(/STPG\s*370/, '')) ? 'STPG370-E' : 'STPG370-S'; if(/SGP/.test(s)) return 'SGP-E'; const m = s.match(/SUS\s*(304|316)L?\s*TP?/); return m ? `SUS${m[1]}TP-A` : ''; }, sch = s => mt(/SCH\s*(\d+)/i, s);
-  { const e = f(/^\d+A\s+(SGP|STPG|SUS).*t\b/i) || f(/^\d+A\s+(SGP|STPG|SUS)/i); if(e){ set('ni_A', mt(/^(\d+)A/, e.t), `仕様欄 材質「${e.t}」`, e); set('ni_mat', matOf(e.t), `仕様欄 材質「${e.t}」`, e); info.t = +(mt(/([\d.]+)\s*t\b/i, e.t) || 0) || null; if(info.t) set('_t', info.t, ''); if(sch(e.t)) set('ni_sch', sch(e.t), `仕様欄 材質「${e.t}」`, e); if(/^SUS/.test(matOf(e.t))) set('ni_t', info.t, `仕様欄 材質「${e.t}」`, e); } }
+  const matOf = s => { s = nk(s).toUpperCase(); s = s.replace(/STGP/, 'STPG'); if(/STPG\s*370/.test(s)) return /E\b|電縫/.test(s.replace(/STPG\s*370/, '')) ? 'STPG370-E' : 'STPG370-S'; if(/SGP/.test(s)) return 'SGP-E'; const m = s.match(/SUS\s*(304|316)L?\s*TP?/); return m ? `SUS${m[1]}TP-A` : ''; }, sch = s => mt(/SCH\s*(\d+)/i, s);
+  { const h = PS.find(e => /^材 ?質$/.test(e.t)), re = /^\d+A\s+(SGP|STPG|STGP|SUS)/i, e = (h && PS.find(x => Math.abs(x.y - h.y) < 1.6 && x.x > h.x && x.x < h.x + 40 && re.test(x.t))) || PS.find(x => re.test(x.t) && info.Do && Math.abs((PIPE_OD[+x.t.match(/^\d+/)[0]] || 0) - info.Do) < 1); if(e){ set('ni_A', mt(/^(\d+)A/, e.t), `仕様欄 材質「${e.t}」`, e); set('ni_mat', matOf(e.t), `仕様欄 材質「${e.t}」`, e); info.t = +(mt(/([\d.]+)\s*t\b/i, e.t) || 0) || null; if(info.t) set('_t', info.t, ''); if(sch(e.t)) set('ni_sch', sch(e.t), `仕様欄 材質「${e.t}」`, e); if(/^SUS/.test(matOf(e.t))) set('ni_t', info.t, `仕様欄 材質「${e.t}」`, e); } }
   { const h = f(/^ノズルネック$/), e = h && PS.find(x => x !== h && Math.abs(x.y - h.y) < 1.6 && x.x > h.x && matOf(x.t)); if(e){ set('ni_nmat', matOf(e.t), `仕様欄 ノズルネック「${e.t}」`, e); if(sch(e.t)) set('ni_nsch', sch(e.t), `仕様欄 ノズルネック「${e.t}」`, e); } }
   // フランジ：「S25C JIS 16k型 SOH-FF」
-  const FL = PS.map(e => { const m = e.t.match(/^(\S+)\s+JIS\s*(\d+)\s*k型?\s+(SOP|SOH|BL|WN)[-.\s]*(FF|RF)/i); return m ? {e, mat:normMat(m[1]), std:`JIS${m[2]}K`, k:m[3].toUpperCase(), face:`${m[3].toUpperCase()}.${m[4].toUpperCase()}`} : null; }).filter(Boolean).sort((a, b) => b.e.y - a.e.y), iB = FL.findIndex(x => x.k === 'BL'), bd = iB > 0 ? FL.slice(0, iB) : [], cn = iB >= 0 ? FL.slice(iB + 1) : [];
+  const FL = PS.map(e => { const m = e.t.match(/^(\S+)\s+(?:JIS\s*)?(\d+)\s*k型?\s+(SOP|SOH|BL|WN)[-.\s]*(FF|RF)/i); return m ? {e, mat:normMat(m[1]), std:`JIS${m[2]}K`, k:m[3].toUpperCase(), face:`${m[3].toUpperCase()}.${m[4].toUpperCase()}`} : null; }).filter(Boolean).sort((a, b) => b.e.y - a.e.y), iB = FL.findIndex(x => x.k === 'BL'), bd = iB > 0 ? FL.slice(0, iB) : [], cn = iB >= 0 ? FL.slice(iB + 1) : [];
   if(bd[0]){ const q = bd[0]; set('ni_fmat', q.mat, `仕様欄 フランジ 本体「${q.e.t}」`, q.e); set('ni_std', q.std, `仕様欄 フランジ 本体「${q.e.t}」`, q.e); set('ni_face', q.face, `仕様欄 フランジ 本体「${q.e.t}」`, q.e); } if(iB >= 0) set('ni_cmat', FL[iB].mat, `仕様欄 フランジ 本体「${FL[iB].e.t}」`, FL[iB].e);
   { const e = f(/^最高使用圧力/), v = e && mt(/最高使用圧力\s*([\d.]+)/, e.t); if(v) set('ni_P', v, `仕様欄「${e.t}」`, e); } { const e = f(/^水圧試験圧力/), v = e && mt(/水圧試験圧力\s*([\d.]+)/, e.t); if(v) set('ni_Pt', v, `仕様欄「${e.t}」`, e); }
-  { const e = f(/^本体\s*[:：]\s*T/) || f(/ニチアス|バルカー/); if(e) set('ni_gasket', e.t.replace(/^本体\s*[:：]\s*/, '').replace(/\s*\(/, '（').replace(/\)\s*$/, '）'), `仕様欄 ガスケット「${e.t}」`, e); }
+  { const e = f(/^本体[^:：]{0,10}[:：]\s*T/) || f(/ニチアス|バルカー/); if(e) set('ni_gasket', e.t.replace(/^本体[^:：]*[:：]\s*/, '').replace(/^No\.\s*/i, '').replace(/\s*\(/, '（').replace(/\)\s*$/, '）'), `仕様欄 ガスケット「${e.t}」`, e); }
   { const s = PS.find(e => /^[A-Z]{1,2}-?\d{5}(?:[,、~～-]\d+)*$/.test(e.t) && e.x > 380 && e.y < 20) || PS.find(e => /^H-?\d{5}/.test(e.t)); info.seiban = s ? mt(/^([A-Z]{1,2}-?\d{5})/, s.t) : ''; }
   { const h = f(/^製作台数$/), e = h && PS.find(x => Math.abs(x.y - h.y) < 1.6 && /^\d+\s*[基台]$/.test(x.t)); if(e) set('ni_n', mt(/^(\d+)/, e.t), `仕様欄 製作台数「${e.t}」`, e); }
   set('ni_fluid', '蒸気', '蒸気ヘッダーなので「蒸気」');
@@ -2548,22 +2552,40 @@ function niRead(items, txt){
   const hz = D.filter(e => !((e.d50 || 0) % 180 > 1) && e.d13 != null), L0 = got.ni_L ? +got.ni_L.v : null, tot = hz.filter(e => L0 && Math.abs(e.m - L0) < 0.6);
   { let best = null; tot.forEach(T => { const a = Math.min(T.d13, T.d14), b = Math.max(T.d13, T.d14); hz.forEach(e => { if(e.m < 12 || e.m > 80) return; const p = Math.min(e.d13, e.d14), q = Math.max(e.d13, e.d14); if((p >= b - 0.5 && p <= b + 6) || (q <= a + 0.5 && q >= a - 6)) best = best || e; }); }); if(best) set('ni_ct', +best.m.toFixed(1), '図：胴の端のフランジの外側の寸法', best); else warn.push('ふた板の厚さを図面から読めませんでした。「3 数値確認」で入れてください。'); }
   // ノズル：「125A」の文字の真下（真上）の軸。長さは、管の表面からフランジの面までの縦の寸法で、片方の端が管の外径、もう片方がフランジの外径の位置にあるもの
-  const OD = A => PIPE_OD[A], lab = M.filter(e => /^\d+A$/.test(e.t) && OD(+e.t.replace('A', ''))).map(e => ({A:+e.t.replace('A', ''), x:e.x, y:e.y, e})), vt = D.filter(e => Math.abs((e.d50 || 0) % 180) > 1 && e.d13 != null && e.m > 40 && e.m < 900);
-  lab.forEach(l => { const r = OD(l.A) / 2; l.note = M.filter(e => e !== l.e && Math.abs(e.x - l.x) < 60 && e.y < l.y + 1 && l.y - e.y < 330 && !/^[\d.φ]+$/.test(e.t)).sort((a, b) => b.y - a.y).map(e => e.t); const c = vt.map(e => { const P = [[e.d13, e.d23], [e.d14, e.d24]], i = P.findIndex(p => Math.abs(Math.abs(p[0] - l.x) - r) < 1.2); return i < 0 ? null : {e, off:Math.abs(P[1 - i][0] - l.x), s:Math.abs(P[1 - i][0] - l.x) > r + 5}; }).filter(q => q && q.s && q.off < 260).sort((a, b) => a.off - b.off); if(c[0]) l.d = c[0].e; });
+  const OD = A => PIPE_OD[A], LD = items.filter(e => !e.ps && e.type === 'LEADER' && e.pts.length > 1 && inV({x:e.pts[0][0], y:e.pts[0][1]})),
+    // 引出線の尾は、文字の左下か右下のすぐ外（横12・下12くらい）にある
+    tipOf = e => LD.map(l => { const q = l.pts[l.pts.length - 1], dx = Math.abs(q[0] - e.x), dy = e.y - q[1]; return dx < 32 && dy > -4 && dy < 32 ? {l, d:Math.abs(dx - 12) + Math.abs(dy - 12)} : null; }).filter(Boolean).sort((a, b) => a.d - b.d).map(o => o.l.pts[0])[0],
+    // 「125A」のほか、「ブロー 25A」「圧力計口 20A」「2-25A」の書き方もノズル。「100A SGP」は架台の管なので違う
+    lab = M.map(e => { let m; if((m = e.t.match(/^(\d+)A$/)) && OD(+m[1])){ const q = tipOf(e); return q ? {A:+m[1], x:q[0], y:q[1], e, tip:q, lx:e.x, ly:e.y} : {A:+m[1], x:e.x, y:e.y, e}; } if((m = e.t.match(/^(\D{1,16}?)\s*(?:(\d)\s*-\s*)?(\d+)A$/)) && OD(+m[3]) && !/^(\(|φ)/.test(m[1])){ const q = tipOf(e), c = m[2]; m[2] = m[3]; return {A:+m[2], x:q ? q[0] : e.x, y:q ? q[1] : e.y, e, nm:m[1].trim(), cnt:c ? +c : 0, tip:q, lx:e.x, ly:e.y}; } if((m = e.t.match(/^(\d)\s*-\s*(\d+)A$/)) && OD(+m[2])){ const q = tipOf(e); return {A:+m[2], x:q ? q[0] : e.x, y:q ? q[1] : e.y, e, cnt:+m[1], tip:q, lx:e.x, ly:e.y}; } return null; }).filter(Boolean), vt = D.filter(e => Math.abs((e.d50 || 0) % 180) > 1 && e.d13 != null && e.m > 40 && e.m < 900);
+  // 引出線で指した口（上から見た図など）は、指した所の近くの寸法だけを使う
+  const far = (l, e) => { if(l.tip) return Math.min(Math.abs(e.d23 - l.y), Math.abs(e.d24 - l.y)) > 450; const s = [e.d23, e.d24]; if(lab.some(q => q !== l && q.tip && q.A !== l.A && q.d === e)) return true; if(sy0.length > 1){ const hi = Math.max(...sy0), lo = Math.min(...sy0); if(l.y > hi && Math.max(...s) < hi + 1 && Math.min(...s) < hi - 1) return true; if(l.y < lo && Math.min(...s) > lo - 1 && Math.max(...s) > lo + 1) return true; } const b = sy0.length ? (Math.min(...sy0) + Math.max(...sy0)) / 2 : null; return Math.max(...s) > l.y + 1 && Math.min(...s) > l.y - 60 && b != null && l.y > b; };   // 上から見た図の寸法は、正面図のノズルには使わない
+  const Do0 = info.Do, sy0 = Do0 ? D.filter(e => Math.abs((e.d50 || 0) % 180) > 1 && Math.abs(e.m - Do0) < 0.2 && e.d23 != null).flatMap(e => [e.d23, e.d24]) : [];
+  // 胴の外径の寸法がないときは、3本以上の縦の寸法の端がそろう高さを、胴の表面とみなす
+  if(true){ const c = {}; vt.forEach(e => [e.d23, e.d24].forEach(y => { const k = Math.round(y); c[k] = (c[k] || 0) + 1; })); const z = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if(!sy0.length && z && z[1] >= 3) sy0.push(+z[0]); }
+  // 引出線の先（tip）の口の長さ：①外の端がフランジの外径の位置で、もう片方が胴の表面 ②外の端が、指した点と同じ高さ
+  const own = (l, x, e) => lab.some(q => q !== l && !q.tip && q.A !== l.A && (NI_FOD[q.A] || []).some(v => Math.abs(Math.abs(x - q.x) - v / 2) < 1.2));
+  const tipDim = l => { const F = NI_FOD[l.A] || [], tx = l.x, ty = l.y; let best = null; vt.forEach(e => { const P = [[e.d13, e.d23], [e.d14, e.d24]]; for(let i = 0; i < 2; i++){ const a = P[i], o = P[1 - i]; if(sy0.some(y => Math.abs(a[1] - y) < 0.7) && ty > Math.min(a[1], o[1]) - 45 && ty < Math.max(a[1], o[1]) + 45) if(!own(l, o[0], e)) F.forEach(v => [-1, 1].forEach(s => { const ax = o[0] + s * v / 2; if((a[0] - ax) * -s >= -3 && Math.abs(ax - tx) < v / 2 + 6){ const q = {e, d:Math.abs(ty - o[1]) + Math.abs(ax - tx) * .1, ax}; if(!best || q.d < best.d) best = q; } })); if(Math.abs(o[1] - ty) < 3 && (F.some(v => Math.abs(Math.abs(o[0] - tx) - v / 2) < 3) || Math.abs(o[0] - tx) < 62)){ const q = {e, d:F.some(v => Math.abs(Math.abs(o[0] - tx) - v / 2) < 3) ? 0 : 1 + Math.abs(o[0] - tx) * .01, ax:tx}; if(!best || q.d < best.d) best = q; } } }); return best; };
+  lab.sort((a, b) => !!b.tip - !!a.tip);
+  lab.forEach(l => { const r = OD(l.A) / 2; l.note = l.nm ? [l.nm] : l.cnt ? [] : M.filter(e => e !== l.e && Math.abs(e.x - l.x) < 60 && e.y < l.y + 1 && l.y - e.y < 330 && !/^[\d.φ]+$/.test(e.t)).sort((a, b) => b.y - a.y).map(e => e.t); const c = vt.filter(e => !far(l, e)).map(e => { const P = [[e.d13, e.d23], [e.d14, e.d24]], i = P.findIndex(p => Math.abs(Math.abs(p[0] - l.x) - r) < 1.2); return i < 0 ? null : {e, off:Math.abs(P[1 - i][0] - l.x), s:Math.abs(P[1 - i][0] - l.x) > r + 5}; }).filter(q => q && q.s && q.off < 260).sort((a, b) => a.off - b.off); if(c[0]) l.d = c[0].e; if(l.tip){ const q = tipDim(l); l.d = q ? q.e : null; if(q) l.x = q.ax; l.done = true; return; }
+    // 図の胴の表面からフランジの面までの寸法で、外の端がちょうどフランジの外径の位置にあるものがあれば、それが正しい（レジューサ付きでは、途中までの寸法もあるため）
+    const Do = info.Do, sy = sy0, g = vt.filter(e => { const P = [[e.d13, e.d23], [e.d14, e.d24]]; return [0, 1].some(i => sy.some(y => Math.abs(P[i][1] - y) < 0.7) && (NI_FOD[l.A] || []).some(v => Math.abs(Math.abs(P[1 - i][0] - l.x) - v / 2) < 5.2)); }).filter(e => e.m <= 450 && !far(l, e) && Math.max(e.d23, e.d24) < Math.max(l.y, ...sy) + 1).sort((a, b) => b.m - a.m); if(g[0] && (!l.d || (l.A >= 40 && g[0].m > l.d.m)) && !far(l, g[0])) l.d = g[0]; });
   // 強め板のあるノズルは、寸法の片方の端が強め板の外にずれる：胴の表面から外向きの寸法のうち、フランジの端がいちばん近いノズルのもの
   { const Do = info.Do, sh = D.filter(e => Math.abs((e.d50 || 0) % 180) > 1 && Do && Math.abs(e.m - Do) < 0.2 && e.d23 != null).map(e => (e.d23 + e.d24) / 2);
-    lab.filter(l => !l.d).forEach(l => { const r = OD(l.A) / 2, c = vt.map(e => { if(lab.some(q => q.d === e)) return null; const P = [[e.d13, e.d23], [e.d14, e.d24]]; for(const yc of sh) for(let i = 0; i < 2; i++){ const up = l.y > yc ? 1 : -1; if(Math.abs(P[i][1] - (yc + up * Do / 2)) < 0.7 && up * (P[1 - i][1] - P[i][1]) > 40){ const dx = Math.abs(P[1 - i][0] - l.x); const fo = NI_FOD[l.A] || []; if(fo.some(v => Math.abs(dx - v / 2) < 2)) return {e, dx:0}; if(dx > r + 5 && dx < r + 110 && !lab.some(q => q !== l && Math.abs(P[1 - i][0] - q.x) - OD(q.A) / 2 < dx - r)) return {e, dx}; } } return null; }).filter(Boolean).sort((a, b) => a.dx - b.dx); if(c[0]) l.d = c[0].e; }); }
-  const uniq = []; lab.sort((a, b) => a.x - b.x).forEach(l => { if(!uniq.some(u => u.A === l.A && Math.abs(u.x - l.x) < 3 && !!u.d === !!l.d)) uniq.push(l); });
+    lab.filter(l => !l.d && !l.done).forEach(l => { const r = OD(l.A) / 2, c = vt.map(e => { if(far(l, e) || lab.some(q => q.d === e)) return null; const P = [[e.d13, e.d23], [e.d14, e.d24]]; for(const yc of sh) for(let i = 0; i < 2; i++){ const up = l.y > yc ? 1 : -1; if(Math.abs(P[i][1] - (yc + up * Do / 2)) < 0.7 && up * (P[1 - i][1] - P[i][1]) > 40){ const dx = Math.abs(P[1 - i][0] - l.x); const fo = NI_FOD[l.A] || []; if(fo.some(v => Math.abs(dx - v / 2) < 2)) return {e, dx:0}; if(dx > r + 5 && dx < r + 110 && !lab.some(q => q !== l && Math.abs(P[1 - i][0] - q.x) - OD(q.A) / 2 < dx - r)) return {e, dx}; } } return null; }).filter(Boolean).sort((a, b) => a.dx - b.dx); if(c[0] && (!c[0].dx || !lab.some(q => q !== l && q.A === l.A && q.d))) l.d = c[0].e; }); }
+  const uniq = [], nt0 = l => l.note.join(''); lab.sort((a, b) => a.x - b.x || (!!b.d - !!a.d)).forEach(l => { if(!uniq.some(u => u.A === l.A && Math.abs(u.x - l.x) < 3 && (Math.abs((u.ly ?? u.y) - (l.ly ?? l.y)) < 5 || (nt0(u) === nt0(l) && !!u.tip === !!l.tip)))) uniq.push(l); });
   const gauge = l => /圧力計|センサー|スイッチ|温度計/.test(l.note.join(' ')), skip = [];
   uniq.forEach(l => { const kf = l.note.map(s => mt(/^\(?\s*(\d+)\s*KF?\s*\)?$/i, s)).find(Boolean), base = cn.find(q => kf && q.std === `JIS${kf}K`) || (kf ? null : cn[0]); l.fl = base || (kf ? {mat:kf === '20' ? 'SF440A' : kf === '16' ? 'S25C' : 'SS400', std:`JIS${kf}K`, face:NI_FACE(`JIS${kf}K`)} : {mat:'SS400', std:'JIS10K', face:'SOP.FF'}); });
+  info.sock = PS.some(e => /^ソケット$/.test(e.t.replace(/ /g, '')));
   uniq.forEach(l => { const r1 = m => Math.abs(m - Math.round(m)) < 0.02 ? Math.round(m) : Calc.round(+m.toFixed(4), 1); let L = l.d ? r1(l.d.m) : null, why = l.d ? '図の寸法' : '';
     if(L == null && !gauge(l)){ const s = uniq.find(u => u !== l && u.d && u.A === l.A && u.fl.std === l.fl.std && (u.y > l.y - 400 && u.y < l.y + 400)); if(s){ L = r1(s.d.m); why = `同じ ${l.A}A の寸法`; } }
-    if(L == null){ skip.push(l); return; }
-    noz.push({A:String(l.A), n:'1', L:String(L), std:l.fl.std, face:l.fl.face, fmat:l.fl.mat, pw:'', pt:'', pmat:'', x:l.x, y:l.y, name:l.note.filter(s => !/^\(?\d+KF?\)?$/i.test(s)).join(' '), why}); });
+    // 小さい口（計器・暖気弁・ブローなど）は、会社の計算書に入れるときと入れないときがあるので、必ず聞く
+    const small = l.A <= 50 && (l.tip || /圧力計|計装|温度計|センサ|スイッチ|暖気|ブロー|ドレン/.test(nt0(l))); l.L = L; l.inc = small ? L != null && why === '図の寸法' : L != null || l.A >= 65;
+    if(small || L == null) skip.push(l); if(!l.inc) return; if(L == null) why = '図に寸法がありません';
+    noz.push({A:String(l.A), n:String(l.cnt || 1), L:L == null ? '' : String(L), sk:skip.includes(l) ? skip.indexOf(l) : undefined, std:l.fl.std, face:l.fl.face, fmat:l.fl.mat, pw:'', pt:'', pmat:'', x:l.x, y:l.y, name:l.note.filter(s => !/^\(?\d+KF?\)?$/i.test(s)).join(' '), why}); });
   if(cn.length > 1) warn.push(`フランジの接続口が${cn.length}種類あります（${cn.map(q => q.std + '・' + q.mat).join('、')}）。ノズルごとの規格と材料を確かめてください。`);
   // 強め板「45×6t」：いちばん近いノズル（同じ口径のノズルにもそろえる）
-  M.filter(e => /^\d+\s*[×xX]\s*\d+\s*t$/i.test(e.t)).forEach(e => { const m = e.t.match(/(\d+)\s*[×xX]\s*(\d+)/), c = noz.filter(z => +z.A >= 80).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0]; if(!c || +m[1] > 200){ warn.push(`図中の「${e.t}」が、どのノズルの強め板か分かりません。強め板なら、ノズルの表に入れてください。`); return; } noz.filter(z => z.A === c.A && z.std === c.std).forEach(z => { z.pw = m[1]; z.pt = m[2]; z.pmat = /^SUS/.test((got.ni_mat || {}).v || '') ? 'SUS304' : 'SS400'; }); info.pad = (info.pad || []).concat({t:e.t, A:c.A, x:e.x, y:e.y}); });
-  info.skip = skip.map(l => ({A:l.A, name:l.note.join(' '), x:l.x, y:l.y})); noz.sort((a, b) => +b.A - +a.A || a.x - b.x);
+  M.filter(e => /^\d+\s*[×xX]\s*\d+\s*t$/i.test(e.t)).forEach(e => { const m = e.t.match(/(\d+)\s*[×xX]\s*(\d+)/), q = tipOf(e), px = q ? q[0] : e.x, c = noz.filter(z => +z.A >= 80).sort((a, b) => Math.max(0, Math.abs(a.x - px) - OD(+a.A) / 2) - Math.max(0, Math.abs(b.x - px) - OD(+b.A) / 2) || Math.abs(a.x - px) - Math.abs(b.x - px))[0]; if(!c || +m[1] > 200){ warn.push(`図中の「${e.t}」が、どのノズルの強め板か分かりません。強め板なら、ノズルの表に入れてください。`); return; } noz.filter(z => z.A === c.A && z.std === c.std).forEach(z => { z.pw = m[1]; z.pt = m[2]; z.pmat = /^SUS/.test((got.ni_mat || {}).v || '') ? 'SUS304' : 'SS400'; }); info.pad = (info.pad || []).concat({t:e.t, A:c.A, x:e.x, y:e.y}); });
+  info.skip = skip.map(l => ({A:l.A, n:l.cnt || 1, name:l.note.join(' '), L:l.L == null ? '' : String(l.L), std:l.fl.std, face:l.fl.face, fmat:l.fl.mat, x:l.lx ?? l.x, y:l.ly ?? l.y})); noz.sort((a, b) => +b.A - +a.A || a.x - b.x);
   if(info.t && got.ni_A && !/^SUS/.test((got.ni_mat || {}).v || '')){ info.tw = info.t; }
   return {got, noz, info, warn}; }
 
@@ -2578,6 +2600,7 @@ function npRead(items, txt){
   { const h = f(/^材 ?質$/), e = h && PS.find(x => Math.abs(x.y - h.y) < 1.6 && x.x > h.x + 2 && /^(SS|SB|SUS|SM)\d+/.test(x.t)); if(e){ set('np_mat', normMat(e.t.split(' ')[0]), `仕様欄 材質「${e.t}」`, e); set('np_hmat', normMat(e.t.split(' ')[0]), `仕様欄 材質「${e.t}」`, e); } }
   { const e = f(/胴\s*[\d.]+\s*t.*鏡\s*[\d.]+\s*t/); if(e){ set('np_t', +mt(/胴\s*([\d.]+)/, e.t), `仕様欄 板厚「${e.t}」`, e); set('np_ht', +mt(/鏡\s*([\d.]+)/, e.t), `仕様欄 板厚「${e.t}」`, e); if(/半[楕だ]円/.test(e.t)) set('np_dish', '半楕円', `仕様欄 板厚「${e.t}」`, e); else set('np_dish', 'さら形', `仕様欄 板厚に「半楕円」の字がない`, e); } }
   { const e = f(/^最高使用圧力/), v = e && mt(/最高使用圧力\s*([\d.]+)/, e.t); if(v) set('ni_P', v, `仕様欄「${e.t}」`, e); } { const e = f(/^水圧試験圧力/), v = e && mt(/水圧試験圧力\s*([\d.]+)/, e.t); if(v) set('ni_Pt', v, `仕様欄「${e.t}」`, e); }
+  { const e = f(/(No\.?\s*\d{4}|GF\s*300)[^()]*\([^)]*バルカー/i), m = e && e.t.match(/((?:No\.?\s*\d{4}|GF\s*300))\s*\(([^)]*)\)/i); if(m) set('ni_gasket', `${m[1].replace(/\s/g, '')}（${m[2].trim()}）`, `仕様欄 ガスケット「${e.t}」`, e); }
   { const e = f(/T\s*\d{4}\s*\(/); if(e) set('ni_gasket', mt(/(T\s*\d{4}\s*\([^)]*\))/, e.t).replace(/\s*\(/, '（').replace(/\)/, '）').replace(/\s/g, ''), `仕様欄 ガスケット「${e.t}」`, e); }
   { const s = PS.find(e => /^[A-Z]{1,2}-?\d{5}$/.test(e.t)); info.seiban = s ? s.t : ''; } { const h = f(/^製作台数$/), e = h && PS.find(x => Math.abs(x.y - h.y) < 1.6 && /^\d+\s*[基台]$/.test(x.t)); if(e) set('ni_n', mt(/^(\d+)/, e.t), `仕様欄 製作台数「${e.t}」`, e); }
   // ノズル表：「N-」「1」で始まる行
@@ -2701,9 +2724,9 @@ function fiRead(items, txt){
   const PS = items.filter(e => e.ps && e.t != null && nk(e.t)).map(e => ({t:nk(e.t), x:e.x, y:e.y, ps:true})), D = items.filter(e => e.type === 'DIMENSION' && e.m != null), lb = re => PS.find(e => re.test(e.t.replace(/ /g, ''))), val = (re, vr) => { const h = lb(re); return h ? PS.filter(q => q !== h && Math.abs(q.y - h.y) < 1.6 && q.x > h.x + 1 && q.x < h.x + 60 && (!vr || vr.test(q.t))).sort((a, b) => a.x - b.x)[0] : null; };
   { const h = lb(/^仕様$/), e = h && PS.filter(x => x.y > h.y + 1 && x.y < h.y + 7 && Math.abs(x.x - h.x) < 20).sort((a, b) => a.y - b.y)[0]; if(e) set('f_hin', e.t, '仕様欄の見出し', e); }
   { const e = val(/^容量$/, /^[\d,]+ ?(l|L|ℓ|リットル)/); if(e) set('f_cap', e.t.replace(/,/g, '').match(/^\d+/)[0], `仕様欄 容量「${e.t}」`, e); }
-  { const e = val(/^材質$/, /^(SS|SUS|SB|SM)\d+/); if(e) set('f_mat', normMat(e.t.split(' ')[0]), `仕様欄 材質「${e.t}」`, e); }
+  { const e = val(/^材質$/, /^(SS|SUS|SB|SM)\d+/); if(e) set('f_mat', normMat(e.t.match(/^(?:SS|SB|SM)\d+|^SUS\d+L?/)[0]), `仕様欄 材質「${e.t}」`, e); }
   { const e = val(/^適用法規$/); info.law = e ? e.t : ''; if(!e || !/消防/.test(e.t)) warn.push(`図面の適用法規欄に「消防法」の字がありません（${e ? e.t : '空欄'}）。消防検査が必要なタンクか確かめてください。`); }
-  { const e = val(/^板厚$/, /\d ?t/); if(e){ const g = re => (e.t.match(re) || [])[1], w = `仕様欄 板厚「${e.t}」`; set('f_t1', g(/(?:胴|側)板? ?([\d.]+) ?t/), w, e); set('f_t2', g(/(?:鏡|底)板? ?([\d.]+) ?t/), w, e); set('f_t3', g(/蓋板? ?([\d.]+) ?t/), w, e); } }
+  { const e = val(/^板厚$/, /\d ?t/); if(e){ const g = re => (e.t.match(re) || [])[1], w = `仕様欄 板厚「${e.t}」`; set('f_t1', g(/(?:胴|側)板? ?([\d.]+) ?t/), w, e); set('f_t2', g(/(?:鏡|底)板? ?([\d.]+) ?t/), w, e); set('f_t3', g(/蓋板? ?([\d.]+) ?t/), w, e); set('f_t4', g(/仕切板? ?([\d.]+) ?t/), w, e); } }
   const s = val(/^寸法$/, /\d ?[×xX]/), C = PS.filter(e => { const h = lb(/^容量計算$/); return h && e.y < h.y + 1 && e.y > h.y - 45 && e.x > h.x - 4 && e.x < h.x + 110; }), nm = re => { for(const e of C){ const m = e.t.replace(/ /g, '').match(re); if(m) return {m, e}; } return null; };
   if(s){ const t = s.t.replace(/ /g, '').replace(/,/g, ''), w = `仕様欄 寸法「${s.t}」`; let m;
     if((m = t.match(/^\(?[φΦ]?(\d+)[×xX](\d+)\)[×xX](\d+)L?/))){ set('f_shape', '小判型', w, s); set('f_D', m[1], w, s); set('f_W', m[2], w, s); set('f_L', m[3], w, s); }
@@ -2712,8 +2735,9 @@ function fiRead(items, txt){
       // 申請書の胴長は、鏡の平らな部分を足した長さ。図面の容量計算の式の L を使う。なければ寸法線から探す
       const f = nm(/×(\d\.\d{2,3}|\d{1,2}\.\d{3})[＋+]/), L = f ? Math.round(+f.m[1] * 1000) : null, dl = D.map(e => ({e, v:Math.round(e.m)})).filter(q => q.v > L0 && q.v <= L0 + 120).sort((a, b) => a.v - b.v)[0];
       if(L && L >= L0 && L <= L0 + 200){ set('f_L', L, `図面の容量計算の式（L ＝ ${f.m[1]}m）`, f.e); if(!D.some(e => Math.abs(e.m - L) < 1)) warn.push(`図面の容量計算の胴長 ${L}mm と同じ寸法線が、図の中に見つかりません。胴長を確かめてください。`); } else if(dl) set('f_L', dl.v, '図の寸法線（鏡の平らな部分を足した長さ）', dl.e); else { set('f_L', L0, w, s); warn.push(`鏡の平らな部分を足した胴長を、図面から読めませんでした。仕様欄の ${L0}mm を入れています。`); }
-      const k = D.map(e => ({e, d:Math.min(Math.abs(e.m - D0 * .194), Math.abs(e.m - D0 * .25))})).filter(q => q.d < D0 * .004 + 1).sort((a, b) => a.d - b.d)[0]; if(k) set('f_K', Math.round(k.e.m), '図の寸法線（鏡の出）', k.e); else warn.push('鏡の出（鏡出）を図面から読めませんでした。「3 数値確認」で入れてください。'); }
+      const k = D.map(e => ({e, d:Math.abs(e.m - D0 * (/半[楕だ]円/.test((val(/^板厚$/) || {t:''}).t) ? .25 : .194))})).filter(q => q.d < D0 * .004 + 1).sort((a, b) => a.d - b.d)[0]; if(k) set('f_K', Math.round(k.e.m), '図の寸法線（鏡の出）', k.e); else warn.push('鏡の出（鏡出）を図面から読めませんでした。「3 数値確認」で入れてください。'); }
     else warn.push(`寸法「${s.t}」の形を読めませんでした。「3 数値確認」で入れてください。`); } else warn.push('仕様欄の寸法を読めませんでした。');
+  { const A = C.map(e => ({e, m:e.t.replace(/[ ,]/g, '').match(/^許容量ヲ、?(\d+)l/)})).filter(q => q.m).sort((a, b) => b.e.y - a.e.y).map(q => +q.m[1]), tot = +((got.f_cap || {}).v || 0), rest = PS.map(e => e.t.replace(/[ ,]/g, '').match(/^許容量ヲ、?(\d+)l/)).filter(Boolean).map(m => +m[1]).filter(v => v !== tot); if(rest.length > 1 && rest.reduce((s, v) => s + v, 0) === tot) set('f_capn', `(${rest.map(v => fiC(v) + 'ℓ').join('+')})`, '図面の容量計算（分割した部屋ごとの許容量）', null); else if((got.f_t4 || {}).v) warn.push('仕切板のあるタンクです。部屋ごとの容量を「3 数値確認」の「容量の内わけ」に入れてください（例 (15,000ℓ+15,000ℓ)）。'); }
   const sh = (got.f_shape || {}).v; if(sh === '小判型'){ const L0 = +got.f_L.v, tl = nm(/[＋+]0\.(\d{3})×2[＋+]0\.(\d{2,3})×2/); if(tl){ set('f_TL', +tl.m[1], '図面の容量計算の式（TL）', tl.e); const k = Math.round(+('0.' + tl.m[2]) * 1000); set('f_K', k, '図面の容量計算の式（K）', tl.e); set('f_R', k, '図面の容量計算の式', tl.e); } }
   if(sh === '角型'){ const w = C.find(e => /側浪/.test(e.t)); set('f_wave', w ? 'あり' : 'なし', w ? `容量計算の「${w.t}」` : '容量計算に「側浪」の字がない', w || lb(/^容量計算$/)); const n = w && w.t.replace(/ /g, '').match(/×(\d)[ヶケか]所/); if(n) set('f_waven', n[1], `容量計算の「${w.t}」`, w); }
   { const v = C.map(e => ({e, m:e.t.replace(/ /g, '').match(/^[=≒]([\d.]+)m3$/)})).filter(q => q.m).sort((a, b) => a.e.y - b.e.y)[0]; info.V = v ? +v.m[1] : null; if(v) set('f_V', v.m[1], `図面の容量計算「${v.e.t}」`, v.e); }
@@ -2791,6 +2815,8 @@ function runCalcNi(d){
   for(let r = 40; r < 52; r++) ['BG','BH','BI','BJ','BK','BL','BM','BN','BO'].forEach(c => { S[c + r] = null; });
   G.forEach((g, i) => { const r = 40 + i; Object.assign(S, {['BG' + r]:g.A, ['BH' + r]:g.L, ['BI' + r]:g.n, ['BJ' + r]:g.fmat, ['BK' + r]:g.std, ['BL' + r]:g.face, ['BM' + r]:g.pw, ['BN' + r]:g.pt, ['BO' + r]:g.pt || (i === 0 && G.some(x => x.pt)) ? (g.pmat || (G.find(x => x.pt && x.pmat) || {}).pmat || (/^SUS/.test(d.ni_mat) ? 'SUS304' : 'SS400')) : null, ['BF' + r]:niName(g.from, g.n)}); });
   R.IN = {'設計仕様':S, '表紙':{G17:d.koji || '', G29:d.ni_hin || '', AE57:sbPlain(d.seiban)}, '引張応力':{}};
+  // 会社のExcelの管台の一覧は 300A まで。350A 以上は、使っていない口径の行に入れて計算する（原本 H37057：100A の行に 350）
+  { const CA = [300,250,200,150,125,100,80,65,50,40,32,25,20,15,10], use = new Set(G.map(g => nf(g.A))), big = [...use].filter(a => a > 300), o = {}; big.forEach(a => { const i = CA.findIndex((x, j) => !use.has(x) && o['CA' + (20 + j)] == null); if(i >= 0) o['CA' + (20 + i)] = a; }); if(big.length) R.IN['規格フランジ使用一覧表'] = o; }
   let X = XL.make(NI_F, R.IN); R.Tw = X.val('設計仕様', 'Y19');
   // 許容引張応力：部材ごとの欄（F・G列）を、改訂4の表の値に置きかえる
   R.sig = {}; for(let r = 7; r <= 18; r++){ const m = String(X.val('引張応力', 'C' + r) ?? '').replace(/-9$/, ''); if(!m || m === '0' || m[0] === '#') continue; const s = steam ? sigOf(m, P, 'new') : (x => x && {sa:x.sn, sn:x.sn})(sigOf(m, 0.1, 'new')), cur = X.val('引張応力', 'F' + r); if(!s || s.sa == null){ R.err.push(`${m} の許容引張応力が社内の表（改訂4）にないので計算ができない`); continue; } R.IN['引張応力']['F' + r] = s.sa; R.IN['引張応力']['G' + r] = s.sn; R.sig[m] = s; if(cur !== s.sa) (R.sigd = R.sigd || []).push([m, cur, s.sa]); }
@@ -2806,7 +2832,7 @@ function runCalcNi(d){
   // 判定
   if(v('円筒胴', 'AL10') !== '<') R.ng.push({name:'本体胴の厚さ'}); if(v('円筒胴', 'K9') === 'NG') R.ng.push({name:'本体胴（P ≦ 0.385σaη）'});
   if(/NG/.test(v('ノズル胴', 'V11'))) R.ng.push({name:'管台の厚さ'});
-  R.holes = [...new Set(G.map(g => g.A))].map(A => { const HX = XL.make(NI_F, Object.assign({}, R.IN, {'穴の補強(150A)':{M12:A}})), w = a => HX.val('穴の補強(150A)', a); return {A, X:HX, need:w('AS45') === true, A0:w('AL12'), Af:w('AL58'), msg:w('W64')}; }).filter(h => h.need);
+  R.holes = [...new Set(G.map(g => g.A))].map(A => { const gi = G.findIndex(g => g.A === A), gp = G[gi], far = gi > 7 ? {BD31:gp.A, BE31:gp.pt ? gp.pmat || (/^SUS/.test(d.ni_mat) ? 'SUS304' : 'SS400') : '', BF31:gp.pt ? gp.pw : 0, BG31:gp.pt || 0} : {};   /* 会社のExcelの強め板の表は8行まで。9組目からのノズルは1行目に入れて計算する */ const HX = XL.make(NI_F, Object.assign({}, R.IN, {'穴の補強(150A)':Object.assign({M12:A}, far)})), w = a => HX.val('穴の補強(150A)', a); return {A, X:HX, need:w('AS45') === true, A0:w('AL12'), Af:w('AL58'), msg:w('W64')}; }).filter(h => h.need);
   R.holes.forEach(h => { if(!(h.Af > h.A0)) R.ng.push({name:`穴の補強（${h.A}A）`}); });
   R.flat = /FF/.test(S.BJ21); if(R.flat && v('平ふた板', 'AK11') !== '<') R.ng.push({name:'平ふた板の厚さ'});
   if(!R.flat) R.chk.push({k:'ni_face', t:'本体フランジが平面座（RF）です。平面座のふた板の計算は会社の二圧の様式にないので、「平ふた板」のページは付きません（H37657・H37658 と同じ）。'});
@@ -2919,9 +2945,9 @@ function niQuestions(){
   if(!blank(d.ni_mat)) Q.push({id:'q_ni_mat', label:'胴の材料', q:`胴の材料は <b>${esc(d.ni_mat)}</b> ですか？${/^SGP/.test(d.ni_mat) ? '（SGP は電縫管、継手効率 0.85 で計算）' : /-S$/.test(d.ni_mat) ? '（継目無し管、継手効率 1.0 で計算）' : ''}`, why:g.ni_mat, cur:d.ni_mat, input:true, apply:x => { d.ni_mat = normMat(x); }});
   if(!blank(d.ni_ct)) Q.push({id:'q_ni_ct', label:'ふた板の厚さ', q:`ふた板の厚さは <b>${esc(d.ni_ct)}mm</b> ですか？`, why:g.ni_ct, cur:String(d.ni_ct), input:true, apply:x => { d.ni_ct = x; }});
   const G = {}; (d.ni_noz || []).forEach(z => { const k = `${z.A}_${z.std}_${z.L0 ?? z.L}`; (G[k] = G[k] || []).push(z); });
-  Object.entries(G).forEach(([k, a]) => { const z = a[0], n = a.reduce((s, q) => s + (nf(q.n) || 1), 0); Q.push({id:'q_ni_L' + k, label:`${z.A}A の長さ`, q:`<b>${esc(z.A)}A</b>（${esc(z.std)}）は <b>${n}個</b>、長さは <b>${esc(z.L)}mm</b> ですか？${a.some(q => q.name) ? `（${esc([...new Set(a.map(q => q.name).filter(Boolean))].join('、').slice(0, 40))}）` : ''}`, why:z.why ? z.why : '', cur:String(z.L), input:true, apply:x => { a.forEach(q => { q.L = x; }); }}); });
+  Object.entries(G).forEach(([k, a]) => { const z = a[0], n = a.reduce((s, q) => s + (nf(q.n) || 1), 0); if(blank(z.L)){ Q.push({id:'q_ni_L' + k, label:`${z.A}A の長さ`, q:`<b>${esc(z.A)}A</b>${z.name ? `（${esc(z.name.slice(0, 30))}）` : ''} ${n}個の長さは何mmですか？（図から読めません。右の欄に入れてください。あとで「3 数値確認」でも入れられます）`, cur:'（未入力）', input:true, apply:x => { if(nf(x) != null) a.forEach(q => { q.L = String(nf(x)); }); }}); return; } Q.push({id:'q_ni_L' + k, label:`${z.A}A の長さ`, q:`<b>${esc(z.A)}A</b>（${esc(z.std)}）は <b>${n}個</b>、長さは <b>${esc(z.L)}mm</b> ですか？${a.some(q => q.name) ? `（${esc([...new Set(a.map(q => q.name).filter(Boolean))].join('、').slice(0, 40))}）` : ''}`, why:z.why ? z.why : '', cur:String(z.L), input:true, apply:x => { a.forEach(q => { q.L = x; }); }}); });
   (K.pad || []).forEach((p, i) => { const a = (d.ni_noz || []).filter(z => z.A === p.A), on = a.some(z => !blank(z.pt)), m = p.t.match(/(\d+)\s*[×xX]\s*(\d+)/); Q.push({id:'q_ni_pad' + i, label:`強め板 ${p.A}A`, q:`強め板「${esc(p.t)}」は <b>${esc(p.A)}A</b> に付けますか？（幅${m[1]}・厚さ${m[2]}）`, cur:on ? '付ける' : 'なし', choices:[['付ける','付ける'],['なし','付けない']], apply:x => { a.forEach(z => { z.pw = x === 'なし' ? '' : m[1]; z.pt = x === 'なし' ? '' : m[2]; z.pmat = x === 'なし' ? '' : (/^SUS/.test(d.ni_mat || '') ? 'SUS304' : 'SS400'); }); }}); });
-  (K.skip || []).forEach((s, i) => { const id = 'q_ni_skip' + i, has = (d.ni_noz || []).some(z => z.sk === i); Q.push({id, label:`${s.A}A の口`, q:`<b>${esc(s.A)}A</b>${s.name ? `（${esc(s.name.slice(0, 30))}）` : ''}は、ソケットですか？（図に長さの寸法がないので、計算に入れていません）`, cur:has ? 'フランジ' : 'ソケット', choices:[['ソケット','ソケット'],['フランジ','フランジ付き']], apply:x => { d.ni_noz = d.ni_noz.filter(z => z.sk !== i); if(x === 'フランジ') d.ni_noz.push({A:String(s.A), n:'1', L:'', std:d.ni_noz[0] ? d.ni_noz[0].std : d.ni_std, face:d.ni_noz[0] ? d.ni_noz[0].face : '', fmat:d.ni_noz[0] ? d.ni_noz[0].fmat : 'SS400', pw:'', pt:'', pmat:'', name:s.name, sk:i}); }}); });
+  (K.skip || []).forEach((s, i) => { const id = 'q_ni_skip' + i, z = (d.ni_noz || []).find(z => z.sk === i), n = +s.n > 1 ? ` ${s.n}個` : ''; Q.push({id, label:`${s.A}A の口`, q:`<b>${esc(s.A)}A${n}</b>${s.name ? `（${esc(s.name.slice(0, 30))}）` : ''}は、計算に入れますか？${s.L ? `（長さ ${esc(s.L)}mm）` : '（図に長さの寸法がありません）'}`, why:'フランジ付きで、本体に直接つく口は入れます。ソケットや、ほかの管の途中につく口は入れません', cur:z ? '入れる' : '入れない', choices:[['入れる','入れる'],['入れない','入れない']], apply:x => { d.ni_noz = (d.ni_noz || []).filter(q => q.sk !== i); if(x === '入れる') d.ni_noz.push({A:String(s.A), n:String(s.n || 1), L:s.L || '', L0:s.L || '', std:s.std || d.ni_std, face:s.face || NI_FACE(s.std || d.ni_std), fmat:s.fmat || d.ni_fmat, pw:'', pt:'', pmat:'', name:s.name, sk:i}); }}); });
   return Q; }
 function niConfirm(R){ const out = ((CUR.cx_dxf || {}).warn || []).map((w, i) => ({id:'nw' + i, lv:2, tag:'図面', msg:w})); (R && R.err || []).forEach((e, i) => out.push({id:'ne:' + e, lv:3, tag:'計算', msg:e})); (R && R.ng || []).forEach(x => out.push({id:'ng:' + x.name, lv:1, tag:'強度NG', msg:`${x.name} が足りません`})); (R && R.chk || []).forEach(c => out.push({id:'nc:' + c.t.slice(0, 40), lv:2, tag:'確認', msg:c.t}));
   if((CUR.cx_dxf || {}).tw && R && R.X && !R.np){ const t = R.X.val('設計仕様', 'BL25'); if(typeof t === 'number' && Math.abs(t - CUR.cx_dxf.tw) > 0.05) out.push({id:'nt', lv:1, tag:'確認', msg:`胴の板厚が、図面の仕様欄 ${CUR.cx_dxf.tw}mm と、会社の管の表 ${t}mm（${CUR.ni_mat} ${CUR.ni_A}A）で違います。スケジュールか材料を確かめてください。`}); }
@@ -3380,17 +3406,17 @@ function dxfParse(txt){
   const L = txt.split(/\r?\n/), out = [];
   let i = 0, inEnt = false, cur = null; const noPlot = new Set(); // 印刷しない画層（LAYER の 290＝0、非表示・フリーズ）の文字は読まない
   // 別のレイアウト（ブロック *Paper_Space1 など）の図形は読まない。表が重ねて入っていることがある（E37004：仕様欄が3組あって行がまざった）
-  let blk = null, blkHdr = false, skipBlk = false;
+  let blk = null, blkHdr = false, skipBlk = false, insOn = false, ins = null; // ins＝直前の INSERT の位置（風船の円の中心）
   const flush = () => { if(cur && skipBlk) cur = null; if(cur && (cur.t != null || cur.att != null || cur.type === 'DIMENSION' || ((cur.type === 'CIRCLE' || cur.type === 'ARC') && cur.r) || (cur.type === 'LEADER' && cur.pts.length > 1) || cur.type === 'LINE')){ out.push(cur); } cur = null; };
   while(i < L.length - 1){
     const code = L[i].trim(), val = L[i+1]; i += 2;
     if(code === '0'){
       flush();
-      blkHdr = false;
+      blkHdr = false; insOn = val.trim() === 'INSERT'; if(insOn) ins = [0, 0];
       if(val.trim() === 'BLOCK'){ blkHdr = true; continue; }
       if(val.trim() === 'ENDBLK'){ blk = null; skipBlk = false; continue; }
       if(val === 'SECTION' || val === 'ENDSEC'){ inEnt = false; blk = null; skipBlk = false; }
-      if(['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(val.trim())) cur = {type:val.trim(), t:null, x:0, y:0, ps:false, m:null};
+      if(['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(val.trim())) { cur = {type:val.trim(), t:null, x:0, y:0, ps:false, m:null}; if(cur.type === 'ATTRIB') cur.ins = ins; }
       else if(val.trim() === 'CIRCLE') cur = {type:'CIRCLE', t:null, x:0, y:0, ps:false, r:0};
       else if(val.trim() === 'ARC') cur = {type:'ARC', t:null, x:0, y:0, ps:false, r:0}; // 側面図の胴を円弧で描いた図面（E37588）
       else if(val.trim() === 'LEADER') cur = {type:'LEADER', t:null, pts:[], ps:false};
@@ -3399,6 +3425,7 @@ function dxfParse(txt){
       continue;
     }
     if(blkHdr && code === '2'){ blk = val.trim(); skipBlk = /^\*PAPER_SPACE\d+$/i.test(blk); continue; }
+    if(insOn && !cur){ if(code === '10') ins[0] = +val; else if(code === '20') ins[1] = +val; }
     if(!cur) continue;
     if(code === '8' && cur.type !== 'LAYER') cur.layer = val.trim();
     if(cur.type === 'LAYER'){ if(code === '2') cur.name = val.trim(); else if(code === '290') cur.plot = val.trim() !== '0'; else if(code === '70') cur.hide = cur.hide || (+val & 1) === 1; else if(code === '62') cur.hide = cur.hide || +val < 0;
@@ -3562,7 +3589,7 @@ function dxfToCx(items){
     const iA = cells.findIndex(s => /^\d+A$/.test(s.replace(/\s/g, ''))), qty = /^\d+$/.test((cells[iA + 1] || '').trim()) ? cells[iA + 1].trim() : '1';
     const neck = cells.find(s => /^(STPG|SGP|SUS\S*TP|STKM|STS)/.test(s.replace(/\s/g, '').toUpperCase()) && !/KF|ソケット/.test(s)) || '';
     const conn = cells.find(s => /KF|ソケット|フランジ/.test(s) && !/閉止フランジ付|内部配管/.test(s)) || '';
-    const rem = cells.filter(s => /閉止|プラグ|内部配管/.test(s)).join(' ');
+    const rem = cells.filter(s => /閉止|プラグ|内部配管|エルボ|ｴﾙﾎﾞ|曲管/.test(s)).join(' ');
     const cm = conn.replace(/\s/g, ''); const fmat = (cm.replace(/(FF|RF)$/, '').match(/(SUSF?\d{3}L?|SS400|S25C|SF\S+)$/) || [])[1] || ''; // 16Kは「JIS16KF S25C FF」のように後ろに座の形が付く
     const isSock = /ソケット/.test(cm);
     // 側：名前で決める（温水・温調弁・水高温度計・圧力計・安全弁＝被加熱、給汽・レターン・掃除口・検査口・ブロー・予備＝熱源）。名前で決まらないときはSUSなら被加熱（2026年の申請書4件の容量計算と同じ）
@@ -3610,7 +3637,7 @@ function dxfToCx(items){
   // 「φ25銅管ローフィンチューブ 孔」も（E37037）
   const hole = ms.map(s => s.match(/φ\s*([\d.]+)\s*(?:銅管\S*|SUS\S*)\s*孔/)).find(m => m); if(hole) set('cx_ts_dout', hole[1], '図中 管穴の注記');
   // フランジ・管板 詳細図：いちばん上の寸法線の列＝板の厚さ（左から2枚目＝管板、右端＝ふた板）
-  const ttl = items.find(e => !e.ps && e.type !== 'DIMENSION' && e.t && /管板\s*詳細図/.test(z2h(e.t)));
+  const ttl = items.find(e => !e.ps && e.type !== 'DIMENSION' && e.t && /管板\s*詳細図/.test(z2h(e.t))) || items.find(e => !e.ps && e.type !== 'DIMENSION' && e.t && /管板.{0,4}フランジ\s*詳細図/.test(z2h(e.t)));
   if(ttl){
     const dims = items.filter(e => e.type === 'DIMENSION' && !e.ps && e.m >= 6 && !/φ|%%?c/i.test(e.t || '')).map(e => Object.assign(e, {X:e.tx ?? e.x, Y:e.ty ?? e.y})).filter(e => e.Y > ttl.y && e.Y < ttl.y + 2000);
     const top = Math.max(...dims.map(d => d.Y)), row = dims.filter(d => Math.abs(d.Y - top) < 5).sort((a, b) => a.X - b.X);
@@ -3944,7 +3971,7 @@ function tankFix(items, res, nDrop){
   const mA = gn('cx_tk_mh_A'), mOD = PIPE_OD[mA], ph = [...new Set(D.filter(isPhi).map(e => r1(e.m)))].filter(v => v >= 200 && Object.values(PIPE_OD).some(o => near(o, v, .06)) && !(hDo && near(v, hDo, .6)));
   let sDo = ph.filter(v => !mOD || !near(v, mOD, .06)).sort((a, b) => b - a); sDo = sDo.length === 1 ? sDo[0] : sDo.length ? null : (ph[0] ?? null);
   // 熱源側の並び（正面図）：鏡｜胴｜管板＋ガスケット｜熱源接続部｜本体。寸法線の端の位置がつながっているものをたどる
-  const ttl = items.find(e => !e.ps && e.type !== 'DIMENSION' && e.t && /管板\s*詳細図/.test(z2h(e.t)));
+  const ttl = items.find(e => !e.ps && e.type !== 'DIMENSION' && e.t && /管板\s*詳細図/.test(z2h(e.t))) || items.find(e => !e.ps && e.type !== 'DIMENSION' && e.t && /管板.{0,4}フランジ\s*詳細図/.test(z2h(e.t)));
   const ty = ttl ? ttl.y : null, tx = ttl ? ttl.x : null, inT = e => ttl && (e.ty ?? e.y) > ty - 60 && (e.ty ?? e.y) < ty + 1500 && (e.tx ?? e.x) > tx - 1700 && (e.tx ?? e.x) < tx + 1600;
   // 詳細図：管板の厚さ・本体フランジの厚さ・ボルト・材料
   let ts = null;
@@ -4027,21 +4054,45 @@ function tankFix(items, res, nDrop){
   // 引出線の先：風船（N-4 など）と強め板の注記から
   const lds = items.filter(e => e.type === 'LEADER' && !e.ps && e.pts.length > 1), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const tipOf = (p, lim2) => { const L = lds.map(l => ({l, d:Math.min(dist(l.pts[0], p), dist(l.pts[l.pts.length - 1], p))})).sort((a, b) => a.d - b.d)[0]; if(!L || L.d > lim2) return null; const a = L.l.pts[0], b = L.l.pts[L.l.pts.length - 1]; return dist(a, p) < dist(b, p) ? b : a; };
-  const bal = {}; items.filter(e => e.type === 'ATTRIB' && !e.ps && /^[NM]-\d+$/.test((e.t || '').trim())).forEach(a => { const t = tipOf([a.x, a.y], 260); if(t) (bal[a.t.trim()] = bal[a.t.trim()] || []).push(t); });
+  // 風船（N-4 など）の引出線：線の端は風船の円の上にある（中心から半径の距離）。横（縦）にくっついて並んだ風船は、1本の引出線をいっしょに使う
+  const bal = {}, balL = []; { const B = items.filter(e => e.type === 'ATTRIB' && !e.ps && /^[NM]-\d+$/.test((e.t || '').trim())).map(a => ({no:a.t.trim(), a, c:a.ins || [a.x, a.y]}));
+    B.forEach(b => { b.l = lds.flatMap(l => [[l.pts[0], l.pts[l.pts.length - 1]], [l.pts[l.pts.length - 1], l.pts[0]]].map(([e, t]) => ({t, d:dist(e, b.c)}))).sort((x, y) => x.d - y.d)[0]; });
+    const ds = B.filter(b => b.l).map(b => b.l.d).sort((x, y) => x - y), R = ds[Math.floor(ds.length * .4)] || 0; B.forEach(b => { b.tip = b.l && R > 20 && near(b.l.d, R, R * .03) ? b.l.t : null; });
+    lds.forEach(l => { if(B.some(b => [l.pts[0], l.pts[l.pts.length - 1]].some(e => near(dist(e, b.c), R, R * .03)))) balL.push(l); });
+    const nb = (p, q) => (near(p.c[1], q.c[1], 2) && near(Math.abs(p.c[0] - q.c[0]), 2 * R, R * .03)) || (near(p.c[0], q.c[0], 2) && near(Math.abs(p.c[1] - q.c[1]), 2 * R, R * .03));
+    for(let k = 0; k < 4; k++) B.filter(b => !b.tip).forEach(b => { const q = B.find(q => q.tip && q !== b && nb(b, q)); if(q) b.tip2 = q.tip; }), B.forEach(b => { if(!b.tip && b.tip2) b.tip = b.tip2; });
+    B.forEach(b => { const t = b.tip || tipOf([b.a.x, b.a.y], 260); if(t) (bal[b.no] = bal[b.no] || []).push(t); }); }
   // 80A以上のノズルが鏡に付いているか：正面図で、引出線の先が胴の端より外
   const big = noz.filter(n => n.side === '被加熱' && n.conn !== 'ソケット' && +n.A >= 80);
   big.forEach(n => { const tp = (bal[n.no] || []).filter(t => crs && (axis ? t[0] : t[1]) > Math.min(...crs) - 260 && (axis ? t[0] : t[1]) < Math.max(...crs) + 260 && (axis ? t[1] : t[0]) > ends[0] - (depth || 300) - 260 && (axis ? t[1] : t[0]) < ends[1] + (depth || 300) + 260);
     const hd1 = tp.some(t => { const v = axis ? t[1] : t[0]; return v < ends[0] - 5 || v > ends[1] + 5; }); if(tp.length && hd1) n.part = '鏡'; });
-  // 強め板
-  const pads = txt.map(q => { const m = q.t.match(/^(\d+)\s*[×xX]\s*(\d+(?:\.\d+)?)\s*t$/); return m ? {w:+m[1], te:+m[2], q} : null; }).filter(p => p && p.w >= 20 && p.w <= 120 && p.te < 12);
-  { const tg = big.filter(n => (bal[n.no] || []).length).map(n => ({k:n.no, p:bal[n.no], r:PIPE_OD[n.A] / 2}));
-    pads.forEach(p => { p.tip = tipOf([p.q.x, p.q.y], 260) || [p.q.x, p.q.y]; p.nk = ch ? Math.abs(p.tip[ch.ax] - ch.far) : 1e9; p.rk = tg.map(t => ({t, d:Math.min(...t.p.map(c => Math.max(0, dist(c, p.tip) - t.r)))})).sort((a, b) => a.d - b.d); });
-    // 幅45以上は熱源接続部かマンホール（熱源接続部の付け根の位置に近い方が熱源接続部）、それより小さいものは80A以上のノズル
-    const bigP = pads.filter(p => p.w >= 45).sort((a, b) => a.nk - b.nk), sm = pads.filter(p => p.w < 45), put = (k, p) => { set(`cx_tk_${k}_te`, p.te, `図中「${p.q.t}」`); set(`cx_tk_${k}_pw`, p.w, `図中「${p.q.t}」`); set(`cx_tk_${k}_pmat`, 'SUS304', '強め板は SUS304（2026年の原本）'); };
-    if(bigP.length === 2 && bigP[0].nk < 300 && bigP[1].nk > bigP[0].nk + 60){ put('nk', bigP[0]); put('mh', bigP[1]); }
-    else warn.push(`強め板の注記が ${bigP.length} つ（${bigP.map(p => p.q.t).join('・') || 'なし'}）で、熱源接続部・マンホールのどちらのものか決められません。図面を見て手で入れてください。`);
-    sm.forEach(p => { const c = p.rk[0], n = c && noz.find(z => z.no === c.t.k); if(!n){ warn.push(`強め板「${p.q.t}」が、どのノズルのものか決められません。ノズル表の強め材に手で入れてください。`); return; }
-      const grp = big.filter(z => z === n || (z.part === n.part && z.A === n.A && !z.te && pads.length && n.part === '鏡')); grp.forEach(z => { z.te = String(p.te); z.pw = String(p.w); z.pmat = 'SUS304'; }); warn.push(`強め板：図中「${p.q.t}」を ${grp.map(z => z.no).join('・')}（${n.A}A・被加熱側）に付けました（幅${p.w}・厚さ${p.te}・材料SUS304）。図面で確かめてください。`); });
+  // 強め板：「75×8t」（幅×厚さ）の注記。注記の下の線につながる引出線の先が、どの穴の強め板の上（穴の外径/2 〜 外径/2＋幅）にあるかで決める
+  const pads = txt.map(q => { const m = q.t.match(/^(\d+)\s*[×xX]\s*(\d+(?:\.\d+)?)\s*t$/); return m ? {w:+m[1], te:+m[2], q} : null; }).filter(p => p && p.w >= 30 && p.w <= 200 && p.te >= 3 && p.te <= 16);
+  { const pl = lds.filter(l => !balL.includes(l)), land = q => { const c = pl.map(l => { const n = l.pts.length, a = l.pts[n - 1], b = l.pts[n - 2]; return n > 2 && near(a[1], b[1], 1) && q.x >= Math.min(a[0], b[0]) - 60 && q.x <= Math.max(a[0], b[0]) + 40 && q.y - a[1] > -5 && q.y - a[1] <= 60 ? {t:l.pts[0], d:Math.abs(q.y - a[1])} : null; }).filter(x => x).sort((a, b) => a.d - b.d)[0]; return c ? c.t : null; };
+    const Cs = []; if(hDo) items.filter(e => (e.type === 'CIRCLE' || e.type === 'ARC') && !e.ps && near(e.r, hDo / 2, 3)).forEach(e => { if(!Cs.some(c => dist(c, [e.x, e.y]) < 5)) Cs.push([e.x, e.y]); });
+    const Mc = mOD ? items.filter(e => e.type === 'CIRCLE' && !e.ps && near(e.r, mOD / 2, 1.5)).map(e => [e.x, e.y]) : [], Rh = (hDo || 0) / 2, dirs = [0, 45, 90, 135, 180, 225, 270, 315].map(a => a * Math.PI / 180), ang = (c, t) => Math.atan2(t[1] - c[1], t[0] - c[0]), dA = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const tg = []; if(sDo) tg.push({k:'nk', OD:+sDo}); if(mOD) tg.push({k:'mh', OD:mOD}); noz.filter(n => n.conn !== 'ソケット' && +n.A >= 65 && (n.side === '被加熱' || +n.A >= 80)).forEach(n => tg.push({k:n.no, OD:PIPE_OD[n.A], n}));
+    const offs = (p, g) => { const t = p.tip, o = [];
+      if(!(g.n && g.n.side === '熱源')) Cs.forEach(c => { const rt = dist(t, c), on = near(rt, Rh + p.te, 1.5); if(!near(rt, Rh, 35)) return; const th = ang(c, t); let ds = [];
+        if(g.k === 'nk'){ if(ch && ch.ax === 0 && axis === 1) ds = [(ch.gap.a < ch.far) ? Math.PI : 0]; else if(ch && ch.ax === 1 && axis === 0) ds = [ch.gap.a < ch.far ? -Math.PI / 2 : Math.PI / 2]; else if(!ch) ds = [0, Math.PI]; }
+        else (bal[g.k] || []).forEach(b => { const d = dist(b, c); if(d < Rh || d > Rh + 700) return; const a = ang(c, b); if(g.k === 'mh') return; ds.push(a); });
+        if(g.k === 'mh') (bal['M-1'] || []).forEach(b => { const d = dist(b, c); if(d < Rh || d > Rh + 700) return; const a = ang(c, b), q = dirs.slice().sort((x, y) => dA(x, a) - dA(y, a))[0]; if(dA(q, a) < .4) ds.push(q); });
+        ds.forEach(a => { if(dA(a, th) < 1.2){ const v = Rh * Math.sin(dA(a, th)); o.push(on && v < g.OD / 2 + p.w ? Math.max(v, g.OD / 2) : v); } }); });   // 矢印の先が「胴の外面＋強め板の厚さ」の円の上なら、強め板の上
+      if(g.k === 'nk'){ if(ch && srcPhi && Math.abs(t[ch.ax] - ch.far) <= 170) o.push(Math.abs(t[1 - ch.ax] - srcPhi.c)); }
+      else if(g.k === 'mh') Mc.forEach(c => o.push(dist(t, c)));
+      else if(/エルボ|ｴﾙﾎﾞ|曲管/.test(g.n._rem || '') && g.n.part === '鏡' && crs){ const v = axis ? t[1] : t[0]; if(v < ends[0] || v > ends[1]) o.push(Math.abs((axis ? t[0] : t[1]) - (crs[0] + crs[1]) / 2)); }
+      else (bal[g.k] || []).forEach(b => { if(Math.abs(t[1] - b[1]) <= 260) o.push(Math.abs(t[0] - b[0])); if(Math.abs(t[0] - b[0]) <= 260) o.push(Math.abs(t[1] - b[1])); });
+      return o; };
+    const C = []; pads.forEach(p => { p.tip = land(p.q) || tipOf([p.q.x, p.q.y], 260); if(!p.tip) return; tg.forEach(g => { const lo = g.OD / 2 - 6, hi = g.OD / 2 + p.w + 14; const f = offs(p, g).filter(o => o >= lo && o <= hi).map(o => Math.abs(o - g.OD / 2 - p.w)).sort((a, b) => a - b)[0]; if(f != null) C.push({p, g, f}); }); });
+    C.sort((a, b) => a.f - b.f); C.forEach(c => { if(c.p.g || c.g.p) return; c.p.g = c.g; c.g.p = c.p; });
+    const put = (k, p) => { set(`cx_tk_${k}_te`, p.te, `図中「${p.q.t}」`); set(`cx_tk_${k}_pw`, p.w, `図中「${p.q.t}」`); set(`cx_tk_${k}_pmat`, 'SUS304', '強め板は SUS304（2026年の原本）'); };
+    // 残った注記が1つで、熱源接続部・マンホールのどちらか1つだけが空いていれば、それにする（ほかに付く所がない大きい強め板）
+    { const rp = pads.filter(p => !p.g && p.w >= 45), rg = tg.filter(g => !g.p && (g.k === 'nk' || g.k === 'mh')); if(rp.length === 1 && rg.length === 1 && !tg.some(g => !g.p && g.n && g.n.side === '被加熱' && +g.n.A >= 80)){ rp[0].g = rg[0]; rg[0].p = rp[0]; } }
+    // 2つ残って、熱源接続部とマンホールの2つが空いているとき：マンホールの風船に近い方と、熱源側のノズルの風船に近い方にはっきり分かれれば、それにする
+    { const rp = pads.filter(p => !p.g && p.tip), rg = tg.filter(g => !g.p && (g.k === 'nk' || g.k === 'mh')); if(rp.length === 2 && rg.length === 2 && pads.filter(p => !p.g).length === 2){ const dm = (p, nos) => Math.min(1e9, ...nos.flatMap(no => bal[no] || []).map(b => dist(b, p.tip))), sN0 = noz.filter(n => n.side === '熱源' && n.conn !== 'ソケット').map(n => n.no), q = rp.map(p => dm(p, ['M-1']) / Math.max(1, dm(p, sN0))), [i, j] = q[0] < q[1] ? [0, 1] : [1, 0]; if(q[i] < .5 && q[j] > 2){ const m = rg.find(g => g.k === 'mh'), n = rg.find(g => g.k === 'nk'); rp[i].g = m; m.p = rp[i]; rp[j].g = n; n.p = rp[j]; } } }
+    tg.forEach(g => { if(!g.p) return; if(!g.n){ put(g.k, g.p); return; } const n = g.n, src = n.side === '熱源', pm = src ? 'SS400' : 'SUS304', p = g.p, free = !pads.some(x => !x.g);
+      const grp = big.filter(z => z === n || (!src && free && z.part === n.part && z.A === n.A && !z.te && n.part === '鏡' && !tg.some(x => x.n === z && x.p))); if(src) grp.push(n); grp.forEach(z => { z.te = String(p.te); z.pw = String(p.w); z.pmat = pm; }); warn.push(`強め板：図中「${p.q.t}」を ${grp.map(z => z.no).join('・')}（${n.A}A・${src ? '熱源' : '被加熱'}側）に付けました（幅${p.w}・厚さ${p.te}・材料${pm}）。図面で確かめてください。`); });
+    { const u = pads.filter(p => !p.g).map(p => p.q.t); if(u.length) warn.push(`強め板の注記「${u.join('」「')}」が、どの穴のものか決められませんでした。図面を見て、熱源接続部・マンホール・ノズルのどれかに入れてください（架台などの板なら、そのままで大丈夫です）。`); }
     big.filter(n => !n.te).forEach(n => warn.push(`${n.no}（${n.A}A・被加熱側）の強め板が図面から読めませんでした。図面にあれば、ノズル表の強め材に入れてください。`)); }
   // 管の並び（三角・四角ピッチ）：となりの段が横に半ピッチずれていれば三角。片側1段だけのときは四角（原本 S37589）
   { const ys = got._rowY || [], Pt = gn('cx_ts_Pt'), o = gn('cx_ts_dout'); if(ys.length && Pt && o){ const xs = ys.map(y => items.filter(e => e.type === 'CIRCLE' && !e.ps && Math.abs(e.y - y) < 2 && e.r > o / 2 - .3 && e.r < o / 2 + .8 && (!ttl || Math.abs(e.x - tx) < 1700)).map(e => e.x));
@@ -4066,10 +4117,19 @@ function tankFix(items, res, nDrop){
     return [...new Set(D.filter(e => !isPhi(e) && !inT(e) && e.m >= 60 && e.m <= 300).filter(e => { const p = ax ? [e.d23, e.d24] : [e.d13, e.d14], q = ax ? [e.d13, e.d14] : [e.d23, e.d24]; if(!near(Math.abs(p[0] - p[1]), e.m, 1.5) || q.some(v => v < lo || v > hi)) return false; return [[p[0], p[1]], [p[1], p[0]]].some(([s, o]) => C.some(c => near(Math.abs(s - c), sDo / 2, .4) && Math.abs(o - c) > sDo / 2 + 30 && (o - c) * (s - c) > 0)); }).map(e => r1(e.m)))]; })() : [];
   { const main = sl.filter(v => v >= 80 && v <= 200).sort((a, b) => b - a);
     vol.push(V('被加熱','胴','円筒',g('cx_sh_hi_Do') ?? '',g('cx_sh_hi_t') ?? '',Lt ? Lt + 2 * SF : ''), V('被加熱','鏡板',half ? '半だ円鏡' : '皿形鏡',g('cx_hd2_Do') ?? '',g('cx_hd2_t') ?? '','-',2));
-    hN.forEach(n => n0('被加熱', n, 100, '標準（100mm）'));
+    // ノズルの寸法：引出線の先（フランジ面）に片方の端がちょうどそろう縦・横の寸法
+    const nd = (n, lo, hi, crm, only) => (bal[n.no] || []).flatMap(t => D.filter(e => !isPhi(e) && !inT(e) && e.m >= lo && e.m <= hi).map(e => { const ax = near(Math.abs(e.d23 - e.d24), e.m, 1.5) ? 1 : near(Math.abs(e.d13 - e.d14), e.m, 1.5) ? 0 : -1; if(ax < 0 || (only != null && ax !== only)) return null;
+      const P = [[e.d13, e.d23], [e.d14, e.d24]], q = Math.min(...P.map(v => Math.abs(v[ax] - t[ax]))), cr = Math.min(...P.filter(v => Math.abs(v[ax] - t[ax]) < 5).map(v => Math.abs(v[1 - ax] - t[1 - ax]))); return q < 5 && cr <= crm ? {m:r1(e.m), cr} : null; }).filter(x => x)).sort((x, y) => x.cr - y.cr);
+    const elb = noz.filter(n => n.conn !== 'ソケット' && /エルボ|ｴﾙﾎﾞ|曲管|曲り管|曲がり管/.test(n._rem || '')).map(n => n.no);
+    hN.forEach(n => { const c = nd(n, 60, 250, 130), has = c.some(x => near(x.m, 100, .6));
+      if(elb.includes(n.no)) n0('被加熱', n, '', '手入力（図面のノズル表に「エルボ付き」。鏡・胴の表面から曲がりの中心まで＋曲がりの中心からフランジ面まで）');
+      else if(has) n0('被加熱', n, 100, '図面の寸法 100');
+      else if(c.length && c[0].cr < 5) n0('被加熱', n, 100, `推定：標準は100mm。ただし図面の寸法は ${c[0].m}mm`);
+      else n0('被加熱', n, 100, '標準（100mm）'); });
+    if(elb.length) warn.push(`容量計算：${elb.join('・')} は「エルボ付き」（曲がったノズル）なので、長さを標準の100mmにせず空にしました。図面の寸法を足して入れてください。`);
     vol.push(V('被加熱','M-1','円筒',mOD ?? '',g('cx_tk_mh_t') ?? '',g('cx_tk_mh_L') ?? ''), V('被加熱','熱源接続部','円筒',sDo ?? '',g('cx_tk_nk_t') ?? '',g('cx_tk_nk_L') ?? ''), V('被加熱','加熱コイル（外側を引く）','差し引き',g('cx_co_Do') ?? '','-',cL),
       V('熱源','胴','円筒',sDo ?? '',g('cx_sh_src_t') ?? '',ch ? ch.sh + 27 : ''), V('熱源','鏡板','半だ円鏡',sDo ?? '',g('cx_hd_t') ?? '','-'));
-    sN.forEach(n => { const io = /入口|出口/.test(n.name), v = main.length === 1 ? main[0] : main.length ? (io ? main[0] : main[main.length - 1]) : ''; n0('熱源', n, v, v === '' ? '手入力' : '推定：正面図・平面図の寸法' + (main.length > 1 ? `（${main.join('・')} のうち）` : '')); });
+    sN.forEach(n => { const io = /入口|出口/.test(n.name), v0 = main.length === 1 ? main[0] : main.length ? (io ? main[0] : main[main.length - 1]) : '', own = nd(n, 80, 200, 110, ch ? (ch.ax ? 0 : 1) : null).map(x => x.m).filter(m => main.some(k => near(k, m, .6))), v = own.length && !own.some(m => near(m, v0, .6)) ? own[0] : v0; n0('熱源', n, v, v === '' ? '手入力' : '推定：正面図・平面図の寸法' + (main.length > 1 ? `（${main.join('・')} のうち）` : '')); });
     vol.push(V('熱源','加熱コイル（内側）','円筒',g('cx_co_Do') ?? '',g('cx_co_t') ?? '',cL)); }
   got._volWhy = {v:'', why:`被加熱側の胴＝仕様欄の長さ ${Lt}＋鏡の立ち上がり部 ${SF}×2、熱源側の胴＝${ch ? ch.sh : '?'}＋27、ノズル（被加熱側）は 100mm（2026年の原本と同じ）、コイル＝仕様欄 ${got._coilL || '?'}m`};
   { const m = vol.filter(v => blank(v.L)).map(v => v.name), e = vol.filter(v => /推定/.test(v.src || '')).map(v => `${v.name}＝${v.L}`); if(e.length) warn.push(`容量計算：ノズルの長さを図面の寸法から推定しました（${e.join('、')}）。図面で確かめてください。`); if(m.length) warn.push(`容量計算：長さが読めなかった所があります（${m.join('、')}）。容量の表の黄色の欄に、図面の寸法を見て手で入れてください。`); }
@@ -4105,7 +4165,7 @@ function dxfImport(file){
     // 前に図面から入った値で、今回は図面から読めなかったものは、初期の値に戻す（古い値を残さない）
     { const o = (CUR.cx_dxf || {}).val || {}, bl = isNi(CUR) ? (isFi(CUR) ? Object.assign(fiBlank(), {f_V:''}) : isNp(CUR) ? npBlank() : niBlank()) : cxBlank(); Object.keys(o).forEach(k => { if(!res.got[k] && String(CUR[k]) === String(o[k])) CUR[k] = bl[k] ?? ''; }); }
     Object.entries(res.got).forEach(([k, o]) => { if(k[0] !== '_') CUR[k] = o.v; });
-    if(isNi(CUR)){ CUR.ni_noz = res.noz.map(z => ({A:z.A, n:z.n, L:z.L, L0:z.L, std:z.std, face:z.face, fmat:z.fmat, pw:z.pw, pt:z.pt, pmat:z.pmat, name:z.name, why:z.why, x:z.x, y:z.y, ...(z.no ? {no:z.no, part:z.part, nmat:z.nmat} : {})})); }
+    if(isNi(CUR)){ CUR.ni_noz = res.noz.map(z => ({A:z.A, n:z.n, L:z.L, L0:z.L, std:z.std, face:z.face, fmat:z.fmat, pw:z.pw, pt:z.pt, pmat:z.pmat, name:z.name, why:z.why, sk:z.sk, x:z.x, y:z.y, ...(z.no ? {no:z.no, part:z.part, nmat:z.nmat} : {})})); }
     else if(res.noz.length) CUR.cx_noz = res.noz.map(n => { const o = Object.assign({}, n); delete o._rem; delete o._sch; return o; });
     if(res.vol) CUR.cx_vol = res.vol;
     if(res.got.cx_ts_A){ CUR.cx_ts_layout = ''; CUR.cx_ts_nC = ''; }
@@ -4223,6 +4283,7 @@ function rulesHtml(tbl){
         '本体フランジのボルト材料は<b>図面優先</b>（管理検査課 2026-11-25 回答）。図面に書いてなければ SS400（これまでどおり）。社内フランジ寸法表（改訂0：10Kの80〜450AはS45C）は改訂中なので、違うときはお知らせだけ出す。',
         '溶接：SUSの板 → プラズマ＋ティグ・V形、炭素鋼の板 → サブマージアーク、管 →「（材料）使用」、周継手 → 裏当て金片側サブマージアーク。溶接材料：「板」の胴は社内で丸めて溶接するので、SUS304(L)の板 → YS308L、SUS316 → YT316UL（Y316L）、SUS444 → YT316UL（Y316L）＋YM190（管理検査課 2026-12-01・12-02 回答）。リンカーン社L60・フラックス780は、炭素鋼の板の胴か、周継手をサブマージアークで溶接するときに書く（申請書の原本：SUS304L の板＋SGP-E の E37473・E37514・E37588 は両方、SGP-E だけの E37566 はリンカーンのみ）。',
         'ボイラー溶接士：製作部署の溶接士を優先（熱交換器＝第一工場の溶接部署、貯湯槽などのSUS製品＝SUS工場。名前は「申請設定」シート。管理検査課 2026-12-02）。ほかの溶接士は有効期限内の回数で回す。免許更新のため、各溶接士が直近1年に1回は申請書に載るように回す。氏名・種類・免許証番号は資格・免許台帳 CA-08-20 Rev.10 から。免許証番号は更新のたびに変わるので、台帳が更新されたら溶接士の表も直す（管理検査課 2026-12-01 回答）。どの溶接士が長く載っていないかは、ステップ3の「溶接士の回し方」の表で見る。',
+        '<b>安全弁のノズルより弁が小さいとき</b>（例：ノズル 25A・弁 20A。異形ソケットで口径を変えて付ける）：申請書・明細書・安全弁の計算は、<b>小さい方（弁）の口径と断面積</b>を使う（E37606、2026-12-23 確認）。図面からはノズルの口径が入るので、カタログが来たら「呼び径 A（弁の口径）」を弁の口径に直す。',
         '安全弁の設定圧力：カタログの値を必ず入れる。最高使用圧力より低い弁があり、そのときは設定圧力で計算する（原本 E36605・E36942・E37294〜E37297・E37376）。',
         '規格フランジ一覧表：10K＝SOP.FF.、16K＝SOH.FF.、20K＝SOH.RF.。閉止フランジの付くノズルは別の行。鍛造（SUSF304）のふた板は「蓋板 BL.FF.」の行を書く。ノズル表が「10KF … RF」のノズルは一覧表に書かず、社内のフランジ強度計算で様式 E-03 と E-11 を大きさごとに作り、「4 添付」の「手計算の書類」に入れる（原本 E37102・E37105）。',
         '水圧試験圧力：管板は熱源側に書く（原本は熱源側22件・被加熱側18件。多いほうで、2026年の原本もほとんどが熱源側）。',
@@ -4254,6 +4315,9 @@ function rulesHtml(tbl){
         '<b>貯湯槽の穴の補強</b>：熱源接続部・マンホール・80A以上のノズル。板を丸めた筒は内径基準で trn＝P·d／（2σnη − 1.2P）、η＝0.95。鏡の球の部分に付く穴は tr＝P·2R／（4σaη − 0.4P）。穴の中心から胴の端までが穴の内径より短いときは、その距離 L を有効範囲に使う。鏡の中心からずれて付くときは、穴がだ円になるので長い方の径を使う（原本 S37568 と同じ）。',
         '<b>貯湯槽の水圧試験</b>：管板は圧力の高い側に書く。水圧試験圧力は、1MPa以上は小数2桁、1MPa未満は小数3桁。',
         '<b>貯湯槽の容量</b>：被加熱側のノズルの長さは 100mm（2026年の原本4件とも同じ）、熱源側のノズルは図面の寸法。被加熱側の容積から、コイルの外側の体積を引く。',
+        '<b>貯湯槽の強め板</b>：図中の「75×8t」（幅×厚さ）の引出線の先が、どの穴の強め板の上にあるか（穴の外径÷2 〜 外径÷2＋幅）で、熱源接続部・マンホール・ノズルに分ける。熱源側のノズル（80A以上）の強め板は SS400、被加熱側は SUS304。決められない注記は、付けずに知らせる（会社の計算書がある貯湯槽12件の強め板と、すべて一致）。',
+        '<b>貯湯槽のノズルの長さ</b>：被加熱側は標準100mm。図面の寸法で100mmと確かめられないノズルは質問で知らせる。「エルボ付き」（曲がったノズル）は100mmにせず空にするので、図面の寸法を足して入れる（例 S37270：175＋300＝475）。熱源側は、引出線の先のフランジ面までの寸法（入口120・出口100のように違うことがある）。',
+        '<b>蒸気発生器</b>（ノズル表に「蒸気取出口・蒸気収集口」）：見本の原本がないので、計算書は作れない（赤字で止まる）。',
         '<b>貯湯槽の安全弁</b>：h1・γ は被加熱側の設計温度の値。κ は 0.75（2026年の原本4件とも同じ）。社内の表にない温度は、蒸気表（IAPWS-IF97）の値。個数はノズル表の個数。',
         '<b>貯湯槽の溶接</b>：熱源側の周継手は両側溶接（サブマージアーク）。SUS444 の溶接材料は「YT316UL. JIS Z3321(YS316L). YM190. シールドガス アルゴン」＋リンカーン社L60・780（2026年の原本4件とも同じ）。',
         '<b>貯湯槽で作れないもの</b>：本体が2分割の形の「本体分割フランジ」の計算（E-03・E-11。見本 S37547）、旧規格（水圧1.5倍）の貯湯槽、マンホールが2つ以上、鏡のすみの丸みにかかる穴。注意を出すので、手計算の書類を付ける。',
@@ -4263,6 +4327,9 @@ function rulesHtml(tbl){
         '<b>作れるのは新規格（水圧 1.3倍）だけ</b>。図面の水圧が 1.5倍のときは知らせを出し、「下書き」のままにする。',
         '<b>水圧試験圧力</b>：部材ごとの値のいちばん小さいものを、小数2桁に切り上げ（1.276 → 1.28、2.548 → 2.55）。',
         '<b>ヘッダーのノズルの番号</b>：口径の大きい順に N1、N2…と自動で付ける（社内の様式どおり）。タンクは図面のノズル表の番号のまま。',
+        '<b>ヘッダーの小さい口（50A以下の圧力計・ブロー・暖気弁口など）</b>：図の注記から見つけたものは、計算に入れるか入れないかを、図面確認で1つずつ選ぶ（社内の過去の計算書でも、入れたものと入れていないものがある）。',
+        '<b>読めなかった長さ</b>は空のままにして、図面確認で入れてもらう。空があるうちは計算を止める。',
+        '<b>350A 以上のノズル</b>：社内のExcelの管台の一覧は300Aまでなので、使っていない口径の行に入れて計算する（H37057 の社内の計算書と同じ）。',
         '<b>ヘッダーの設計温度</b>：蒸気の飽和温度。タンクは常温。',
         '<b>ヘッダーのふた板</b>：全面座（FF）だけ「平ふた板」のページを作る。平面座（RF、20K）は社内の様式にないので付かない（H37657・H37658 と同じ）。',
         '<b>タンクの鏡</b>：仕様欄に「半楕円」とあれば半だ円、なければ皿形。',
