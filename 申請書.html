@@ -238,7 +238,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月24日 00:39</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月24日 00:46</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -4577,6 +4577,8 @@ function dxfImport(file){
     if(isNi(CUR)){ CUR.ni_noz = res.noz.map(z => ({A:z.A, n:z.n, L:z.L, L0:z.L, std:z.std, face:z.face, fmat:z.fmat, pw:z.pw, pt:z.pt, pmat:z.pmat, name:z.name, why:z.why, sk:z.sk, x:z.x, y:z.y, gk:z.gk, gl:z.gl, ...(z.no ? {no:z.no, part:z.part, nmat:z.nmat, E:z.E || ''} : {})})); if(isNp(CUR) && !res.got.np_mE) CUR.np_mE = ''; }
     else if(res.noz.length) CUR.cx_noz = res.noz.map(n => { const o = Object.assign({}, n); delete o._rem; delete o._sch; return o; });
     if(res.vol) CUR.cx_vol = res.vol;
+    // 型式（立型・横型）は、図面の仕様欄「寸法」の末尾（H・L）で決める。一覧の寸法が空でも、立型を横型にしない（2026-12-24）
+    if(!isNi(CUR)){ const r = dxfRows(dxfParse(txt)).find(r => r.s.some(s => /^寸法$/.test(String(s).replace(/\s/g, '')))), m = r && r.s.map(s => z2h(s).replace(/\s/g, '').match(/^φ[\d.]+[×xX][\d.]+([HL])$/)).find(m => m); if(m){ const k = m[1] === 'H' ? '立型（円筒形）' : '横型（円筒形）', c = String(CUR.sunpo || '').trim().match(/([HL])$/); if(c && c[1] !== m[1]) res.warn.push(`型式：図面の寸法は「${m[0]}」（${k.slice(0, 2)}）、製作手配一覧の寸法は「${CUR.sunpo}」です。図面に合わせて${k.slice(0, 2)}にしました。`); CUR.keishiki = k; } }
     if(res.got.cx_ts_A){ CUR.cx_ts_layout = ''; CUR.cx_ts_nC = ''; }
     ['cx_a_hi','cx_a_src','cx_cv_a1','cx_cv_a2','cx_ts_a1','cx_sh_hi_eta','cx_sh_src_eta'].forEach(k => { CUR[k] = ''; });
     CUR.cx_from = `図面（DXF）${file.name} から自動で読み込み`;
