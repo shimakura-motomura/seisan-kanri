@@ -2285,6 +2285,7 @@
     </div>
   </div>
 
+<script src="aikotoba.js"></script>
 <script>
   const GAS_URL = "https://script.google.com/macros/s/AKfycbxsFKa97XhdXtugAVSXMp0Vz64-fR-XrcmkF2U_W_A_Dl9PvCds6KfdtHhjXX7GxjYA6Q/exec";
   // 一覧画面の「読み込み」専用:Google Sheets APIを直接呼び出す(GASのWebアプリを経由しない分、速く安定する)。
@@ -8539,7 +8540,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月23日 14:10";
+  const APP_REV = "2026年12月24日 14:47";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
