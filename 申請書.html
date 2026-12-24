@@ -238,7 +238,7 @@ table.grid td{padding:3px 2px}
 <header class="top">
   <div class="top-row">
     <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月24日 07:23</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
+    <span class="rev">改定 2026年12月24日 14:46</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
     <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
   </div>
 </header>
@@ -364,7 +364,7 @@ const SLOTS = [
   {id:'safety', title:'安全弁メーカーの資料', hint:'安全弁・逃がし弁が付く場合。メーカーの仕様書・吹出し量の計算書・外形図（口径の計算書はこの画面で作ります）', need:'付く場合'},
   {id:'gauge', title:'圧力計・温度計のカタログ', hint:'付属する場合。客先から入手。カタログのコピーで可（協会 2020年の追加要求）', need:'付く場合'},
   {id:'hontai', title:'本体図', hint:'製作指示図（本社から届いたPDF）', need:'必須'},
-  {id:'yosetsu', title:'溶接詳細図', hint:'継手の位置・開先の形状がわかる図面（溶接明細書の備考4）', need:'溶接検査あり'}
+  {id:'yosetsu', title:'溶接詳細図', hint:'継手の位置・開先の形状がわかる図面（溶接明細書の備考4）。P.1/3〜3/3 のように分かれているので、全部入れる', need:'溶接検査あり'}
 ];
 const DAYOF = ['ミルシート（胴板・鏡板）と材料番号の照合（切断証明書／鏡板の成績書）','胴板の板厚（板厚計で当日測定）','開先検査記録','真円度検査記録（配管を使う場合は不要）','材料試験成績書と試験片','X線（RT）試験成績書とフィルム','刻印拓本の用紙'];
 
@@ -375,6 +375,11 @@ try{ const s = localStorage.getItem(KEY); if(s) S = Object.assign(S, JSON.parse(
 // ボイラー溶接士の表：資格・免許台帳（CA-08-20）を「台帳を読み込む」で読んだものを使う。読んでいなければ組み込みの表（2026-12-02 修正版）
 let WELDERS = (S.ledger && S.ledger.rows && S.ledger.rows.length) ? S.ledger.rows : WELDERS_BUILTIN;
 const save = () => { try{ if(typeof CUR !== 'undefined' && CUR && CUR.cx_dxf && typeof cxFixList === 'function') CUR.cx_fix = cxFixList(CUR); }catch(e){} if(typeof skQueueSave === 'function') skQueueSave(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+// 安全弁口径計算書に要る値で、まだ空のもの。空があるとページが黙って抜けていた（管理検査課の試用 2026-12-24）ので、足りない値を書いたページを出す
+function svLack(d, R, h1, gamma){ const n = nf, L = [['cx_sv_model','弁の型式・メーカー',1],['cx_sv_size','弁の呼び径'],['cx_sv_P','弁の設定圧力'],['cx_sv_S','弁の吹出し面積'],['cx_sv_kW','交換熱量'],['cx_sv_Tw','温水出口温度'],['cx_sv_alpha','吹出し係数α']].filter(([k, l, tx]) => tx ? blank(d[k]) : n(d[k]) == null).map(x => x[1]);
+  if(h1 == null) L.push('蒸気のエンタルピ h1'); if(gamma == null) L.push('比重量γ'); if(R.P.hi == null) L.push('最高使用圧力（被加熱側）'); return L; }
+function svLackErr(d, R, h1, gamma){ if(R.valve) return; const L = svLack(d, R, h1, gamma); if(!L.length) L.push('修正係数κ'); R.svLack = L; R.err.push(`安全弁口径計算書：まだ計算できません。足りない値：${L.join('、')}。「3 数値確認」の「安全弁（逃し弁）」に入れてください（弁の値はカタログにあります）`); }
+const svBlankPage = (d, L) => ({R6:`${d.cx_sv_maker || ''}　${d.cx_sv_model || ''}`.trim(), X20:nf(d.cx_sv_S) ?? '', X21:nf(d.cx_sv_size) ?? '', X24:'', B32:`【未入力】まだ計算できません。足りない値：${L.join('、')}`, B43:''});
 const FILES = {};          // 添付ファイル（ブラウザを閉じると消える）
 
 /* ===================== 生産管理システムとのつなぎ（ミラー） =====================
@@ -1238,6 +1243,7 @@ function runCalc(d){
     else { R.valve = Object.assign({kW, h1, Tw, S:Sv, alpha, gamma, kappa, dT, Kp:0.75, P:svPhi, set:svSet}, Calc.safetyValve({P:svPhi, kW, h1, Tw, S:Sv, alpha, gamma, kappa}));
     R.items.push({grp:'安全弁', name:'逃し弁の吹出し量', tc:R.valve.W, t:R.valve.W2, ok:R.valve.ok, unit:'kg/h', cmp:'必要量 ＜ 弁の吹出し量'}); }
   }
+  svLackErr(d, R, sv[1], sv[5]);
   // 水圧試験圧力
   R.hyd = {};
   ['hi','src'].forEach(s => {
@@ -1428,7 +1434,8 @@ function runCalcTank(d){
     if(nf(d.cx_sv_size) != null && svP0 == null) R.err.push(`安全弁：弁の設定圧力（カタログの「設定圧力」「吹始め圧力」）を入れてください。最高使用圧力と同じなら ${R.P.hi ?? ''}（最高使用圧力より低い弁もあります）`);
     if(nf(d.cx_sv_size) == null) R.err.push('安全弁：弁の呼び径が空です。ノズル表に安全弁口（逃がし口）が見つからないので、図面で確かめて入れてください');
     const v = [nf(d.cx_sv_kW), nf(d.cx_sv_h1) ?? (rw && rw[2]), nf(d.cx_sv_Tw), nf(d.cx_sv_S), nf(d.cx_sv_alpha), nf(d.cx_sv_gamma) ?? (rw && rw[3])];
-    if(v.every(x => x != null) && P != null){ const [kW, h1, Tw, Sv, alpha, gamma] = v, kappa = nf(d.cx_sv_kappa) ?? 0.75; R.valve = Object.assign({kW, h1, Tw, S:Sv, alpha, gamma, kappa, dT:R.T.src - Tw, Kp:0.75, P, set}, Calc.safetyValve({P, kW, h1, Tw, S:Sv, alpha, gamma, kappa})); R.items.push({grp:'安全弁', name:'安全弁の吹出し量', tc:R.valve.W, t:R.valve.W2, ok:R.valve.ok, unit:'kg/h', cmp:'必要量 ＜ 弁の吹出し量'}); } }
+    if(v.every(x => x != null) && P != null){ const [kW, h1, Tw, Sv, alpha, gamma] = v, kappa = nf(d.cx_sv_kappa) ?? 0.75; R.valve = Object.assign({kW, h1, Tw, S:Sv, alpha, gamma, kappa, dT:R.T.src - Tw, Kp:0.75, P, set}, Calc.safetyValve({P, kW, h1, Tw, S:Sv, alpha, gamma, kappa})); R.items.push({grp:'安全弁', name:'安全弁の吹出し量', tc:R.valve.W, t:R.valve.W2, ok:R.valve.ok, unit:'kg/h', cmp:'必要量 ＜ 弁の吹出し量'}); }
+    svLackErr(d, R, v[1], v[5]); }
   // 水圧試験圧力
   R.hyd = {}; ['hi', 'src'].forEach(s => { const parts = ((d.cx_hp || []).length ? d.cx_hp : autoHpTank(d, R)).filter(p => sideKey(p.side) === s).map(p => ({p, sg:boltSig(S(/ソケット|ネック|コイル|胴板|鏡板/.test(p.name) ? p.mat : plateMat(p.mat), s), p.mat, s === 'hi' ? Math.max(sfM ?? 0, nf(d.cx_tk_mh_M) ?? 0) : sfM, R.std)})), okp = parts.filter(x => x.sg);
     if(!okp.length || R.P[s] == null){ R.hyd[s] = null; return; } const h = Calc.hydro({P:R.P[s], k:R.k, parts:okp.map(x => [x.sg.sn, x.sg.sa]), up:s === 'src', digits:s === 'src' && R.P.src >= 1 ? 2 : 3});
@@ -2480,6 +2487,7 @@ function calcBookPagesTank(R){
   if(R.valve){ const x = R.valve;
     add('安全弁', {R6:`${d.cx_sv_maker || ''}　${d.cx_sv_model || ''}`.trim(), X15:x.P.toFixed(3), X16:x.P1.toFixed(3), X17:R.svT, X18:R.svT2, X19:x.kW * 3600, AF19:'（', AG19:x.kW, AK19:'kW）', X20:x.S, X21:nf(d.cx_sv_size) ?? d.cx_sv_size, X22:x.h1, X24:x.h2, AF24:'(', AG24:x.Tw, AJ24:'℃ )', X25:(+x.gamma).toFixed(3), X26:x.kappa, X28:x.alpha, X29:x.Kp, X30:x.W, X31:x.W2,
       B32:x.W < x.W2 ? 'Ｗ＜Ｗ’となるので、指定安全弁の吹出し可能量は、熱入力に対する吹出し量を上回る。' : 'NG', X42:x.S2, B43:x.S2 <= x.S ? 'S’＜S となるので、指定安全弁の径は、必要とされる安全弁の口径面積を上回る。' : 'NG'}); }
+  else add('安全弁', svBlankPage(d, R.svLack || []));
   return P;
 }
 // 穴の補強（貯湯槽）：熱交換器の様式の値を、鏡の球の部分・板を丸めた筒（内径基準）に合わせて書きかえる
@@ -3545,6 +3553,7 @@ function calcBookPages(R){
     add('安全弁', {R6:`${d.cx_sv_maker || ''}　${d.cx_sv_model || ''}  ${d.cx_sv_size || ''}A`.trim(), X15:x.set != null ? x.P.toFixed(3) : fP(x.P), X16:x.set != null ? x.P1.toFixed(3) : x.P1, X17:R.svP < R.svB ? Math.round(satTemp(R.svP)) : R.T.hi, X18:Math.round(satTemp(Math.round(R.svP * 1100) / 1000)),   /* 水の温度は蒸気側の圧力（弁の設定圧力の方が低ければその圧力）の飽和温度。吹出し量決定温度はその1.1倍の圧力 */  X19:x.kW * 3600, AF19:'（', AG19:x.kW, AK19:'kW）', X20:x.S, X21:nf(d.cx_sv_size) ?? d.cx_sv_size, X22:x.h1, X24:x.h2, AF24:'(', AG24:x.Tw, AJ24:'℃ )',
       X25:x.gamma == null ? '' : (+x.gamma).toFixed(3), X26:x.kappa, X28:x.alpha, X29:x.Kp, X30:x.W, X31:x.W2,
       B32:x.W < x.W2 ? 'Ｗ＜Ｗ’となるので、指定安全弁の吹出し可能量は、熱入力に対する吹出し量を上回る。' : 'NG', X42:x.S2, B43:x.S2 <= x.S ? 'S’＜S となるので、指定安全弁の径は、必要とされる安全弁の口径面積を上回る。' : 'NG'}); }
+  else add('安全弁', svBlankPage(d, R.svLack || []));
   return P;
 }
 
@@ -5092,12 +5101,12 @@ function step4(){
     <p class="lead">上から、提出するPDFに綴じる順番です。PDFか画像（JPG・PNG）を選んでください。申請書・構造計算書・製造許可一覧表はこの画面で作るので、添付はいりません。</p>
     <label class="dz" id="attDrop"><b>ここにファイルをまとめてドラッグ</b>（ファイル名で自動的に振り分けます。または、クリックして選ぶ）<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg" style="display:none" data-attall="1"></label>
     ${ATT_MSG ? `<div class="attmsg">${ATT_MSG}</div>` : ''}
-    <p class="note" style="margin:6px 0 10px">各行にドラッグしても入ります。振り分けが違うときは、その行に入れ直してください。</p>
-    ${slotsNow().map((s, i) => { const sf = slotFile(s.id), own = (FILES[CUR.seiban] || {})[s.id];
+    <p class="note" style="margin:6px 0 10px">各行にドラッグしても入ります。<b>1つの行に、何ファイルでも入れられます</b>（溶接詳細図が2〜4枚に分かれているときは、全部入れてください）。振り分けが違うときは、「外す」を押して、正しい行に入れ直してください。</p>
+    ${slotsNow().map((s, i) => { const sf = slotFile(s.id), own = attOwn(s.id), pn = slotPages(sf);
       return `<div class="slot${sf ? ' done' : ''}" data-dropslot="${s.id}"><div class="no">${i+1}</div>
       <div><b>${esc(s.title)}</b> <span class="tag ${s.need==='必須' ? 'need' : 'auto'}">${esc(s.need)}</span><br><span class="src">${esc(s.hint)}</span>
-        ${sf ? `<div class="file">✓ ${esc(sf.file.name)}（${fsize(sf.file.size)}）　<span class="src">${esc(sf.from)}</span></div>` : ''}${shelfSel(s.id)}${regBox(s.id)}</div>
-      <div><input type="file" data-slot="${s.id}" accept=".pdf,.png,.jpg,.jpeg">${own ? ` <button class="mini" data-unslot="${s.id}">外す</button>` : ''}</div></div>`; }).join('')}
+        ${sf ? sf.files.map((f, k) => `<div class="file">✓ ${esc(f.name)}（${filePages(f) ? filePages(f) + '枚・' : ''}${fsize(f.size)}）　${own ? `${k ? `<button class="mini" data-upslot="${s.id}" data-i="${k}" title="1つ上へ">↑</button> ` : ''}<button class="mini" data-unslot="${s.id}" data-i="${k}">外す</button>` : `<span class="src">${esc(sf.from)}</span>`}</div>`).join('') + (pn ? `<div class="src">合計 <b>${pn}枚</b>${sf.files.length > 1 ? '（上から順に綴じます）' : ''}</div>` : '') : ''}${s.id === 'yosetsu' && !isNi(CUR) && pn === 1 ? '<div class="svwarn" style="margin:4px 0">溶接詳細図が1枚だけです。図面の右下の「P.1/3」などを見て、残りの枚も入れてください。</div>' : ''}${shelfSel(s.id)}${regBox(s.id)}</div>
+      <div><input type="file" multiple data-slot="${s.id}" accept=".pdf,.png,.jpg,.jpeg">${own ? '<div class="src">選ぶと、追加されます</div>' : ''}</div></div>`; }).join('')}
     <p class="note">添付したファイルは、このパソコンのブラウザに残ります（別のパソコンでは出ません）。外すときは各行の「外す」を押してください。</p></div>
    <div class="card"><h2>資料の棚 <span class="tag auto">${SHELF.length} 件</span></h2>
     ${SHELF_OK ? (SHELF.length ? `<div class="tw"><table class="list"><colgroup><col style="width:200px"><col style="width:200px"><col><col style="width:90px"><col style="width:70px"></colgroup>
@@ -5118,10 +5127,22 @@ const SHELF_KINDS = {safety:'安全弁メーカーの資料', gauge:'圧力計�
 let SHELF = [], SHELF_OK = false;
 /* 案件ごとの添付ファイル（本体図・溶接詳細図など）を、このパソコンのブラウザに残す */
 function attDb(){ return new Promise((ok, ng) => { try{ const r = indexedDB.open('ichiatsu-att', 1); r.onupgradeneeded = () => r.result.createObjectStore('f', {keyPath:'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); } catch(e){ ng(e); } }); }
-async function attPut(sb, slot, f){ try{ const db = await attDb(); await new Promise((ok, ng) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put({id:sb + '|' + slot, sb, slot, file:f, name:f.name, type:f.type, at:Date.now()}); t.oncomplete = ok; t.onerror = () => ng(t.error); }); }catch(e){} }
+// 1つの行に何ファイルでも入る（溶接詳細図は P.1/3〜3/3 が別々のファイルのことがある。管理検査課の試用 2026-12-24）
+const attNat = (a, b) => a.name.localeCompare(b.name, 'ja', {numeric:true});
+const attOwn = id => { const x = CUR && (FILES[CUR.seiban] || {})[id]; return x || null; };
+function attAdd(slot, list){ const F = (FILES[CUR.seiban] = FILES[CUR.seiban] || {}), a = (F[slot] || []).slice(), srt = a.every((x, i) => !i || attNat(a[i - 1], x) <= 0); let rep = 0;
+  [...list].sort(attNat).forEach(f => { const i = a.findIndex(x => x.name === f.name); if(i >= 0){ a[i] = f; rep++; } else a.push(f); }); if(srt) a.sort(attNat); F[slot] = a;   // 「↑」で並べ替えていなければ、名前の順にそろえる
+  attPut(CUR.seiban, slot, a); return rep; }
+const attExt = f => /\.(pdf|png|jpe?g)$/i.test(f.name);
+// 枚数（PDFのページ数）。数え終わったら画面を書き直す
+const PGN = new WeakMap();
+function filePages(f){ if(PGN.has(f)) return PGN.get(f); if(!/\.pdf$/i.test(f.name)){ PGN.set(f, 1); return 1; } if(!window.PDFLib) return null; PGN.set(f, null);
+  f.arrayBuffer().then(b => PDFLib.PDFDocument.load(new Uint8Array(b), {ignoreEncryption:true})).then(d => { PGN.set(f, d.getPageCount()); if(CUR && (STEP === 3 || STEP === 4)){ clearTimeout(filePages.t); filePages.t = setTimeout(renderStep, 150); } }).catch(() => PGN.set(f, 0)); return null; }
+const slotPages = sf => { if(!sf) return 0; const n = sf.files.map(filePages); return n.some(x => !x) ? null : n.reduce((a, b) => a + b, 0); };
+async function attPut(sb, slot, f){ try{ const db = await attDb(); await new Promise((ok, ng) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put({id:sb + '|' + slot, sb, slot, files:f, at:Date.now()}); t.oncomplete = ok; t.onerror = () => ng(t.error); }); }catch(e){} }
 async function attDel(sb, slot){ try{ const db = await attDb(); await new Promise((ok, ng) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').delete(sb + '|' + slot); t.oncomplete = ok; t.onerror = () => ng(t.error); }); }catch(e){} }
 async function attLoad(sb){ try{ const db = await attDb(); const all = await new Promise((ok, ng) => { const q = db.transaction('f').objectStore('f').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ng(q.error); });
-  const F = (FILES[sb] = FILES[sb] || {}); let n = 0; all.filter(d => d.sb === sb).forEach(d => { if(!F[d.slot]){ F[d.slot] = (d.file instanceof File) ? d.file : new File([d.file], d.name || d.slot, {type:d.type || ''}); n++; } }); return n; }catch(e){ return 0; } }
+  const F = (FILES[sb] = FILES[sb] || {}); let n = 0; all.filter(d => d.sb === sb).forEach(d => { if(!F[d.slot]){ F[d.slot] = d.files || [(d.file instanceof File) ? d.file : new File([d.file], d.name || d.slot, {type:d.type || ''})]; n++; } }); return n; }catch(e){ return 0; } }
 function shelfDb(){ return new Promise((ok, ng) => { try{ const r = indexedDB.open('ichiatsu-shelf', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('docs', {keyPath:'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); } catch(e){ ng(e); } }); }
 async function shelfLoad(){ try{ const db = await shelfDb(); SHELF = await new Promise((ok, ng) => { const q = db.transaction('docs').objectStore('docs').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ng(q.error); }); SHELF_OK = true; } catch(e){ SHELF = []; SHELF_OK = false; } }
@@ -5141,8 +5162,8 @@ function shelfChosen(kind){
 }
 /* 添付欄の実際のファイル：その案件で添付したもの、なければ棚のもの */
 function slotFile(id){
-  const f = (FILES[CUR.seiban] || {})[id]; if(f) return {file:f, from:'添付'};
-  if(SHELF_KINDS[id]){ const d = shelfChosen(id); if(d) return {file:d.file, from:'棚：' + d.name}; }
+  const f = attOwn(id); if(f) return {file:f[0], files:f, from:'添付'};
+  if(SHELF_KINDS[id]){ const d = shelfChosen(id); if(d) return {file:d.file, files:d.files || [d.file], from:'棚：' + d.name}; }
   return null;
 }
 const fsize = n => n >= 1048576 ? (n/1048576).toFixed(1) + ' MB' : Math.ceil(n/1024) + ' KB';
@@ -5169,6 +5190,7 @@ function checks(){
   { const c = listCase(); if(c && c.kojiSei === false && c.koji === CUR.koji) add('工事名', 'warn', '現場名（略称）のままです。「1 基本情報」で正式な工事名に直してください'); else if(c && c.kojiSei && c.koji !== CUR.koji) add('工事名', 'warn', `生産管理の工事名「${c.koji}」と違います`);
     if(c && !blank(c.kensa) && c.kensa !== CUR.d_juken) add('受検希望日', 'warn', `生産管理の検査日 ${c.kensa} と違います（入力 ${CUR.d_juken || 'なし'}）`); }
   const R = runCalc(CUR);
+  { const pn = slotPages(slotFile('yosetsu')); if(pn) add('溶接詳細図の枚数', pn === 1 ? 'warn' : 'ok', pn === 1 ? '1枚だけです。図面の右下の「P.1/3」などを見て、残りの枚も「4 添付」に入れてください' : `${pn}枚を綴じます`); }
   add('全数値の確認', CUR.cx_resp ? 'ok' : 'warn', CUR.cx_resp ? '確認ずみ（責任は作成者）' : 'ステップ3「数値確認」の下の「全数値を確認しました」にチェックが要ります');
   add('図面の値', CUR.cx_checked ? 'ok' : 'warn', CUR.cx_checked ? '確認済み' : (CUR.cx_from ? `${CUR.cx_from} のまま。ステップ2・3で図面と見比べる` : 'ステップ2で確認'));
   add('新旧規格', R.stdAuto === 'old' || R.stdAuto === 'new' ? (CUR.cx_std !== 'auto' && CUR.cx_std !== R.stdAuto ? 'warn' : 'ok') : 'warn',
@@ -5624,7 +5646,8 @@ async function makePdf(){
     };
     const f = FILES[CUR.seiban] || {}, slots = slotsNow();
     const addSlot = async id => {
-      const s = slots.find(x => x.id === id), sf = slotFile(id), file = sf && sf.file; if(!s || !file) return;
+      const s = slots.find(x => x.id === id), sf = slotFile(id); if(!s || !sf) return;
+      for(const file of sf.files){
       prog.textContent = `「${s.title}」を綴じています…`;
       const bytes = new Uint8Array(await file.arrayBuffer());
       if(/\.pdf$/i.test(file.name)){
@@ -5636,6 +5659,7 @@ async function makePdf(){
         const page = out.addPage(A4);
         const sc = Math.min((A4[0]-2*M)/img.width, (A4[1]-2*M)/img.height);
         page.drawImage(img, {x:(A4[0]-img.width*sc)/2, y:(A4[1]-img.height*sc)/2, width:img.width*sc, height:img.height*sc});
+      }
       }
     };
     // 順番：申請書 → 製造許可一覧表 → 構造計算書（表紙〜フランジ一覧） → 穴の補強 → 水圧・容量・安全弁 → 安全弁カタログ → 圧力計 → 本体図 → 溶接詳細図
@@ -5678,19 +5702,17 @@ function attKind(name){
 }
 function attAssign(files){
   if(!CUR) return;
-  const slots = slotsNow().map(s => s.id), got = {}, other = [], skip = [], dup = [];
+  const slots = slotsNow().map(s => s.id), got = {}, other = [], skip = [];
   [...files].forEach(f => {
     if(!/\.(pdf|png|jpe?g)$/i.test(f.name)){ skip.push(f.name); return; }
     const k = attKind(f.name);
     if(!k || !slots.includes(k)){ other.push(f.name + (k && !slots.includes(k) ? '（この案件では不要）' : '')); return; }
-    if(got[k]){ dup.push(f.name); return; }
-    got[k] = f;
+    (got[k] = got[k] || []).push(f);
   });
-  const F = (FILES[CUR.seiban] = FILES[CUR.seiban] || {});
-  Object.entries(got).forEach(([k, f]) => { F[k] = f; attPut(CUR.seiban, k, f); });
+  Object.entries(got).forEach(([k, f]) => attAdd(k, f));
   const T = {mill:'ミルシート', f_zu:'消防用の図面', f_yo:'容量計算書', f_inin:'委任状', safety:'安全弁メーカーの資料', gauge:'圧力計・温度計のカタログ', hontai:'本体図', yosetsu:'溶接詳細図'};
-  const ok = Object.entries(got).map(([k, f]) => `<li>${esc(T[k])} ← ${esc(f.name)}</li>`).join('');
-  const ng = [other.length ? `振り分けできなかった（必要なら各行に入れてください）：${other.map(esc).join('、')}` : '', dup.length ? `同じ行に当たるファイルが複数あったので、最初の1つだけ使いました。使わなかった：${dup.map(esc).join('、')}` : '', skip.length ? `PDF・画像ではないので入れませんでした：${skip.map(esc).join('、')}` : ''].filter(Boolean).map(x => `<div class="attng">${x}</div>`).join('');
+  const ok = Object.entries(got).map(([k, f]) => `<li>${esc(T[k])} ← ${f.slice().sort(attNat).map(x => esc(x.name)).join('、')}</li>`).join('');
+  const ng = [other.length ? `振り分けできなかった（必要なら各行に入れてください）：${other.map(esc).join('、')}` : '', skip.length ? `PDF・画像ではないので入れませんでした：${skip.map(esc).join('、')}` : ''].filter(Boolean).map(x => `<div class="attng">${x}</div>`).join('');
   ATT_MSG = `<b>振り分けた結果</b><ul>${ok || '<li>（振り分けできたものはありません）</li>'}</ul>${ng}`;
   renderStep();
 }
@@ -5701,8 +5723,8 @@ document.addEventListener('drop', e => {
   e.preventDefault(); z.classList.remove('over');
   const fs = [...e.dataTransfer.files]; if(!fs.length || !CUR) return;
   if(z.id === 'attDrop') return attAssign(fs);
-  const f = fs.find(x => /\.(pdf|png|jpe?g)$/i.test(x.name)); if(!f) return alert('PDFか画像（JPG・PNG）をドラッグしてください');
-  (FILES[CUR.seiban] = FILES[CUR.seiban] || {})[z.dataset.dropslot] = f; attPut(CUR.seiban, z.dataset.dropslot, f); ATT_MSG = ''; renderStep(); toast('添付しました');
+  const f = fs.filter(attExt); if(!f.length) return alert('PDFか画像（JPG・PNG）をドラッグしてください');
+  attAdd(z.dataset.dropslot, f); ATT_MSG = f.length < fs.length ? `<div class="attng">PDF・画像ではないので入れませんでした：${fs.filter(x => !attExt(x)).map(x => esc(x.name)).join('、')}</div>` : ''; renderStep(); toast(`${f.length}ファイルを添付しました`);
 });
 document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z){ e.preventDefault(); z.classList.add('over'); } });
 document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#dxfDrop'); if(z) z.classList.remove('over'); });
@@ -5764,7 +5786,7 @@ document.addEventListener('change', e => {
   if(t.dataset.shelfpick && CUR){ CUR['shelf_' + t.dataset.shelfpick] = t.value; if(t.dataset.shelfpick === 'gauge' && t.value && t.value !== 'none'){ S.lastGauge = t.value; } save(); renderStep(); return; }
   if(t.dataset.pick && CUR && t.value !== ''){ const key = t.dataset.pick.replace(/_(hi|src)$/,''); const c = ((CALC_FOUND || {})[key] || [])[+t.value]; if(!c) return; CUR[t.dataset.pick] = String(c.val); (CUR._pick = CUR._pick || {})[t.dataset.pick] = +t.value; if(/^(mat|eff)_/.test(t.dataset.pick)){ CUR.joint_hi = jointFrom(CUR.mat_hi, CUR.eff_hi); CUR.joint_src = jointFrom(CUR.mat_src, CUR.eff_src); } save(); renderStep(); }
   if(t.dataset.attall && t.files.length){ attAssign(t.files); return; }
-  if(t.dataset.slot && CUR && t.files[0]){ (FILES[CUR.seiban] = FILES[CUR.seiban] || {})[t.dataset.slot] = t.files[0]; attPut(CUR.seiban, t.dataset.slot, t.files[0]); renderStep(); toast('添付しました'); }
+  if(t.dataset.slot && CUR && t.files[0]){ const L = [...t.files].filter(attExt); if(!L.length){ alert('PDFか画像（JPG・PNG）を選んでください'); return; } attAdd(t.dataset.slot, L); renderStep(); toast(`${L.length}ファイルを添付しました`); }
 });
 document.addEventListener('click', e => {
   { const b = e.target.closest && e.target.closest('[data-ansq]'); if(b && CUR){ cxAnswer(b.dataset.ansq, b.dataset.v); return; } }
@@ -5778,13 +5800,14 @@ document.addEventListener('click', e => {
   if(b.dataset.step !== undefined){ STEP = +b.dataset.step; NAVSYNC = true; renderStep(); return; }
   if(b.dataset.rowadd){ const a = CUR[b.dataset.rowadd] = CUR[b.dataset.rowadd] || []; a.push(a.length ? Object.fromEntries(Object.keys(a[a.length-1]).map(k => [k, ''])) : {}); save(); renderStep(); return; }
   if(b.dataset.rowdel){ CUR[b.dataset.rowdel].splice(+b.dataset.i, 1); save(); renderStep(); return; }
-  if(b.dataset.shelfadd){ const id = b.dataset.shelfadd, f = (FILES[CUR.seiban] || {})[id], nm = ($('#shelfName-' + id).value || '').trim();
+  if(b.dataset.shelfadd){ const id = b.dataset.shelfadd, fs = attOwn(id), f = fs && fs[0], nm = ($('#shelfName-' + id).value || '').trim();
     if(!f) return; if(!nm){ toast('型式を入れてください'); return; }
-    const doc = {id:'d' + Date.now(), kind:id, name:nm, fileName:f.name, size:f.size, file:f, added:today()};
+    const doc = {id:'d' + Date.now(), kind:id, name:nm, fileName:fs.map(x => x.name).join('、'), size:fs.reduce((a, x) => a + x.size, 0), file:f, files:fs.slice(), added:today()};
     shelfPut(doc).then(() => { CUR['shelf_' + id] = ''; if(id === 'gauge'){ S.lastGauge = doc.id; } save(); renderStep(); toast('棚に登録しました'); }).catch(() => toast('棚に登録できませんでした'));
     return; }
   if(b.dataset.shelfdel){ if(!confirm('棚から削除しますか？')) return; shelfDel(b.dataset.shelfdel).then(() => { renderStep(); toast('削除しました'); }); return; }
-  if(b.dataset.unslot){ delete (FILES[CUR.seiban] || {})[b.dataset.unslot]; attDel(CUR.seiban, b.dataset.unslot); renderStep(); return; }
+  if(b.dataset.unslot){ const id = b.dataset.unslot, a = (attOwn(id) || []).slice(); a.splice(+b.dataset.i, 1); if(a.length){ FILES[CUR.seiban][id] = a; attPut(CUR.seiban, id, a); } else { delete (FILES[CUR.seiban] || {})[id]; attDel(CUR.seiban, id); } renderStep(); return; }
+  if(b.dataset.upslot){ const id = b.dataset.upslot, a = (attOwn(id) || []).slice(), i = +b.dataset.i; [a[i - 1], a[i]] = [a[i], a[i - 1]]; FILES[CUR.seiban][id] = a; attPut(CUR.seiban, id, a); renderStep(); return; }
 });
 $('#wizPrev').onclick = () => { if(STEP > 0){ STEP--; NAVSYNC = true; renderStep(); } };
 $('#wizNext').onclick = () => { if(STEP < STEPS.length - 1){ STEP++; NAVSYNC = true; renderStep(); } else closeWiz(); };
