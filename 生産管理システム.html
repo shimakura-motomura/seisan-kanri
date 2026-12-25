@@ -4968,15 +4968,8 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     });
   }
 
-  let ocrCooldownUntil = 0; // 連打防止:前回の送信から5秒間は次の送信を受け付けない
-
   async function handleFile(file) {
     if (file.type !== "application/pdf") { alert("PDFファイルを選んでください"); return; }
-    if (Date.now() < ocrCooldownUntil) {
-      alert("連続送信を防ぐため、少し間隔をあけてお試しください(あと" + Math.ceil((ocrCooldownUntil - Date.now()) / 1000) + "秒)");
-      return;
-    }
-    ocrCooldownUntil = Date.now() + 5000;
     const dropZone = document.getElementById("dropZone");
     const ocrStatus = document.getElementById("ocrStatus");
     ocrStatus.style.display = "block";
@@ -8540,7 +8533,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月24日 14:47";
+  const APP_REV = "2026年12月25日 09:42";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
