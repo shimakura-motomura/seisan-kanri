@@ -170,6 +170,21 @@
 
   /* ---- 工程表(週ごとの製造工程表) ---- */
   .wk-wrap { padding: 0 16px 40px; }
+  /* 請求一覧 */
+  .wk-bar #sqTitle { font-size: 18px; min-width: 120px; text-align: center; }
+  .sq-wrap { border: 2px solid var(--color-divider); overflow: auto; max-height: calc(100vh - 170px); width: fit-content; max-width: 100%; }
+  .sq-tbl { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .sq-tbl th, .sq-tbl td { box-sizing: border-box; height: 22px; padding: 1px 5px; border-bottom: 1px solid var(--color-divider); border-right: 1px solid #e3e3e3; background: var(--color-bg); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; line-height: 1.2; }
+  .sq-tbl th { position: sticky; top: 0; z-index: 2; background: var(--color-neutral-200); font-size: 11px; text-align: center; }
+  .sq-tbl th.m { cursor: pointer; } .sq-tbl th.m:hover { background: #fff3c4; } .sq-tbl .ye { border-right: 2px solid #999; }
+  .sq-tbl .f1, .sq-tbl .f2, .sq-tbl .f3 { position: sticky; z-index: 1; } .sq-tbl .f1 { left: 0; text-align: left; } .sq-tbl .f2 { left: 124px; } .sq-tbl .f3 { left: 218px; border-right: 2px solid #999; }
+  .sq-tbl th.f1, .sq-tbl th.f2, .sq-tbl th.f3 { z-index: 4; } .sq-tbl th.f2 { background: #ffe9a8; }
+  .sq-tbl td.f1 { cursor: pointer; font-weight: 700; } .sq-tbl td.f1:hover { background: #fff3c4; }
+  .sq-tbl td.f2 { padding: 0 2px; } .sq-tbl td.f2 input { width: 100%; height: 19px; box-sizing: border-box; font: inherit; text-align: right; padding: 0 3px; border: 1px solid var(--color-neutral-400); background: #fff; }
+  .sq-tbl td.f2 input::placeholder { color: #c25e00; opacity: 1; } .sq-tbl td.f2 input:focus { outline: 2px solid #1f5fbf; }
+  .sq-tbl td.ok { color: #2e7d32; } .sq-tbl td.ng { color: #c25e00; font-weight: 700; } .sq-tbl td.no { color: #aaa; } .sq-tbl td.z { color: #aaa; }
+  .sq-tbl td.memo { background: #fff9d6; } .sq-tbl tr.sum td { background: var(--color-neutral-200); font-weight: 700; border-top: 2px solid #999; cursor: default; }
+  .sq-tbl tr.out td.f1 { font-weight: 400; color: #666; }
   .wk-bar { display: flex; align-items: center; gap: 8px; padding: 10px 0; flex-wrap: wrap; }
   .wk-bar button { font: inherit; font-size: 13px; padding: 6px 14px; border: 1px solid var(--color-neutral-400); background: var(--color-bg); cursor: pointer; }
   .wk-bar button:hover:not(:disabled) { background: var(--color-neutral-200); }
@@ -1205,6 +1220,17 @@
           </span>
         </span>
         <span class="menu-item-en">Settings</span>
+      </a>
+
+      <a class="menu-item" href="#" onclick="nav('seikyu');return false;">
+        <span class="menu-item-content">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2Z"></path><path d="m9 6 3 4 3-4"></path><path d="M12 10v6"></path><path d="M9 11h6"></path><path d="M9 14h6"></path></svg>
+          <span class="menu-item-text">
+            <span class="menu-item-label">請求一覧</span>
+            <span class="menu-item-desc">業者ごとの請求額</span>
+          </span>
+        </span>
+        <span class="menu-item-en">Invoices</span>
       </a>
 
     </div>
@@ -2285,6 +2311,48 @@
     </div>
   </div>
 
+  <!-- ============ 請求一覧(金額はマスターデータではなく、自分だけが見られる別ファイルにある。合言葉で読む) ============ -->
+  <div class="screen" id="screen-seikyu">
+    <header class="ich2-topbar">
+      <div class="ich2-brand">生産管理システム</div>
+      <nav class="ich2-topnav">
+        <a href="#" onclick="nav('home');return false;">トップ</a>
+        <a href="#" onclick="nav('ichiran');return false;">一覧</a>
+        <a href="#" onclick="nav('tosou');return false;">塗装</a>
+        <a href="#" onclick="nav('shukka');return false;">出荷</a>
+        <a href="#" onclick="nav('koutei');return false;">生産計画</a><a href="#" onclick="nav('wkhyo');return false;">工程表</a><a href="#" onclick="hsOpen('');return false;">履歴</a>
+        <a href="#" class="active" onclick="return false;">請求一覧</a>
+      </nav>
+    </header>
+    <div class="wk-wrap">
+      <div class="wk-bar">
+        <button type="button" id="sqPrev">◀ 前の月</button>
+        <b id="sqTitle"></b>
+        <button type="button" id="sqNext">次の月 ▶</button>
+        <button type="button" id="sqNow">当月</button>
+        <button type="button" id="sqAdd">業者を追加</button>
+        <span id="sqInfo" class="wk-cnt"></span>
+      </div>
+      <div class="sq-wrap" id="sqWrap"><table class="sq-tbl" id="sqTbl"></table></div>
+      <div class="wk-note">金額は税込みです。請求書が来たら金額を、請求がない月は 0 を入れます(Enterで次の業者へ)。「システムの合計」は、塗装の価格と出荷の金額に消費税10%を足した参考の数字です。✓=請求額と同じ、オレンジ=違う、*=価格の入っていない行がある(マウスを乗せると詳しく出ます)。過去の月は、見出しの月を押すと直せます。業者名を押すと、名前などを直せます。</div>
+    </div>
+    <div class="ich2-edit-overlay" id="sqOverlay" hidden>
+      <div class="ich2-edit-panel" style="width:min(460px,100%);">
+        <div class="ich2-edit-head"><span class="no" id="sqEdTitle">業者を追加</span><span class="sub"></span></div>
+        <div class="ich2-edit-body wk-edb">
+          <label>業者名<input type="text" id="sqF_name"></label>
+          <label title="塗装の「業者」・出荷の「会社」に入っている名前の、はじめの文字。いくつもあるときは「、」で区切る">システム名<input type="text" id="sqF_sys" placeholder="例 富士 / 防蝕、東京防蝕(無ければ空欄)"></label>
+          <label>合計<select id="sqF_tot"><option value="1">合計に入れる</option><option value="">合計に入れない</option></select></label>
+        </div>
+        <div class="ich2-edit-foot">
+          <button type="button" class="ich2-edit-cancel" id="sqEdCancel">キャンセル</button>
+          <button type="button" class="ich2-edit-save" id="sqEdOk">登録する</button>
+          <span class="ich2-edit-hint" id="sqEdMsg"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
 <script src="aikotoba.js"></script>
 <script>
   const GAS_URL = "https://script.google.com/macros/s/AKfycbxsFKa97XhdXtugAVSXMp0Vz64-fR-XrcmkF2U_W_A_Dl9PvCds6KfdtHhjXX7GxjYA6Q/exec";
@@ -2377,11 +2445,189 @@
     if (screen === "koutei" && !initialized.koutei) { initKoutei(); initialized.koutei = true; }
     else if (screen === "koutei" && navStale.koutei) { navStale.koutei = false; ktLoad(); }
     if (screen === "ichiran" && initialized.ichiran) ich2PullNew();   // 別のタブや別のパソコンで登録した分も、一覧に戻ったときに載せる
+    if (screen === "seikyu") sqOpen();
     if (screen === "wkhyo") { if (!initialized.wkhyo) { initialized.wkhyo = true; wkInit(); } else wkReload(); }
     if (screen === "ichiran" && !initialized.ichiran) { initIchiran(); initialized.ichiran = true; }
     else if (screen === "ichiran" && ich2ArchMode) { ich2SetArch(false); }   // 出荷済み表示は、別の画面から戻ってきたら通常表示に戻す
     else if (screen === "ichiran" && (ich2KeepMake.size || ich2KeepBuy.size)) { ich2KeepMake.clear(); ich2KeepBuy.clear(); if (typeof ich2RenderAll === "function") ich2RenderAll(); }
     if (screen === "tosou") setTimeout(() => { if (typeof tsFit === "function") tsFit(); }, 0);
+  }
+
+  // ================= 請求一覧 =================
+  //  空欄=請求書がまだ来ていない(未着) / 0=請求なし。金額は税込み
+  let sqData = null, sqYm = 0, sqSys = null, sqSysErr = "", sqBusy = false, sqOld = null, sqInited = false, sqChain = Promise.resolve(), sqSaving = 0;
+  const SQ_FIRST = 202401;
+  const sqAddM = (ym, k) => { const n = Math.floor(ym / 100) * 12 + (ym % 100) - 1 + k; return Math.floor(n / 12) * 100 + n % 12 + 1; };
+  const sqThis = () => { const d = new Date(); return d.getFullYear() * 100 + d.getMonth() + 1; };
+  const sqCur = () => new Date().getDate() <= 15 ? sqAddM(sqThis(), -1) : sqThis();   // 月末締め・翌月10日ごろまで処理なので、15日までは前月(請求の画面と同じ)
+  const sqYen = v => v === undefined || v === "" ? "" : typeof v === "number" ? v.toLocaleString() : String(v);
+  const sqNum = v => typeof v === "number" ? v : 0;
+  const sqNm = v => String(v == null ? "" : v).normalize("NFKC").replace(/[\s()株有]/g, "").toUpperCase();
+  function sqInit() {
+    sqInited = true;
+    const $ = id => document.getElementById(id);
+    const go = ym => { if (ym < SQ_FIRST || ym > sqThis()) return; sqYm = ym; sqRender(); $("sqWrap").scrollLeft = 0; };
+    $("sqPrev").addEventListener("click", () => go(sqAddM(sqYm, -1)));
+    $("sqNext").addEventListener("click", () => go(sqAddM(sqYm, 1)));
+    $("sqNow").addEventListener("click", () => go(sqCur()));
+    $("sqAdd").addEventListener("click", () => sqEdit(null));
+    $("sqTbl").addEventListener("click", e => {
+      const th = e.target.closest("th.m"), td = e.target.closest("td.f1[data-i]");
+      if (th) go(Number(th.dataset.m));
+      else if (td) sqEdit(sqData.rows[Number(td.dataset.i)]);
+    });
+    $("sqTbl").addEventListener("change", e => { if (e.target.matches("input[data-i]")) sqInput(e.target); });
+    $("sqTbl").addEventListener("focusin", e => { if (e.target.matches("input[data-i]")) e.target.select(); });
+    $("sqTbl").addEventListener("keydown", e => {
+      if (!e.target.matches("input[data-i]") || e.isComposing || !/^(Enter|ArrowDown|ArrowUp)$/.test(e.key)) return;
+      e.preventDefault();
+      const all = [...$("sqTbl").querySelectorAll("input[data-i]")], n = all[all.indexOf(e.target) + (e.key === "ArrowUp" ? -1 : 1)];
+      if (n) n.focus(); else e.target.blur();
+    });
+    $("sqEdCancel").addEventListener("click", () => { $("sqOverlay").hidden = true; });
+    $("sqEdOk").addEventListener("click", sqEditOk);
+    $("sqOverlay").addEventListener("keydown", e => { if (e.key === "Escape") $("sqOverlay").hidden = true; else if (e.key === "Enter" && !e.isComposing && e.target.tagName === "INPUT") { e.preventDefault(); sqEditOk(); } });
+  }
+  async function sqOpen() {
+    if (!sqInited) sqInit();
+    if (!sqYm) sqYm = sqCur();
+    sqRender();
+    if (sqBusy) return;
+    sqBusy = true;
+    sqLoadSys();
+    try {
+      await sqChain;   // 保存の途中なら、終わってから読む(入れた金額が一瞬消えないように)
+      const n0 = sqSaving, j = await (await gasPostRetry({ type: "seikyuGet" })).json();
+      if (j.result !== "success") throw new Error(j.message || "読み込めませんでした");
+      if (!Array.isArray(j.rows)) throw new Error("GASがまだ古い版です");
+      const a = document.activeElement, typing = a && a.matches && a.matches("#sqTbl input");
+      if (!sqData || (n0 === sqSaving && !typing)) { sqData = { rows: j.rows }; sqRender(); }   // 読んでいる間に入力が始まっていたら、画面の方を残す
+    } catch (e) { if (!sqData) document.getElementById("sqInfo").textContent = "読み込めませんでした: " + e.message; }
+    finally { sqBusy = false; }
+  }
+  // システムの合計: 塗装の「価格」(納品した月)と、出荷の「金額」(搬入した月)。請求の画面と同じ数え方
+  async function sqLoadSys() {
+    try {
+      const keys = TOSOU_TABS.map(t => t.key);
+      const [got, sk] = await Promise.all([ich2FetchSheetsRanges(keys.map(k => "塗装_" + k).concat(["塗装_過去"])), ich2FetchJson(GAS_URL + "?type=shukka")]);
+      const past = got[keys.length], h = past[0] || [], iTab = h.indexOf("タブ"), out = [];
+      const put = (co, ym, amt, src) => { co = sqNm(co); if (co && ym && !co.includes("社内")) out.push({ co, ym, amt, src }); };
+      TOSOU_TABS.forEach((tab, i) => {
+        tsListFromRows(got[i], tab).list.filter(o => String(o.get("完成納品") || "").trim() && tsIsDone(o))
+          .concat(tsListFromRows([h].concat(past.slice(1).filter(r => r[iTab] === tab.key)), tab, null, "過去:").list.filter(o => String(o.get("完成納品") || "").trim()))
+          .forEach(o => put(o.get("業者"), tsbMonthOf(o), tsbPrice(o), tab.key));
+      });
+      skkParse(sk).filter(r => r.status === "確定" || (r.status === "キャンセル" && Number(r.amount) > 0))
+        .forEach(r => put(r.company, r.dateVal === 99999999 ? 0 : Math.floor(r.dateVal / 100), Number(r.amount) || 0, "出荷"));
+      sqSys = out; sqSysErr = "";
+    } catch (e) { sqSysErr = "システムの合計を読み込めませんでした"; }
+    sqRenderSys();
+  }
+  function sqSysOf(row, ym) {   // その業者・その月の合計(税込み)
+    const ks = String(row.sys || "").split(/[、,，]/).map(sqNm).filter(Boolean);
+    if (!ks.length || !sqSys) return null;
+    const l = sqSys.filter(o => o.ym === ym && ks.some(k => o.co.startsWith(k)));
+    const net = l.reduce((a, o) => a + o.amt, 0);
+    return { n: l.length, no: l.filter(o => !o.amt).length, sum: Math.round(net * 110 / 100), src: [...new Set(l.map(o => o.src))].join("・") };
+  }
+  function sqSysCell(row) {
+    if (!String(row.sys || "").trim()) return ["no", "-", "システムの業者名が入っていません"];
+    if (!sqSys) return ["no", sqSysErr ? "?" : "…", sqSysErr || "読み込み中"];
+    const s = sqSysOf(row, sqYm), v = row.v[sqYm], star = s.no ? "*" : "";
+    if (!s.n) return ["no", "-", "この月の納品・搬入はありません"];
+    const tip = s.src + " " + s.n + "件" + (s.no ? "(うち価格なし " + s.no + "件)" : "");
+    if (typeof v !== "number") return ["", sqYen(s.sum) + star, tip];
+    const d = v - s.sum;   // 1円までの差は、端数の切り上げ・切り捨ての違い
+    return Math.abs(d) <= 1 ? ["ok", "✓ " + sqYen(s.sum) + star, tip + "\n請求額と同じです"] : ["ng", sqYen(s.sum) + star, tip + "\n請求額の方が " + sqYen(Math.abs(d)) + "円 " + (d > 0 ? "多い" : "少ない")];
+  }
+  const sqLate = r => {   // 未着: 空欄で、前の3か月のどこかに記入がある業者だけ(もう取引のない業者には出さない)
+    const b = r.v[sqYm]; return r.tot && (b === undefined || b === "") && [1, 2, 3].some(k => { const x = r.v[sqAddM(sqYm, -k)]; return x !== undefined && x !== ""; });
+  };
+  const sqSum = ym => sqData.rows.reduce((a, r) => a + (r.tot ? sqNum(r.v[ym]) : 0), 0);
+  function sqMonths() { const l = []; for (let m = sqAddM(sqYm, -1); m >= SQ_FIRST; m = sqAddM(m, -1)) l.push(m); return l; }
+  function sqHead() {
+    const T = document.getElementById("sqInfo"), t = sqData.rows.filter(r => r.tot), n = t.filter(r => typeof r.v[sqYm] === "number").length;
+    T.textContent = "記入済 " + n + " / 未着 " + t.filter(sqLate).length + " / 合計 " + sqYen(sqSum(sqYm)) + "円";
+  }
+  function sqRender() {
+    const $ = id => document.getElementById(id), E = ich2Esc;
+    $("sqTitle").textContent = Math.floor(sqYm / 100) + "年" + (sqYm % 100) + "月";
+    $("sqPrev").disabled = sqYm <= SQ_FIRST; $("sqNext").disabled = sqYm >= sqThis(); $("sqAdd").disabled = !sqData;
+    if (!sqData) { $("sqTbl").innerHTML = ""; $("sqWrap").hidden = true; $("sqInfo").textContent = "読み込み中..."; return; }
+    $("sqWrap").hidden = false;
+    const ms = sqMonths(), ye = m => m % 100 === 1 ? " ye" : "";   // 1月の右に、年の区切り線
+    let h = '<colgroup><col style="width:124px"><col style="width:94px"><col style="width:94px">' + ms.map(() => '<col style="width:74px">').join("") + "</colgroup>";
+    h += '<thead><tr><th class="f1">業者</th><th class="f2">' + (sqYm % 100) + '月(入力)</th><th class="f3">システムの合計</th>' + ms.map(m => '<th class="m' + ye(m) + '" data-m="' + m + '" title="押すと、この月を入力の欄に出します">' + "'" + String(m).slice(2, 4) + "/" + (m % 100) + "月</th>").join("") + "</tr></thead><tbody>";
+    const cell = (r, m) => { const v = r.v[m], mm = r.memo && r.memo[m]; return '<td class="' + (v === 0 ? "z" : "") + (mm ? " memo" : "") + ye(m) + '"' + (mm ? ' title="' + E(mm) + '"' : "") + ">" + E(sqYen(v)) + "</td>"; };
+    const line = (r, i) => { const c = sqSysCell(r), mm = r.memo && r.memo[sqYm];
+      return '<tr class="' + (r.tot ? "" : "out") + '"><td class="f1" data-i="' + i + '" title="' + E(r.name) + '">' + E(r.name) + '</td><td class="f2"><input type="text" autocomplete="off" data-i="' + i + '" value="' + E(sqYen(r.v[sqYm])) + '"' + (sqLate(r) ? ' placeholder="未着"' : "") + (mm ? ' title="' + E(mm) + '"' : "") + '></td><td class="f3 ' + c[0] + '" data-s="' + i + '" title="' + E(c[2]) + '">' + E(c[1]) + "</td>" + ms.map(m => cell(r, m)).join("") + "</tr>"; };
+    sqData.rows.forEach((r, i) => { if (r.tot) h += line(r, i); });
+    h += '<tr class="sum"><td class="f1">合計</td><td class="f2" id="sqSumCur">' + sqYen(sqSum(sqYm)) + '</td><td class="f3"></td>' + ms.map(m => '<td class="' + ye(m).trim() + '">' + sqYen(sqSum(m)) + "</td>").join("") + "</tr>";
+    sqData.rows.forEach((r, i) => { if (!r.tot) h += line(r, i).replace('title="' + E(r.name) + '"', 'title="' + E(r.name) + '(合計に入れない)"'); });
+    $("sqTbl").innerHTML = h + "</tbody>";
+    sqHead();
+  }
+  function sqRenderSys() {   // 入力中の欄には触らずに、システムの合計の列だけ書き直す
+    if (!sqData) return;
+    document.querySelectorAll("#sqTbl td[data-s]").forEach(td => { const c = sqSysCell(sqData.rows[Number(td.dataset.s)]); td.className = "f3 " + c[0]; td.textContent = c[1]; td.title = c[2]; });
+  }
+  function sqSave(body, undo) {   // 先に画面を変えてあるので、保存は裏で1件ずつ順番に
+    sqSaving++;
+    // 業者名は、押した時点のもの(あとから名前を直しても、順番どおりに保存される)
+    const p = sqChain.then(() => bgSave("請求一覧", async () => {
+      const j = await (await gasPostRetry(body)).json();
+      if (j.result !== "success") throw new Error(j.message || "保存できませんでした");
+    }, undo));
+    sqChain = p.catch(() => {});
+  }
+  function sqRefresh(i) {   // 1行と合計だけ書き直す(入力の途中で、ほかの欄のカーソルが飛ばないように)
+    const r = sqData.rows[i], inp = document.querySelector('#sqTbl input[data-i="' + i + '"]');
+    if (inp && document.activeElement !== inp) inp.value = sqYen(r.v[sqYm]);
+    if (inp) { if (sqLate(r)) inp.placeholder = "未着"; else inp.removeAttribute("placeholder"); }
+    const sc = document.getElementById("sqSumCur"); if (sc) sc.textContent = sqYen(sqSum(sqYm));
+    sqRenderSys(); sqHead();
+  }
+  function sqInput(inp) {
+    const i = Number(inp.dataset.i), r = sqData.rows[i], ym = sqYm, old = r.v[ym];
+    const t = inp.value.normalize("NFKC").replace(/[,、\s円¥\\]/g, "");
+    if (t !== "" && !/^-?\d{1,10}$/.test(t)) { alert("金額は数字で入れてください: " + inp.value); inp.value = sqYen(old); return; }
+    const v = t === "" ? "" : Number(t);
+    inp.value = sqYen(v);
+    if (v === (old === undefined ? "" : old)) return;
+    if (v === "") delete r.v[ym]; else r.v[ym] = v;
+    sqRefresh(i);
+    sqSave({ type: "seikyuSet", name: r.name, ym, value: v }, () => {   // 失敗したら元に戻す(そのあと別の金額を入れていたら、触らない)
+      if ((r.v[ym] === undefined ? "" : r.v[ym]) !== v) return;
+      if (old === undefined) delete r.v[ym]; else r.v[ym] = old;
+      if (sqYm !== ym) sqRender(); else { const k = sqData.rows.indexOf(r); if (k !== -1) sqRefresh(k); }
+    });
+  }
+  function sqEdit(r) {
+    if (!sqData) return;
+    const $ = id => document.getElementById(id);
+    sqOld = r;
+    $("sqEdTitle").textContent = r ? "業者を直す" : "業者を追加"; $("sqEdOk").textContent = r ? "直す" : "登録する";
+    $("sqF_name").value = r ? r.name : ""; $("sqF_sys").value = r ? r.sys : ""; $("sqF_tot").value = !r || r.tot ? "1" : ""; $("sqEdMsg").textContent = "";
+    $("sqOverlay").hidden = false; $("sqF_name").focus();
+  }
+  function sqEditOk() {
+    const $ = id => document.getElementById(id), r = sqOld;
+    const name = $("sqF_name").value.trim(), sys = $("sqF_sys").value.trim(), tot = !!$("sqF_tot").value;
+    const ng = t => { $("sqEdMsg").textContent = t; };
+    if (!name) return ng("業者名を入れてください");
+    if (name.length > 40 || /^[=+\-@]/.test(name) || /^[=+\-@]/.test(sys)) return ng("使えない文字で始まっています(または長すぎます)");
+    if (sqData.rows.some(x => x !== r && x.name === name)) return ng("同じ名前の業者があります");
+    $("sqOverlay").hidden = true;
+    const bak = r ? { name: r.name, sys: r.sys, tot: r.tot } : null;
+    if (r && bak.name === name && bak.sys === sys && !!bak.tot === tot) return;
+    const o = r || { v: {}, memo: {} };
+    Object.assign(o, { name, sys, tot });
+    if (!r) sqData.rows.push(o);
+    sqRender();
+    sqSave({ type: "seikyuRow", old: bak ? bak.name : "", name, sys, tot }, () => {
+      if (bak) Object.assign(o, bak); else sqData.rows = sqData.rows.filter(x => x !== o);
+      sqRender();
+    });
   }
 
   // ================= 一覧(Claude Code版デザイン + 実データ接続) =================
@@ -8139,14 +8385,18 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
     const statusEl = document.getElementById("skkCountLabel");
     statusEl.textContent = "読み込み中...";
     try {
-      const rows = await ich2FetchJson(GAS_URL + "?type=shukka");
+      skkAll = skkParse(await ich2FetchJson(GAS_URL + "?type=shukka"));
+      skkRenderAll();
+    } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
+  }
+  function skkParse(rows) {   // 出荷シートの行を、画面で使う形にする
       const header = rows[0];
       const idx = name => header.indexOf(name);
       const iLoadDate = idx("積込日"), iDate = idx("搬入日"), iTime = idx("時間"), iSite = idx("現場名"), iItem = idx("品名"),
         iVclass = idx("車両"), iUnits = idx("台数"), iCompany = idx("会社"), iAmount = idx("金額"), iDriver = idx("運転手"),
         iHired = idx("傭車"), iPlate = idx("車番"), iPhone = idx("携帯"), iNote = idx("備考");
       const ex = (r, h) => { const k = idx(h); return k === -1 || r[k] == null ? "" : String(r[k]).trim(); };
-      skkAll = rows.slice(1).map((r, i) => ({
+      const list = rows.slice(1).map((r, i) => ({
         rowIndex: i + 2,
         loadDate: skkFormatDate(r[iLoadDate]), date: skkFormatDate(r[iDate]), time: skkFormatTime(r[iTime]), site: r[iSite] || "", item: r[iItem] || "",
         vclass: r[iVclass] || "", units: Number(r[iUnits]) || 0, company: r[iCompany] || "", amount: Number(r[iAmount]) || 0,
@@ -8158,14 +8408,13 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
       // 搬入日が「12/12,13」のような年なしの文字で、積込日に年がある(古い行など)ときは、積込日の年に合わせる
       // (そうしないと2019年の行が今年の12/12として「これから」に出てしまう)
       rows.slice(1).forEach((r, i) => {
-        const o = skkAll.find(x => x.rowIndex === i + 2); if (!o) return;
+        const o = list.find(x => x.rowIndex === i + 2); if (!o) return;
         const yl = v => !(v instanceof Date) && !/^\d{4}/.test(String(v || "").trim());
         const fix = (val, baseVal) => { if (val === 99999999 || baseVal === 99999999) return val; const by = Math.floor(baseVal / 10000), md = val % 10000; let y = by; if (md < baseVal % 10000 - 600) y++; return y * 10000 + md; };
         if (yl(r[iDate]) && !yl(r[iLoadDate])) o.dateVal = fix(o.dateVal, o.loadVal);
         else if (yl(r[iLoadDate]) && !yl(r[iDate])) o.loadVal = fix(o.loadVal, o.dateVal);
       });
-      skkRenderAll();
-    } catch (e) { statusEl.textContent = "読み込みに失敗しました: " + e.message; }
+      return list;
   }
 
   function skkFilteredRows() {
@@ -8533,7 +8782,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月25日 09:42";
+  const APP_REV = "2026年12月25日 11:23";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
