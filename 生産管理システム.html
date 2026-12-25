@@ -2537,6 +2537,7 @@
     const s = sqSysOf(row, sqYm), v = row.v[sqYm], star = s.no ? "*" : "";
     if (!s.n) return ["no", "-", "この月の納品・搬入はありません"];
     const tip = s.src + " " + s.n + "件" + (s.no ? "(うち価格なし " + s.no + "件)" : "");
+    if (s.no === s.n) return ["no", "価格なし", tip];   // 1件も価格が入っていなければ、比べられない(違うとは出さない)
     if (typeof v !== "number") return ["", sqYen(s.sum) + star, tip];
     const d = v - s.sum;   // 1円までの差は、端数の切り上げ・切り捨ての違い
     return Math.abs(d) <= 1 ? ["ok", "✓ " + sqYen(s.sum) + star, tip + "\n請求額と同じです"] : ["ng", sqYen(s.sum) + star, tip + "\n請求額の方が " + sqYen(Math.abs(d)) + "円 " + (d > 0 ? "多い" : "少ない")];
@@ -8783,7 +8784,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月25日 11:28";
+  const APP_REV = "2026年12月25日 11:30";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
