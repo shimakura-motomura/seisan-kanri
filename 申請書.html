@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>申請書</title>
@@ -62,10 +62,185 @@ input.auto{background:var(--info-bg)}
 input.need{background:var(--warn-bg)}
 input::placeholder{color:#a0a7b0}
 
+/*MIR-CSS-S*/
+  .ich2 {
+    --color-bg: #f3f2f2;
+    --color-text: #201e1d;
+    --color-accent: #ec3013;
+    --color-accent-600: #dd2b0f;
+    --color-accent-700: #ae1800;
+    --color-accent-100: #fff2ef;
+    --color-accent-800: #7c1405;
+    --color-divider: rgba(32,30,29,0.4);
+    --color-neutral-100: #f8f4f4;
+    --color-neutral-200: #eae7e7;
+    --color-neutral-300: #d7d3d3;
+    --color-neutral-400: #bab6b6;
+    --color-neutral-500: #9b9797;
+    --color-neutral-600: #7d7979;
+    --color-neutral-700: #605d5d;
+    --color-neutral-800: #444141;
+    --color-neutral-900: #2d2b2b;
+    --color-accent-200: #ffe0d9;
+    --color-accent-300: #ffc4b8;
+    --font-heading: "Archivo", "Noto Sans JP", sans-serif;
+    --font-body: "Archivo", "Noto Sans JP", sans-serif;
+  }
+  /* ================================================================
+   * 一覧画面(Claude Code版デザインをそのまま移植・.ich2- 名前空間で分離)
+   * ================================================================ */
+  .ich2 { display: flex; flex-direction: column; height: calc(100vh - 20px); }
+  .ich2-topbar {
+    display: flex; align-items: baseline; gap: 20px;
+    padding: 9px 0; border-bottom: 2px solid var(--color-divider); flex: none;
+  }
+  .ich2-back {
+    font: inherit; font-size: 12px; color: var(--color-accent); background: none; border: 0;
+    cursor: pointer; padding: 0; text-decoration: none;
+  }
+  .ich2-back:hover { color: var(--color-accent-700); }
+  .ich2-brand { font-weight: 800; font-size: 16px; letter-spacing: -0.02em; }
+  .ich2-topnav { display: flex; gap: 16px; font-size: 13px; margin-right: auto; }
+  .ich2-topnav a { color: var(--color-text); text-decoration: none; }
+  .ich2-topnav a.active {
+    color: var(--color-accent); font-weight: 700;
+    border-bottom: 2px solid var(--color-accent); padding-bottom: 2px;
+  }
+  .ich2-today { font-size: 11px; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
+  .ich2 .input {
+    width: 100%; font: inherit; color: var(--color-text);
+    background: var(--color-neutral-100);
+    border: 1px solid var(--color-divider);
+  }
+  .ich2 .input:hover { border-color: rgba(32, 30, 29, 0.55); }
+  .ich2 .input:focus-visible { border-color: var(--color-accent); outline: none; }
+
+  .ich2-subtabs { display: flex; gap: 2px; padding: 8px 0 0; border-bottom: 2px solid var(--color-divider); flex: none; }
+  .ich2-subtabs button {
+    border: 0; background: transparent; cursor: pointer; font: inherit;
+    padding: 8px 18px; font-size: 13px; font-weight: 700; color: var(--color-neutral-600);
+    border-bottom: 3px solid transparent; margin-bottom: -2px;
+  }
+  .ich2-subtabs button.active { color: var(--color-accent); border-bottom-color: var(--color-accent); }
+  .ich2-subtabs button:hover:not(.active) { color: var(--color-text); }
+
+  .ich2-summary { display: grid; grid-template-columns: repeat(6, 1fr); border: 2px solid var(--color-divider); border-bottom: 2px solid var(--color-divider); flex: none; }
+  .ich2-summary .cell { padding: 7px 16px; }
+  .ich2-summary .cell + .cell { border-left: 1px solid var(--color-divider); }
+  .ich2-summary .label { font-size: 10px; letter-spacing: 0.1em; color: var(--color-neutral-600); }
+  .ich2-summary .value { font-size: 21px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .ich2-summary .value span { font-size: 12px; font-weight: 500; margin-left: 3px; }
+
+  .ich2-toolbar { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 2px solid var(--color-divider); flex: none; flex-wrap: wrap; }
+  .ich2-search { width: 260px; }
+  .ich2-search input { padding: 8px 10px; min-height: 32px; font-size: 13px; }
+  .ich2-filter-group { display: flex; border: 1px solid var(--color-divider); }
+  .ich2-filter-group button { border: 0; border-left: 1px solid var(--color-divider); cursor: pointer; font: inherit; font-size: 12px; padding: 6px 12px; background: transparent; color: var(--color-text); }
+  .ich2-filter-group button:first-child { border-left: 0; }
+  .ich2-filter-group button.active { background: var(--color-accent); color: var(--color-bg); }
+  .ich2-sort-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-neutral-700); }
+  .ich2-sort-label select { width: 110px; min-height: 32px; font-size: 12px; }
+  .ich2-jump-group { display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--color-neutral-700); }
+  .ich2-jump-group button { border: 1px solid var(--color-divider); background: transparent; color: var(--color-text); font: inherit; font-size: 12px; padding: 5px 9px; cursor: pointer; }
+  .ich2-jump-group button:hover { background: rgba(32,30,29,0.07); }
+  .ich2-toolbar-right { margin-left: auto; }
+  .ich2-count { font-size: 12px; color: var(--color-neutral-700); font-variant-numeric: tabular-nums; }
+
+  /* #ich2PaneMake・#ich2PaneBuyをflexコンテナにしないと、中のスクロール領域(flex:1)が効かず、
+     ページ全体がスクロールしてしまい、一覧のヘッダー行が固定されない(見出しが流れて消える)不具合が起きる。 */
+  #ich2PaneMake, #ich2PaneBuy { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  #ich2Scroller { flex: 1; min-height: 0; overflow: auto; border-bottom: 2px solid var(--color-divider); }
+  table.ich2-list { table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 11px; width: 100%; }
+  .ich2-grp { position: sticky; top: 0; z-index: 4; padding: 1px 5px; font-size: 9px; letter-spacing: 0.08em; border-bottom: 1px solid var(--color-neutral-700); text-align: left; }
+  .ich2-grp.identify { left: 0; z-index: 6; background: var(--color-neutral-900); color: var(--color-neutral-100); border-right: 2px solid var(--color-text); }
+  .ich2-grp.dim { background: var(--color-neutral-800); color: var(--color-neutral-100); border-right: 2px solid var(--color-text); }
+  .ich2-grp.progress { background: var(--color-accent-700); color: var(--color-bg); border-right: 2px solid var(--color-text); }
+  .ich2-grp.pic { background: var(--color-neutral-800); color: var(--color-neutral-100); }
+  .ich2-colh { position: sticky; top: 17px; z-index: 3; background: var(--color-bg); padding: 2px 3px; font-size: 10px; text-align: left; border-bottom: 2px solid var(--color-text); }
+  .ich2-colh.flat { top: 0; }
+  table.ich2-list-flat { table-layout: fixed; width: 894px; max-width: 100%; }   /* 買入品は件数が少ないので、横いっぱいに広げず左に詰める */
+  .ich2-colh.sticky-id { z-index: 6; }
+  .ich2-colh.center { text-align: center; }
+  .ich2-colh.right { text-align: right; }
+  td.center { text-align: center; }
+  td.right { text-align: right; }
+  .ich2-list .grp-end { border-right: 2px solid var(--color-text); }
+  /* 塗装7列: 太い罫線で囲む + 列の間に縦線 + 1列おきに薄い背景 */
+  .ich2-grp.tosou { background: var(--color-text); color: var(--color-bg); text-align: left; font-weight: 700; border-left: 3px solid var(--color-text); border-right: 3px solid var(--color-text); }
+  .ich2-list .tz { border-left: 1px solid var(--color-divider); }
+  /* 塗装セルは1行表示(収まらない分は…で省略。全文はマウスを乗せると表示) */
+  table.ich2-list tbody td.tz-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; padding: 1px 3px 2px; text-align: left; }
+  .ich2-list .tz-first { border-left: 3px solid var(--color-text); }
+  /* 左隣の「製作」のチップが、はみ出して太い縦線を隠してしまい、線が破線に見える。線のあるマスを前面に出して、線が途切れないようにする */
+  table.ich2-list tbody td.tz-first { position: relative; z-index: 1; }
+  .ich2-list .tz-last { border-right: 3px solid var(--color-text); }
+  .ich2-list .tz-shade { background-image: linear-gradient(rgba(32,30,29,0.08), rgba(32,30,29,0.08)); }
+  /* 行の区切り線は、罫線(border-bottom)ではなく内側の影で描く。罫線にすると、太い縦線との角の継ぎ目が、画面の拡大率によっては欠けて破線に見える */
+  table.ich2-list tbody td { padding: 1px 3px 2px; border-bottom: 0; box-shadow: inset 0 -1px 0 var(--color-divider); }
+  .ich2-sticky-col { position: sticky; z-index: 2; background: var(--rowbg); }
+  /* マウスを乗せた行の色(固定列・塗装の縞・色付き行の上にも重ねて濃くする) */
+  table.ich2-list tbody tr:hover td { box-shadow: inset 0 0 0 9999px rgba(236,48,19,0.15), inset 0 -1px 0 var(--color-divider); }
+  table.ich2-list tbody tr:hover td.ich2-prog-cell { box-shadow: inset 0 0 0 9999px rgba(236,48,19,0.22), inset 0 -1px 0 var(--color-divider); }
+  table.ich2-list tbody tr:hover td:first-child { box-shadow: inset 4px 0 0 #ec3013, inset 0 0 0 9999px rgba(236,48,19,0.15), inset 0 -1px 0 var(--color-divider); }   /* 左端に赤い線 */
+  /* マウスを乗せた行に入っている塗装だけ、見出し(酸洗・研磨…)を赤くし、その欄の文字も赤く太くする */
+  table.ich2-list tbody tr:hover td.tz-txt { color: #ae1800; font-weight: 700; }
+  .ich2-colh.tz.tz-on { background: #ec3013; color: #fff; font-weight: 700; }
+  .ich2-nowrap { white-space: nowrap; }
+  .ich2-ellipsis { overflow: hidden; text-overflow: ellipsis; }
+  .ich2-tabular { font-variant-numeric: tabular-nums; }
+  .ich2-muted { color: var(--color-neutral-700); }
+  #ich2Tbody.arch .ich2-prog-cell { cursor: default; }
+
+  .ich2-no-btn { display: flex; align-items: center; gap: 4px; width: 100%; padding: 0; font: inherit; font-size: inherit; font-weight: 700; white-space: nowrap; text-align: left; cursor: pointer; background: transparent; border: 0; color: var(--color-text); text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 2px; }
+  .ich2-no-btn:hover { color: var(--color-accent-700); }
+  .ich2-chip { display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 3px; font-size: 10px; font-weight: 700; line-height: 1.5; border: 1px solid transparent; text-align: center; }
+  .ich2-chip.ich2-chip-seisaku { width: 40px; }
+  .ich2-badge { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 16px; width: 36px; font-size: 10px; font-variant-numeric: tabular-nums; border: 1px solid transparent; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ich2-badge.ich2-badge-wide { width: 65px; }
+  .ich2-prog-cell { cursor: pointer; padding-left: 0px !important; padding-right: 0px !important; }
+  .ich2-prog-cell.banyu .ich2-badge { width: 35px; }
+  .ich2-prog-cell:hover { background: rgba(236,48,19,0.08); }
+  .ich2-badge .dot { width: 4px; height: 4px; flex: none; }
+  .ich2-footnote { padding: 6px 4px; font-size: 11px; color: var(--color-neutral-700); flex: none; }
+  .ich2-empty { padding: 48px 20px; text-align: center; color: var(--color-neutral-600); font-size: 13px; }
+  .ich2-summary-btn { border: 0; background: none; font: inherit; cursor: pointer; display: block; width: 100%; text-align: left; padding: 7px 16px; }
+  .ich2-summary-btn:hover { background: rgba(32,30,29,0.05); }
+  .ich2-summary-btn.active { background: var(--color-accent-100); }
+  .ich2-summary-btn.active .value { color: var(--color-accent-700); }
+  .ich2-selbar {
+    display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    background: var(--color-neutral-900); color: var(--color-neutral-100); font-size: 13px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 200;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.25);
+  }
+  .ich2-selbar-primary { background: var(--color-accent); color: #fff; border: 0; padding: 7px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  .ich2-selbar-primary:hover { background: var(--color-accent-600); }
+  .ich2-selbar-primary:disabled { background: var(--color-neutral-700); color: var(--color-neutral-400); cursor: default; }
+  .ich2-selbar-clear { margin-left: auto; background: none; border: 1px solid var(--color-neutral-600); color: var(--color-neutral-100); padding: 7px 14px; font: inherit; cursor: pointer; }
+  .ich2-selbar-clear:hover { background: rgba(255,255,255,0.08); }
+  /* 下部バーを常時固定表示にしたため、隠れないよう画面下に余白を確保 */
+
+
+  .ich2 { font-family: var(--font-body); color: var(--color-text); line-height: normal; font-size: 16px; padding: 0 9px 50px; }
+  .ich2 button:disabled { opacity: 1; }
+  body { background: #f3f2f2; }
+  .ich2 .ich2-prog-cell, .ich2 .ich2-prog-cell:hover { cursor: default; background: transparent; }
+  .ich2-topbar .rev { margin: 0; font-size: 10px; color: #777; }
+  .ich2-topbar button { border: 1px solid var(--color-divider); background: transparent; font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; margin: 0; }
+  .ich2-topbar .sp { margin-left: auto; }
+  .ich2-topbar { align-items: center; gap: 14px; }
+  .ich2 .ich2-grp.progress { font-size: 9px; font-weight: 700; margin: 0; }
+  .ich2-selbar { z-index: 15; }
+  #mirWhy { font-size: 12px; color: var(--color-neutral-300); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mirpdf { position: fixed; inset: 0; background: rgba(32,30,29,.6); z-index: 200; display: flex; align-items: center; justify-content: center; }
+  .mirpdf > div { background: #fff; width: min(1600px,98vw); height: 96vh; display: flex; flex-direction: column; }
+  .mirpdf .h { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid #bbb; font-weight: 700; }
+  .mirpdf iframe { flex: 1; border: 0; width: 100%; } .mirpdf .m { padding: 24px; }
+/*MIR-CSS-E*/
 /* ウィザード */
 .wiz-bg{position:fixed;inset:0;background:rgba(20,18,16,.35);display:none;z-index:20}
 .wiz-bg.on{display:block}
-.wiz{position:absolute;inset:16px;max-width:1080px;margin:0 auto;background:var(--bg);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+.wiz{position:absolute;inset:16px;max-width:1600px;margin:0 auto;background:var(--bg);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.2)}
 .wiz-head{background:var(--panel);padding:14px 18px 0;border-bottom:1px solid var(--line)}
 .wiz-head h2{margin:0;font-size:17px}
 .wiz-head .sub{color:var(--sub);font-size:13px}
@@ -160,7 +335,7 @@ table.cs tr.big td{padding:6px 4px;font-weight:600}
 table.ky{width:100%;border-collapse:collapse;table-layout:fixed}table.ky td{border:1px solid #111;font-size:10px;line-height:1.35;text-align:center;vertical-align:middle;padding:2px}
 .kymark{font-size:22px}
 /* メモ */
-.fab{position:fixed;right:18px;bottom:18px;z-index:15}
+
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
 .modal-bg.on{display:flex}
 .modal{background:#fff;border-radius:10px;max-width:640px;width:100%;padding:18px;max-height:90vh;overflow:auto}
@@ -236,24 +411,121 @@ table.grid td{padding:3px 2px}
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="top-row">
-    <h1>製作手配一覧（管理検査課用）</h1>
-    <span class="rev">改定 2026年12月24日 14:46</span><button class="btn rulebtn" onclick="showRules()">このシステムのルール</button>
-    <span class="sub">生産管理システムの製作手配一覧を読んでいます（見るだけ）　<span class="skSave"></span></span>
-  </div>
-</header>
+<!--MIR-HTML-S-->
+<div class="ich2" id="mirror">
+      <header class="ich2-topbar">
+        <div class="ich2-brand">製作手配一覧（管理検査課用）</div>
+        <span class="rev">改定 2026年12月25日 14:46</span>
+        <span class="ich2-today">見るだけの画面です</span>
+        <span class="ich2-today skSave sp"></span>
+        <button type="button" id="mirReload">読み込み直す</button>
+        <button type="button" onclick="showRules()">このシステムのルール</button>
+        <button type="button" id="memoFab">修正メモ（<span id="memoCount">0</span>）</button>
+        <div class="ich2-today" id="ich2Today"></div>
+      </header>
+      <div class="ich2-summary" id="ich2Summary"></div>
 
-<main>
-  <div class="card">
-    <p class="lead">製造番号の行の「申請書作成」を押すと、申請書づくりの画面が開きます。途中の内容は自動で保存されるので、どのPCから開いても続きができます。</p>
-    
-    <div id="caseTools" class="dxfbtn"></div>
-    <div class="tw"><table class="list" id="caseList" style="table-layout:fixed"></table></div>
-  </div>
-</main>
+      <!-- ========== 製作品タブ ========== -->
+      <div id="ich2PaneMake">
+      <div class="ich2-toolbar">
+        <div class="ich2-search">
+          <input class="input" id="ich2Query" placeholder="表示中の文字で検索(例:耐塩、1/12)" title="一覧に出ている文字すべてから探します。空けて2つ入れると、両方に合うものだけ出ます">
+        </div>
+        <div class="ich2-filter-group" id="ich2FilterGroup">
+          <button data-filter="all" class="active">全件</button>
+          <button data-filter="soon">納期間近</button>
+          <button data-filter="waiting">未着手</button>
+        </div>
+        <div class="ich2-filter-group" id="ich2ShippedGroup">
+          <button type="button" id="ich2ShowShipped" data-active="false">出荷済みを表示</button>
+        </div>
+        <label class="ich2-sort-label">
+          並び順
+          <select class="input" id="ich2Sort">
+            <option value="due">納期順</option>
+            <option value="juken">検完順</option>
+            <option value="no" selected>製造番号順</option>
+          </select>
+        </label>
+        <div class="ich2-jump-group">
+          列へ移動
+          <button data-jump="ich2-col-a">寸法・塗装</button>
+          <button data-jump="ich2-col-b">進捗</button>
+          <button data-jump="ich2-col-c">担当・詳細</button>
+        </div>
+        <div class="ich2-toolbar-right">
+          <div class="ich2-count" id="ich2Count"></div>
+        </div>
+      </div>
+      <div id="ich2Scroller">
+        <table class="ich2-list">
+          <colgroup>
+            <col style="width:24px"><col style="width:60px"><col style="width:38px"><col style="width:96px"><col style="width:66px">
+            <col style="width:92px"><col style="width:40px"><col style="width:36px"><col style="width:24px"><col style="width:40px">
+            <col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:107px"><col style="width:75px">
+            <col style="width:36px"><col style="width:36px"><col style="width:36px"><col style="width:65px"><col style="width:65px"><col style="width:36px"><col style="width:35px">
+            <col style="width:32px"><col style="width:82px"><col style="width:34px"><col style="width:52px"><col style="width:38px"><col style="width:104px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="ich2-grp identify" colspan="5">識別(固定表示)</th>
+              <th class="ich2-grp dim" colspan="5">寸法・製作</th>
+              <th class="ich2-grp tosou" colspan="7">塗装</th>
+              <th class="ich2-grp progress" colspan="7">進捗</th>
+              <th class="ich2-grp pic" colspan="6">担当・詳細</th>
+            </tr>
+            <tr>
+              <th class="ich2-colh sticky-id" style="left:0;">
+                <input type="checkbox" id="ich2SelectAll" style="width:13px;height:13px;accent-color:var(--color-accent);cursor:pointer;display:block;margin:0 auto;">
+              </th>
+              <th class="ich2-colh sticky-id" style="left:24px;">製造番号</th>
+              <th class="ich2-colh sticky-id" style="left:84px;">納期</th>
+              <th class="ich2-colh sticky-id" style="left:122px;">現場名</th>
+              <th class="ich2-colh sticky-id grp-end" style="left:218px;">品名</th>
 
-<button class="btn fab" id="memoFab">修正メモ（<span id="memoCount">0</span>）</button>
+              <th id="ich2-col-a" class="ich2-colh">寸法</th>
+              <th class="ich2-colh">材質</th>
+              <th class="ich2-colh">検完</th>
+              <th class="ich2-colh center">区</th>
+              <th class="ich2-colh">製作</th>
+              <th class="ich2-colh center tz tz-first tz-shade" title="酸洗">酸洗</th>
+              <th class="ich2-colh center tz" title="研磨">研磨</th>
+              <th class="ich2-colh center tz tz-shade" title="エポ">エポ</th>
+              <th class="ich2-colh center tz" title="FRP">FRP</th>
+              <th class="ich2-colh center tz tz-shade tz-mekki" title="メッキ">メッキ</th>
+              <th class="ich2-colh center tz" title="外装">外装</th>
+              <th class="ich2-colh center tz tz-shade tz-last" title="その他(社内対応品など)">他</th>
+
+              <th id="ich2-col-b" class="ich2-colh center">受</th>
+              <th class="ich2-colh center">製</th>
+              <th class="ich2-colh center">完</th>
+              <th class="ich2-colh center">内</th>
+              <th class="ich2-colh center">外</th>
+              <th class="ich2-colh center">出</th>
+              <th class="ich2-colh center grp-end" title="搬入が確定した日">搬入</th>
+
+              <th id="ich2-col-c" class="ich2-colh">担当</th>
+              <th class="ich2-colh">顧客名</th>
+              <th class="ich2-colh right">質量</th>
+              <th class="ich2-colh">型番</th>
+              <th class="ich2-colh right">売価</th>
+              <th class="ich2-colh">備考</th>
+            </tr>
+          </thead>
+          <tbody id="ich2Tbody"></tbody>
+        </table>
+        <div class="ich2-empty" id="ich2Empty" hidden>該当する案件がありません。検索条件を変えてください。</div>
+      </div>
+      </div>
+
+      <div class="ich2-selbar" id="ich2Selbar">
+        <span id="ich2SelCount">未選択</span>
+        <button type="button" class="ich2-selbar-primary" id="mirApply" disabled>申請書</button>
+        <span id="mirWhy"></span>
+        <button type="button" class="ich2-selbar-clear" id="mirClear">選択を解除</button>
+      </div>
+</div>
+<!--MIR-HTML-E-->
 
 <div class="wiz-bg" id="wizBg">
   <div class="wiz">
@@ -390,7 +662,7 @@ const SK = {
   GAS:'https://script.google.com/macros/s/AKfycbxsFKa97XhdXtugAVSXMp0Vz64-fR-XrcmkF2U_W_A_Dl9PvCds6KfdtHhjXX7GxjYA6Q/exec',
   KEY:'AIzaSyDrmFie6Mie-8k64rEQT87nHflxZ8Dk94w', SS:'1CWDU2dsX_Sk3uLFnoZ5bJ4LxumypNLPJ9UfzLlU1_Z4'
 };
-const MIRROR = {state:'', err:'', q:'', all:false, at:''};
+const MIRROR = {state:'', err:'', at:''};
 const SK_TYPES = /熱交|貯湯|ストレージ|ヘッダー|蒸気発生|フラッシュ/;
 async function skSheet(name){
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${SK.SS}/values/${encodeURIComponent(name)}?key=${SK.KEY}`;
@@ -449,19 +721,25 @@ async function skPull(sb){   // 案件を開いたとき・画面に戻ったと
   } catch(e){ skSaveState('ほかのパソコンの内容を確かめられません（' + e.message + '）', true); }
 }
 document.addEventListener('visibilitychange', () => { if(!document.hidden && CUR && wizOn(CUR.seiban)) skPull(CUR.seiban); });
+// 製作手配一覧（出荷済みも同じ列）の行 → 申請書の案件
+function mirCases(rows){
+    const H = rows[0].map(h => String(h).trim()), ix = n => H.indexOf(n);
+    const i = {sb:ix('製造番号'), genba:ix('現場名'), koji:ix('工事名（正式）'), hin:ix('品名'), sun:ix('寸法'), mat:ix('材質'), zu:ix('図'), ship:ix('出荷日'), kensa:Math.max(ix('検査日'), ix('検完'), ix('受・完'), ix('受検日'), ix('受検希望日')), noki:ix('納期'), ku:ix('区')};
+    if(i.sb < 0) throw new Error('製作手配一覧に「製造番号」の列がありません');
+    const g = (r, k) => i[k] >= 0 ? String(r[i[k]] ?? '').trim() : '';
+    return rows.slice(1).filter(r => g(r, 'sb')).map(r => ({
+      seiban:g(r, 'sb'), koji:g(r, 'koji') || g(r, 'genba'), genba:g(r, 'genba'), kojiSei:!!g(r, 'koji'), hinmei:g(r, 'hin'), sunpo:g(r, 'sun'), mat:g(r, 'mat'),
+      kensa:skYmd(g(r, 'kensa')), noki:skYmd(g(r, 'noki')), zumen:g(r, 'zu'), fileId:skFileId(g(r, 'zu')), shipped:!!g(r, 'ship'),
+      kubun:({'外':'適用外','一':'一圧','二':'二圧','小':'小型','消':'消防'})[g(r, 'ku').charAt(0)] || '', zuban:''}));   // 品名は略称・半角カナのことがある（ｽﾄﾚｰｼﾞﾀﾝｸ）ので、全角にそろえてから見る
+}
 async function mirrorLoad(){
   if(MIRROR.state === 'load') return;
   MIRROR.state = 'load'; renderList();
   try {
     const rows = await skSheet('製作手配一覧'); if(!rows) throw new Error('「製作手配一覧」シートがありません');
-    const H = rows[0].map(h => String(h).trim()), ix = n => H.indexOf(n);
-    const i = {sb:ix('製造番号'), genba:ix('現場名'), koji:ix('工事名（正式）'), hin:ix('品名'), sun:ix('寸法'), mat:ix('材質'), zu:ix('図'), ship:ix('出荷日'), kensa:Math.max(ix('検査日'), ix('検完'), ix('受検日'), ix('受検希望日')), noki:ix('納期'), ku:ix('区')};
-    if(i.sb < 0) throw new Error('製作手配一覧に「製造番号」の列がありません');
-    const g = (r, k) => i[k] >= 0 ? String(r[i[k]] ?? '').trim() : '';
-    const list = rows.slice(1).filter(r => g(r, 'sb')).map(r => ({
-      seiban:g(r, 'sb'), koji:g(r, 'koji') || g(r, 'genba'), genba:g(r, 'genba'), kojiSei:!!g(r, 'koji'), hinmei:g(r, 'hin'), sunpo:g(r, 'sun'), mat:g(r, 'mat'),
-      kensa:skYmd(g(r, 'kensa')), noki:skYmd(g(r, 'noki')), zumen:g(r, 'zu'), fileId:skFileId(g(r, 'zu')), shipped:!!g(r, 'ship'),
-      kubun:({'外':'適用外','一':'一圧','二':'二圧','小':'小型','消':'消防'})[g(r, 'ku').charAt(0)] || '', zuban:''}));   // 品名は略称・半角カナのことがある（ｽﾄﾚｰｼﾞﾀﾝｸ）ので、全角にそろえてから見る
+    const list = mirCases(rows);
+    const H1 = rows[0].map(h => String(h).trim() === '受・完' ? '検完' : String(h).trim()), iG = H1.indexOf('現場名'), live = rows.slice(1).filter(r => r[0] && r[iG]);
+    if(ich2ArchMode){ ich2LiveAll = live; ich2LiveHeader = H1; ich2ArchRows = null; } else { ich2All = live; ich2Header = H1; }
     const keep = CASES.filter(c => !c.fromSheet && !list.some(x => x.seiban === c.seiban)).map(c => Object.assign(c, {sample:true}));   // 開発用の見本（公開版にはない）
     list.forEach(c => c.fromSheet = true);
     CASES.length = 0; list.forEach(c => CASES.push(c)); keep.forEach(c => CASES.push(c));
@@ -521,28 +799,475 @@ function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add(
 const fmt = v => { if(typeof v !== 'number') return String(v); return String(Math.round(v * 10000) / 10000); };
 
 /* ===================== 一覧 ===================== */
+/*MIR-JS-S*/
+  let ich2All = [], ich2Header = [], ich2ArchMode = false, ich2ArchRows = null, ich2ArchHeader = null, ich2LiveAll = null, ich2LiveHeader = null, ich2ArchGuarded = false, ich2LastKey = null;
+  const ICH2_ARCH_CAP = 300, ich2Selected = new Set(), ich2KeepMake = new Set();
+  const ich2State = { query: "", filter: "all", sort: "no", dept: "全数", deptOpen: false, showShipped: false };   // deptOpen = 部署ボタンを2度押し(完成品を除く)
+  const ICH2_TOSOU_STRIP = {
+    "酸洗": ["酸洗"], "研磨": ["研磨"], "メッキ": ["メッキ","ﾒｯｷ"],
+    "エポ": ["エポキシ","エポ","ｴﾎﾟｷｼ","ｴﾎﾟ"], "FRP": ["FRP"], "外装": [], "その他": []
+  };
+  const ICH2_PART_ABBR = [
+    ["内被熱","内被"], ["内熱源","内熱"], ["外被熱","外被"], ["外熱源","外熱"],
+    ["内部配管","内管"], ["ﾌﾟﾛ","P"], ["プロ","P"], ["ﾊﾞﾝ","B"], ["バン","B"]
+  ];
+  async function ich2SetArch(on) {
+    const btn = document.getElementById("ich2ShowShipped"), cnt = document.getElementById("ich2Count");
+    if (on === ich2ArchMode) return;
+    if (!ich2ArchGuarded) {   // 出荷済み表示中は、表の中のクリック(編集)を無効にする(図面ボタンだけ有効)
+      ich2ArchGuarded = true;
+      const tb = document.getElementById("ich2Tbody");
+      ["click", "dblclick", "mousedown", "keydown"].forEach(ev => tb.addEventListener(ev, e => {
+        if (ich2ArchMode && !(e.target.closest && e.target.closest(".ich2-no-btn, .ich2-row-check"))) e.stopPropagation();   // 出荷済み表示は、図面ボタンと左のチェックだけ有効(チェックしてから下の「編集」で直す)
+      }, true));
+    }
+    if (on) {
+      if (!ich2ArchRows) {
+        btn.disabled = true; cnt.textContent = "出荷済みを読み込み中...";
+        try {
+          const [rows] = await ich2FetchSheetsRanges(["出荷済み"]);
+          ich2ArchHeader = (rows[0] || []).map(h => String(h).trim() === "受・完" ? "検完" : h);
+          const ig = ich2ArchHeader.indexOf("現場名");
+          ich2ArchRows = rows.slice(1).filter(r => r[0] && r[ig]);
+        } catch (e) {
+          btn.disabled = false;
+          cnt.textContent = "";
+          alert("出荷済みシートを読み込めませんでした。\n(まだ作られていない可能性があります)\n" + e.message);
+          ich2RenderAll();
+          return;
+        }
+        btn.disabled = false;
+      }
+      ich2LiveAll = ich2All; ich2LiveHeader = ich2Header;
+      ich2All = ich2ArchRows; ich2Header = ich2ArchHeader;
+    } else {
+      ich2All = ich2LiveAll; ich2Header = ich2LiveHeader;
+    }
+    ich2ArchMode = on;
+    ich2Selected.clear();   // 通常⇔出荷済みを切り替えたら、選択はいったん外す
+    ich2State.showShipped = on;
+    btn.classList.toggle("active", on);
+    document.getElementById("ich2Tbody").classList.toggle("arch", on);
+    document.getElementById("ich2Scroller").scrollTop = 0;
+    ich2RenderAll();
+  }
+  function ich2Esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+  function ich2RangeEnd(s, ref) {
+    const m = String(s).normalize("NFKC").match(/^(\d{1,2})\/(\d{1,2})\s*[-~〜～－ー]\s*(?:(\d{1,2})\/)?(\d{1,2})$/);
+    if (!m) return null;
+    const m1 = +m[1], d1 = +m[2], m2 = m[3] ? +m[3] : m1, d2 = +m[4];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    let y = ref ? ref.getFullYear() : today.getFullYear();
+    let start = new Date(y, m1 - 1, d1);
+    if (ref) { if (start < new Date(ref.getTime() - 90 * 86400000)) start = new Date(++y, m1 - 1, d1); }
+    else if (start > new Date(today.getTime() + 180 * 86400000)) start = new Date(--y, m1 - 1, d1);
+    let end = new Date(start.getFullYear(), m2 - 1, d2);
+    if (end < start) end = new Date(start.getFullYear() + 1, m2 - 1, d2);
+    return end;
+  }
+  function ich2RowRef(r, idxs) {
+    let ref = null;
+    idxs.forEach(ci => { const v = String(r[ci] || "").trim(); if (/^\d{4}[\/-]\d{1,2}[\/-]\d{1,2}/.test(v)) { const d = new Date(v); if (!isNaN(d.getTime()) && (!ref || d < ref)) ref = d; } });
+    return ref;
+  }
+  function ich2RangeFull(s, ref) {
+    const m = String(s || "").normalize("NFKC").match(/^(\d{1,2})\/(\d{1,2})\s*[-~〜～－ー]\s*(?:(\d{1,2})\/)?(\d{1,2})?$/);
+    if (!m) return formatDateOnly(s) || "";
+    const m1 = +m[1], d1 = +m[2];
+    let y = ref ? ref.getFullYear() : new Date().getFullYear();
+    let start = new Date(y, m1 - 1, d1);
+    if (ref && start < new Date(ref.getTime() - 90 * 86400000)) { y++; start = new Date(y, m1 - 1, d1); }
+    const head = y + "/" + m1 + "/" + d1;
+    if (!m[4]) return head + "-";
+    const m2 = m[3] ? +m[3] : m1, d2 = +m[4];
+    let y2 = y;
+    if (new Date(y, m2 - 1, d2) < start) y2++;
+    return head + "-" + y2 + "/" + m2 + "/" + d2;
+  }
+  function ich2Pad(s) { return String(s == null ? "" : s).replace(/(\d{4})\/(\d{1,2})\/(\d{1,2})/g, (m, y, mo, d) => y + "/" + mo.padStart(2, "0") + "/" + d.padStart(2, "0")); }
+  function ich2FullDate(raw, ref) {
+    const s = String(raw == null ? "" : raw).normalize("NFKC").trim();
+    if (!s) return "";
+    if (s === "***") return "対象外";
+    if (/^\d{1,2}\/\d{1,2}\s*[-~〜～－ー]/.test(s)) return ich2Pad(ich2RangeFull(s, ref));
+    const f = String(formatDateOnly(s) || "");
+    if (/^\d{4}\/\d{1,2}\/\d{1,2}/.test(f)) return ich2Pad(f);
+    if (/^\d{1,2}[\/\-]\d{1,2}$/.test(s)) return ich2Pad(ich2NormalizeDateInput(s));
+    return s;
+  }
+  function ich2DateTip(raw, ref, hint) {
+    const full = ich2FullDate(raw, ref);
+    return full ? (hint ? full + "\n" + hint : full) : String(hint || "").replace(/^\(|\)$/g, "");
+  }
+  function ich2Cell(raw, ref) {
+    const s = (raw || "").toString().trim();
+    const re = s ? ich2RangeEnd(s, ref) : null;
+    if (re) {
+      const past = re.getTime() <= new Date().setHours(0, 0, 0, 0);
+      return past
+        ? { text: s, bg: "#dfeee4", fg: "#1e5c37", bd: "#2f7d4f", dot: "#2f7d4f", fw: "500" }
+        : { text: s, bg: "#fbe8cc", fg: "#7a4a05", bd: "#c87a12", dot: "#c87a12", fw: "700" };
+    }
+    if (!s) return { text: "—", bg: "var(--color-neutral-200)", fg: "var(--color-neutral-500)", bd: "var(--color-neutral-300)", dot: "var(--color-neutral-400)", fw: "400" };
+    if (s === "***") return { text: "―", bg: "#dfeee4", fg: "#1e5c37", bd: "#2f7d4f", dot: "#2f7d4f", fw: "400" };
+    const d = new Date(/^\d{1,2}[\/\-]\d{1,2}$/.test(s) ? ich2NormalizeDateInput(s) : s);   // 年なし(12/15)は、近い年を補って判定(そのままだと2001年扱いで「済」になってしまう)
+    const isPast = !isNaN(d.getTime()) && d.setHours(0,0,0,0) <= new Date().setHours(0,0,0,0);
+    return isPast
+      ? { text: formatDateShort(s), bg: "#dfeee4", fg: "#1e5c37", bd: "#2f7d4f", dot: "#2f7d4f", fw: "500" }
+      : { text: formatDateShort(s), bg: "#fbe8cc", fg: "#7a4a05", bd: "#c87a12", dot: "#c87a12", fw: "700" };
+  }
+  function ich2Badge(c, wide) {
+    return '<span class="ich2-badge'+(wide?' ich2-badge-wide':'')+'" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bd+';font-weight:'+c.fw+';">' +
+      ich2Esc(c.text)+'</span>';
+  }
+  function ich2Kubun(seisaku, ku) {
+    const v = String(seisaku || "");
+    const k = String(ku || "");
+    if (v.includes("コイル") || v.includes("ｺｲﾙ") || k.includes("コイル") || k.includes("ｺｲﾙ")) return "コイル";
+    if (v === "1" || v.includes("第一") || v.includes("第1")) return "第1工場";
+    if (v === "S" || v.includes("SUS")) return "SUS工場";
+    return "他";
+  }
+  function ich2DatePassed(val) {
+    const s = (val || "").toString().trim();
+    if (!s || s === "***") return false;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return false;
+    return d.setHours(0,0,0,0) <= new Date().setHours(0,0,0,0);
+  }
+  function ich2IsShipped(shukkaVal) {
+    const s = (shukkaVal || "").toString().trim(), d = new Date(s);
+    const before = s && s !== "***" && !isNaN(d.getTime()) && d.setHours(0,0,0,0) < new Date().setHours(0,0,0,0);
+    return before || /^[?？]$|取消/.test(s);
+  }
+  function ich2IsDai3(kanseiVal) {
+    return ich2DatePassed(kanseiVal);
+  }
+  function ich2PartAbbr(part) {
+    let p = String(part || "").trim();
+    ICH2_PART_ABBR.forEach(([a, b]) => { p = p.split(a).join(b); });
+    return p;
+  }
+  function ich2TosouFrag(frag, proc) {
+    const f = String(frag || "").trim();
+    if (!f) return "";
+    const m = f.search(/[：:]/);
+    const part = m !== -1 ? ich2PartAbbr(f.slice(0, m)) : "";
+    let body = m !== -1 ? f.slice(m + 1).trim() : f;
+    body = body.replace(/[（(][^）)]*[）)]?/g, "").trim();
+    (ICH2_TOSOU_STRIP[proc] || []).forEach(w => { body = body.split(w).join(""); });
+    body = body.replace(/^[\s　#＃]+/, "").trim();
+    if (m === -1) return body || f;              // 「曲げ加工」など、部位が無い記載はそのまま
+    if (proc === "酸洗" || proc === "研磨" || proc === "メッキ") return part || body || "●";
+    return body ? (part ? part + "(" + body + ")" : body) : (part || "●");
+  }
+  function ich2TosouCellLegacy(val, proc) {
+    const s = String(val || "").trim();
+    if (!s) return "";
+    const sep = (proc === "酸洗" || proc === "研磨" || proc === "メッキ") ? "・" : " ";
+    return s.split("/").map(x => ich2TosouFrag(x, proc)).filter(Boolean).join(sep);
+  }
+  function ich2TosouCell(val, proc) {
+    const s = String(val || "").trim();
+    if (!s) return "";
+    if (/[：:]/.test(s)) return ich2TosouCellLegacy(val, proc);
+    if (proc === "酸洗" || proc === "研磨") {
+      return s.split("・").map(seg => seg.trim().split(/\s+/)[0]).filter(Boolean).join("・");
+    }
+    if (proc === "エポ" || proc === "FRP") {
+      let t = s;
+      (ICH2_TOSOU_STRIP[proc] || []).forEach(w => { t = t.split(w).join(""); });
+      return t.replace(/\(\)|（）/g, "");
+    }
+    return s;
+  }
+  function ich2IsCoilRelated(seisaku, ku, coiluse, hinmei, tosou) {
+    if (ich2Kubun(seisaku, ku) === "コイル") return true;
+    if (String(coiluse || "").trim().toUpperCase() === "TRUE") return true;
+    if (String(hinmei || "").includes("熱交換器")) return true;
+    if (String(tosou || "").includes("熱源")) return true;
+    return false;
+  }
+  function ich2SeisakuLabel(seisaku) {
+    const v = String(seisaku || "");
+    if (v === "第一") return "第1";
+    if (v === "1") return "第1";
+    if (/コイル|ｺｲﾙ/.test(v)) return "ｺｲﾙ";   // コイルは半角ｺｲﾙで統一
+    return v;
+  }
+  function ich2SeisakuColor(seisaku, ku) {
+    const v = String(seisaku || "");
+    if (/コイル|ｺｲﾙ/.test(ku || "") || /コイル|ｺｲﾙ/.test(v)) return { bg: "var(--color-accent-100)", fg: "var(--color-accent-800)", bd: "var(--color-accent-300)" };
+    if (v === "1" || v.includes("第一") || v.includes("第1")) return { bg: "var(--color-accent-100)", fg: "var(--color-accent-800)", bd: "var(--color-accent-300)" };
+    if (v === "S" || v.includes("SUS")) return { bg: "#FAEEDA", fg: "#854F0B", bd: "#D98324" };
+    if (v.includes("杉原") || v === "杉") return { bg: "#dfeee4", fg: "#1e5c37", bd: "#2f7d4f" };
+    if (v.includes("工藤")) return { bg: "#ecf4d2", fg: "#46600c", bd: "#86a832" };   // 工藤は若草色(杉原の深緑と見分けがつく緑系)
+    return { bg: "var(--color-neutral-200)", fg: "var(--color-neutral-700)", bd: "var(--color-neutral-400)" };
+  }
+  function ich2Render() {
+    const H = ich2Header;
+    const idx = name => H.indexOf(name);
+    const iSeizou = idx("製造番号"), iNouki = idx("納期"), iGenba = idx("現場名"), iHinmei = idx("品名"),
+      iSunpou = idx("寸法"), iZairyou = idx("材質"), iJuken = idx("検完") !== -1 ? idx("検完") : idx("受・完"), iKu = idx("区"), iSeisaku = idx("製"), iCoiluse = idx("コイル使用"),
+      iTosouSanArai = idx("酸洗"), iTosouKenma = idx("研磨"), iTosouEpo = idx("エポ"), iTosouFrp = idx("FRP"), iTosouMekki = idx("メッキ"), iTosouGaisou = idx("外装"), iTosouSonota = idx("その他") !== -1 ? idx("その他") : idx("判定不能"),
+      iJuchu = idx("受注日"), iSeisakuDay = idx("製作日"), iKansei = idx("完成日"), iNaiso = idx("内装日"), iGaiso = idx("外装日"), iShukka = idx("出荷日"), iBanyu = idx("搬入日"),
+      iTantou = idx("担当者"), iMsunpou = idx("顧客名"), iShitsuryou = idx("質量"), iKatabangou = idx("型番"), iBaika = idx("売価(千円)"), iBiko = idx("備考"), iZumen = idx("図");
+
+    // コイル判定などで使う、塗装仕様7列をまとめた文字列(元の単一「塗装仕様」列の代わり)
+    const tosouAll = r => [r[iTosouSanArai], r[iTosouKenma], r[iTosouEpo], r[iTosouFrp], r[iTosouMekki], r[iTosouGaisou], r[iTosouSonota]].filter(Boolean).join(" ");
+
+    // 検索: 一覧に出ている文字すべて(塗装・日付・型番・備考なども)から探す。全角/半角・大文字/小文字は区別しない。空白で区切ると、すべてに合う行だけ
+    const nz = t => String(t).normalize("NFKC").toLowerCase();
+    const words = nz(ich2State.query).split(/\s+/).filter(Boolean).map(w => /^\d{1,2}\/\d{1,2}$/.test(w) ? new RegExp("(^|[^\\d/])" + w + "(?!\\d)") : w);   // 1/1 で 11/1 や 1/12 が出ないように
+    const qPlain = [iSeizou, iGenba, iHinmei, iSunpou, iZairyou, iKu, iTantou, iMsunpou, iShitsuryou, iKatabangou, iBaika, iBiko].filter(i => i >= 0);
+    const qDate = [iNouki, iJuken, iJuchu, iSeisakuDay, iKansei, iNaiso, iGaiso, iShukka, iBanyu].filter(i => i >= 0);
+    const qTosou = [[iTosouSanArai, "酸洗"], [iTosouKenma, "研磨"], [iTosouEpo, "エポ"], [iTosouFrp, "FRP"], [iTosouMekki, "メッキ"], [iTosouGaisou, "外装"], [iTosouSonota, "その他"]].filter(x => x[0] >= 0);
+    const hit = r => {
+      const t = qPlain.map(i => r[i] || "").concat(ich2SeisakuLabel(r[iSeisaku]) || "", qDate.map(i => { const v = String(r[i] || "").trim(); return v && v !== "***" ? formatDateShort(v) : ""; }));
+      qTosou.forEach(([i, nm]) => { const v = String(r[i] || "").trim(); if (v && !/^[-ー―*＊]+$/.test(v)) t.push(nm, v, ich2TosouCell(v, nm)); });   // 「研磨」「メッキ」など、列の名前でも探せる
+      const all = nz(t.join("\n"));
+      return words.every(w => typeof w === "string" ? all.includes(w) : w.test(all));
+    };
+    let rows = ich2All.filter(r => {
+      if (!ich2State.showShipped && ich2IsShipped(r[iShukka]) && !ich2KeepMake.has(String(r[iSeizou]).trim())) return false;
+      if (words.length && !hit(r)) return false;
+      if (ich2State.dept !== "全数") {
+        if (ich2State.dept === "コイル") {
+          if (!ich2IsCoilRelated(r[iSeisaku], r[iKu], r[iCoiluse], r[iHinmei], tosouAll(r))) return false;
+        } else if (ich2State.dept === "第3工場") {
+          if (!ich2IsDai3(r[iKansei])) return false;
+        } else if (ich2Kubun(r[iSeisaku], r[iKu]) !== ich2State.dept) {
+          return false;
+        }
+        // 2度押し:完成日が今日以前に入っているもの(完成品)を除く(第3工場は対象外)
+        if (ich2State.deptOpen && ich2State.dept !== "第3工場" && ich2IsDai3(r[iKansei])) return false;
+      }
+      if (ich2State.filter === "soon") {
+        const v = r[iShukka]; if (!v) return false;
+        const d = new Date(v); if (isNaN(d.getTime())) return false;
+        const diff = Math.round((d.setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000);
+        return diff >= 0 && diff <= 7;
+      }
+      if (ich2State.filter === "waiting") return !r[iJuchu];
+      return true;
+    });
+
+    rows = rows.slice();
+    if (ich2State.sort === "juken") {   // 検完の日付が早い順(空欄は最後)。同じ日は製造番号順
+      const jv = r => { const t = r[iJuken] ? new Date(r[iJuken]).getTime() : NaN; return isNaN(t) ? Infinity : t; };
+      const nn = r => parseInt(String(r[iSeizou]||"").match(/(\d+)/)?.[1] || "0", 10);
+      rows.sort((a,b) => { const da = jv(a), db = jv(b); return da === db ? nn(a) - nn(b) : (da < db ? -1 : 1); });
+    } else if (ich2State.sort === "due") {
+      rows.sort((a,b) => {
+        const da = a[iNouki] ? new Date(a[iNouki]).getTime() : Infinity;
+        const db = b[iNouki] ? new Date(b[iNouki]).getTime() : Infinity;
+        return da - db;
+      });
+    } else {
+      // 製造番号順(先頭のアルファベットは製品種類を表す区分なので、末尾の数字部分だけで並び替える)
+      rows.sort((a,b) => {
+        const na = parseInt(String(a[iSeizou]||"").match(/(\d+)/)?.[1] || "0", 10);
+        const nb = parseInt(String(b[iSeizou]||"").match(/(\d+)/)?.[1] || "0", 10);
+        return na - nb;
+      });
+    }
+
+    // 区分別サマリー(コイル・第3工場は部署をまたぐ横断集計。第1・SUS・他は純粋な部署のみで集計。出荷済み表示チェックに連動)
+    const summaryBase = ich2State.showShipped ? ich2All : ich2All.filter(r => !ich2IsShipped(r[iShukka]));
+    const counts = { total: summaryBase.length, dai1: 0, sus: 0, coil: 0, dai3: 0, other: 0 };
+    const openCounts = { dai1: 0, sus: 0, coil: 0, other: 0 };   // 完成品を除いた件数(2度押し用)
+    summaryBase.forEach(r => {
+      const k = ich2Kubun(r[iSeisaku], r[iKu]);
+      if (k === "第1工場") counts.dai1++;
+      else if (k === "SUS工場") counts.sus++;
+      else if (k !== "コイル") counts.other++;
+      const notDone = !ich2IsDai3(r[iKansei]);
+      if (notDone) { if (k === "第1工場") openCounts.dai1++; else if (k === "SUS工場") openCounts.sus++; else if (k !== "コイル") openCounts.other++; }
+      if (ich2IsCoilRelated(r[iSeisaku], r[iKu], r[iCoiluse], r[iHinmei], tosouAll(r))) { counts.coil++; if (notDone) openCounts.coil++; }
+      if (ich2IsDai3(r[iKansei])) counts.dai3++;
+    });
+    const openOf = { "第1工場": openCounts.dai1, "SUS工場": openCounts.sus, "コイル": openCounts.coil, "他": openCounts.other };
+    document.getElementById("ich2Summary").innerHTML = [
+      ["全数", counts.total], ["第1工場", counts.dai1], ["コイル", counts.coil], ["SUS工場", counts.sus], ["第3工場", counts.dai3], ["他", counts.other]
+    ].map(([label,val]) => {
+      const isOpen = ich2State.dept === label && ich2State.deptOpen && openOf[label] !== undefined;
+      return '<button type="button" class="cell ich2-summary-btn' + (ich2State.dept === label ? ' active' : '') + '" data-dept="' + ich2Esc(label) + '">' +
+      '<div class="label">'+label+(isOpen ? ' <span style="color:var(--color-accent-700);font-weight:700;">完成除く</span>' : '')+'</div><div class="value">'+(isOpen ? openOf[label] : val)+'<span>件</span></div></button>';
+    }).join("");
+    document.querySelectorAll(".ich2-summary-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const d = btn.dataset.dept;
+        if (d === ich2State.dept && ["第1工場","コイル","SUS工場","他"].includes(d)) ich2State.deptOpen = !ich2State.deptOpen;   // 同じ部署をもう一度押すと「完成品を除く」⇔「全部」
+        else { ich2State.dept = d; ich2State.deptOpen = false; }
+        ich2RenderAll();
+      });
+    });
+
+    let archNote = "";
+    if (ich2ArchMode) {
+      // 並びは普段の一覧と同じ(古いものが上・新しいものが下)。件数が多いときは、新しい側の300件を出す
+      if (rows.length > ICH2_ARCH_CAP) { archNote = "(新しい方の" + ICH2_ARCH_CAP + "件のみ表示。検索で絞り込んでください)"; }
+    }
+    const shownTotal = rows.length;
+    if (ich2ArchMode && rows.length > ICH2_ARCH_CAP) rows = rows.slice(rows.length - ICH2_ARCH_CAP);
+    document.getElementById("ich2Count").textContent = (ich2ArchMode ? "【出荷済み】 " : "") + shownTotal + " / " + ich2All.length + " 件" + archNote;
+    document.getElementById("ich2Empty").hidden = rows.length !== 0;
+
+    document.getElementById("ich2Tbody").innerHTML = rows.map(r => {
+      const progIdx = [iJuchu, iSeisakuDay, iKansei, iNaiso, iGaiso, iShukka, iBanyu];   // 搬入日の列がまだシートに無いときは iBanyu=-1(最初に入力したときに作られる)
+      const zumen = r[iZumen] || "";
+      const no = r[iSeizou];
+      const key = "make:" + no;
+      const checked = ich2Selected.has(key);
+      return (
+        '<tr style="--rowbg:' + (checked ? "var(--color-accent-100)" : "var(--color-bg)") + ';">' +
+        '<td class="ich2-sticky-col center" style="left:0;"><input type="checkbox" class="ich2-row-check" data-key="'+ich2Esc(key)+'" '+(checked?"checked":"")+' style="width:13px;height:13px;accent-color:var(--color-accent);"></td>' +
+        '<td class="ich2-sticky-col" style="left:24px;">'+(zumen ? '<button type="button" class="ich2-no-btn" data-genba="'+ich2Esc(r[iGenba])+'" onclick="openZumenPreview(\''+ich2Esc(zumen).replace(/'/g,"&#39;")+'\', this.dataset.genba)" title="図面をプレビュー">'+ich2Esc(r[iSeizou])+'</button>' : ich2Esc(r[iSeizou]))+'</td>' +
+        '<td class="ich2-sticky-col ich2-tabular" style="left:84px;" title="'+ich2Esc(ich2FullDate(r[iNouki], ich2RowRef(r, progIdx)))+'">'+ich2Esc(formatDateShort(r[iNouki]))+'</td>' +
+        '<td class="ich2-sticky-col ich2-nowrap ich2-ellipsis" style="left:122px;">'+ich2Esc(r[iGenba])+'</td>' +
+        '<td class="ich2-sticky-col ich2-muted ich2-nowrap ich2-ellipsis grp-end" style="left:218px;">'+ich2Esc(r[iHinmei])+'</td>' +
+        '<td class="ich2-nowrap ich2-tabular ich2-ellipsis" title="'+ich2Esc(r[iSunpou])+'">'+ich2Esc(r[iSunpou])+'</td>' +   // 長い寸法は「…」で切って、マウスを乗せると全部出す(隣の材質に重ならないように)
+        '<td class="ich2-nowrap ich2-tabular ich2-ellipsis" title="'+ich2Esc(iZairyou !== -1 ? r[iZairyou] : "")+'">'+ich2Esc(iZairyou !== -1 ? r[iZairyou] : "")+'</td>' +
+        '<td class="ich2-nowrap ich2-tabular ich2-muted" title="'+ich2Esc(ich2FullDate(r[iJuken], ich2RowRef(r, progIdx)))+'">'+ich2Esc(formatDateShort(r[iJuken]))+'</td>' +
+        '<td class="center ich2-muted">'+ich2Esc(r[iKu])+'</td>' +
+        (() => {
+          const sc = ich2SeisakuColor(r[iSeisaku], r[iKu]);
+          return '<td class="ich2-nowrap"><span class="ich2-chip ich2-chip-seisaku" style="background:'+sc.bg+';color:'+sc.fg+';border-color:'+sc.bd+';">'+ich2Esc(ich2SeisakuLabel(r[iSeisaku]))+'</span></td>';
+        })() +
+        '<td class="tz-txt tz tz-first tz-shade" title="'+ich2Esc(r[iTosouSanArai])+'">'+ich2Esc(ich2TosouCell(r[iTosouSanArai], '酸洗'))+'</td>' +
+        '<td class="tz-txt tz" title="'+ich2Esc(r[iTosouKenma])+'">'+ich2Esc(ich2TosouCell(r[iTosouKenma], '研磨'))+'</td>' +
+        '<td class="tz-txt tz tz-shade" title="'+ich2Esc(r[iTosouEpo])+'">'+ich2Esc(ich2TosouCell(r[iTosouEpo], 'エポ'))+'</td>' +
+        '<td class="tz-txt tz" title="'+ich2Esc(r[iTosouFrp])+'">'+ich2Esc(ich2TosouCell(r[iTosouFrp], 'FRP'))+'</td>' +
+        '<td class="tz-txt tz tz-shade tz-mekki" title="'+ich2Esc(r[iTosouMekki])+'">'+ich2Esc(ich2TosouCell(r[iTosouMekki], 'メッキ'))+'</td>' +
+        '<td class="tz-txt tz" title="'+ich2Esc(r[iTosouGaisou])+'">'+ich2Esc(ich2TosouCell(r[iTosouGaisou], '外装'))+'</td>' +
+        '<td class="tz-txt tz tz-shade tz-last" title="'+ich2Esc(r[iTosouSonota])+'">'+ich2Esc(ich2TosouCell(r[iTosouSonota], 'その他'))+'</td>' +
+        progIdx.map(ci => {
+          const raw = (ci >= 0 ? r[ci] : "") || "";
+          const colName = ci >= 0 ? H[ci] : "搬入日";
+          const wide = (ci === iNaiso || ci === iGaiso);
+          return '<td class="center ich2-prog-cell' + (colName === "搬入日" ? " banyu" : "") + '" data-seizou="'+ich2Esc(no)+'" data-col="'+ich2Esc(colName)+'" data-val="'+ich2Esc(ich2EditableDateValue(raw))+'" title="'+ich2Esc(ich2DateTip(raw, ich2RowRef(r, progIdx), ""))+'">'+ich2Badge(ich2Cell(raw, ich2RowRef(r, progIdx)), wide)+'</td>';
+        }).join("") +
+        '<td class="ich2-nowrap">'+ich2Esc(r[iTantou])+'</td>' +
+        '<td class="ich2-nowrap ich2-ellipsis ich2-tabular ich2-muted" title="'+ich2Esc(r[iMsunpou])+'">'+ich2Esc(r[iMsunpou])+'</td>' +
+        '<td class="right ich2-tabular">'+ich2Esc(r[iShitsuryou])+'</td>' +
+        '<td class="ich2-nowrap ich2-ellipsis ich2-tabular" title="'+ich2Esc(r[iKatabangou])+'">'+ich2Esc(r[iKatabangou])+'</td>' +
+        '<td class="right ich2-tabular">'+ich2Esc(r[iBaika])+'</td>' +
+        '<td class="ich2-nowrap ich2-ellipsis" title="'+ich2Esc(r[iBiko])+'">'+ich2Esc(r[iBiko])+'</td>' +
+        '</tr>'
+      );
+    }).join("");
+
+    // チェックボックス(行・全選択)の同期
+    const selectAllEl = document.getElementById("ich2SelectAll");
+    const visibleKeys = rows.map(r => "make:" + r[iSeizou]);
+    selectAllEl.checked = visibleKeys.length > 0 && visibleKeys.every(k => ich2Selected.has(k));
+    selectAllEl.onchange = () => {
+      if (selectAllEl.checked) visibleKeys.forEach(k => ich2Selected.add(k));
+      else visibleKeys.forEach(k => ich2Selected.delete(k));
+      ich2RenderAll();
+    };
+    const cbs_ich2Tbody = [...document.querySelectorAll("#ich2Tbody .ich2-row-check")];
+    cbs_ich2Tbody.forEach(cb => {
+      cb.addEventListener("click", e => {   // Shift を押しながらクリック → 前にクリックした行から、この行までをまとめて選ぶ/外す
+        const keys = cbs_ich2Tbody.map(x => x.dataset.key), a = keys.indexOf(ich2LastKey), b = keys.indexOf(cb.dataset.key);
+        if (e.shiftKey && a !== -1 && b !== -1) keys.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(k => { if (cb.checked) ich2Selected.add(k); else ich2Selected.delete(k); });
+        else if (cb.checked) ich2Selected.add(cb.dataset.key); else ich2Selected.delete(cb.dataset.key);
+        ich2LastKey = cb.dataset.key;
+        ich2RenderAll();
+      });
+    });
+  }
+  function ich2NormalizeDateInput(raw) {
+    const s = (raw || "").trim();
+    if (!s || s === "***") return s;
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})$/);
+    if (!m) return s;
+    const month = parseInt(m[1], 10), day = parseInt(m[2], 10);
+    const today = new Date();
+    let year = today.getFullYear();
+    const candidate = new Date(year, month - 1, day);
+    const diffDays = (candidate.getTime() - today.setHours(0,0,0,0)) / 86400000;
+    if (diffDays < -183) year += 1;
+    return year + "/" + month + "/" + day;
+  }
+  function formatDateOnly(v) {
+    if (!v) return v;
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return v; // 元々「10/28」のような文字列で読み取れない場合はそのまま表示
+    if (typeof v === "string" && !v.includes("T")) return v; // 既に整形済みの文字列はそのまま
+    return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+  }
+  function formatDateShort(v) {
+    if (!v) return v;
+    const full = formatDateOnly(v);
+    const m = full.match(/^\d{4}\/(\d{1,2}\/\d{1,2})$/);
+    return m ? m[1].replace(/^0(?=\d)/, "").replace(/\/0(?=\d)/, "/") : full;   // 月日の頭の0は省く(01/29 → 1/29)
+  }
+  function ich2EditableDateValue(raw) {
+    const s = (raw || "").toString().trim();
+    if (!s || s === "***") return s;
+    return formatDateOnly(s);
+  }
+  // マウスを乗せた行に塗装が入っている欄の見出しを光らせる(このタンクは研磨か酸洗か、がひと目で分かるように)
+  (function () {
+    let curTr = null;
+    const clear = tbl => tbl && tbl.querySelectorAll("thead th.tz.tz-on").forEach(th => th.classList.remove("tz-on"));
+    document.addEventListener("mouseover", e => {
+      const tr = e.target.closest && e.target.closest("table.ich2-list tbody tr");
+      if (tr === curTr) return;
+      if (curTr) clear(curTr.closest("table"));
+      curTr = tr;
+      if (!tr) return;
+      const ths = tr.closest("table").querySelectorAll("thead th.tz"), tds = tr.querySelectorAll("td.tz-txt");
+      if (!ths.length || ths.length !== tds.length) return;
+      tds.forEach((td, i) => { const t = td.textContent.trim(); if (t && !/^[-ー—―*＊]+$/.test(t)) ths[i].classList.add("tz-on"); });
+    });
+  })();
+/*MIR-JS-E*/
+async function ich2FetchSheetsRanges(names){ const r = []; for(const n of names){ const x = await skSheet(n); if(!x) throw new Error('「' + n + '」シートがありません'); r.push(x); } return r; }
+function ich2RenderAll(){ ich2Render(); mirBar(); }
+const mirCan = c => c.kubun === '一圧' || niCan(c);   // 作れる区分
+// 選んだ1件：作れるか・どこまで作ったか
+function mirPick(){
+  const L = [...ich2Selected].map(k => k.slice(5)); if(L.length !== 1) return {n:L.length, why:L.length ? '申請書は、1件だけ選ぶと作れます' : ''};
+  const sb = L[0]; let c = CASES.find(x => x.seiban === sb);
+  if(!c){ const r = ich2All.find(x => String(x[ich2Header.indexOf('製造番号')]).trim() === sb.trim()); c = r ? mirCases([ich2Header, r])[0] : null; if(c) c.fromSheet = true; }
+  if(!c) return {n:1, why:'この製品の行が見つかりません。「読み込み直す」を押してください'};
+  const yet = /ヘッダ|蒸気発生|フラッシュ/.test(String(c.hinmei || '').normalize('NFKC'));   // 一圧のうち、まだ様式がないもの
+  if(!mirCan(c)) return {n:1, why:'申請書を作れるのは、一圧・二圧・小型・消防の製品です（この製品は対象外）'};
+  if(c.kubun === '一圧' && yet) return {n:1, why:'一圧で作れるのは、熱交換器と貯湯槽・ストレージタンクです。蒸気発生器などは、社内のExcelで作ってください'};
+  const made = S.made[sb], doing = S.cases[sb] && !made;
+  return {n:1, c, why:`${c.kubun}　${c.hinmei}　申請書：${made ? '作成 ' + made : doing ? '途中まで入力ずみ（続きから開きます）' : '未作成'}`};
+}
+function mirBar(){ const x = mirPick(), b = $('#mirApply'); $('#ich2SelCount').textContent = x.n ? x.n + ' 件を選択中' : '未選択'; b.disabled = !x.c || MIRROR.state === 'load'; $('#mirWhy').textContent = x.why; $('#mirWhy').title = x.why; }
 function renderList(){
-  const q = MIRROR.q.trim().toLowerCase();
-  const L = CASES.filter(c => (MIRROR.all || ((c.kubun === '一圧' || niCan(c)) && !c.shipped) || c.sample) && (!q || (c.seiban + c.koji + c.genba + c.hinmei).toLowerCase().includes(q)));
-  const rows = L.slice(0, 300).map(c => {
-    const made = S.made[c.seiban], doing = S.cases[c.seiban] && !made;
-    const yet = /ヘッダ|蒸気発生|フラッシュ/.test(String(c.hinmei || '').normalize('NFKC'));   // 一圧のうち、まだ様式がないもの
-    const btn = c.kubun === '一圧' && yet ? `<button class="btn small" disabled title="一圧で作れるのは、熱交換器と貯湯槽・ストレージタンクです。蒸気発生器などは、社内のExcelで作ってください">準備中</button>`
-      : c.kubun === '一圧' || niCan(c)
-      ? `<button class="btn primary small" data-open="${esc(c.seiban)}">申請書作成</button>`
-      : `<button class="btn small" disabled title="作れるのは、一圧（熱交換器・貯湯槽）、二圧（蒸気ヘッダー・圧力タンク）、消防です">対象外</button>`;
-    return `<tr><td><b>${esc(c.seiban)}</b></td><td class="ell" title="${esc(c.koji)}">${esc(c.koji)}${c.kojiSei === false && c.koji ? ' <span class="tag hyp" title="工事名（正式）が空なので現場名（略称）を出しています">略称</span>' : ''}</td><td class="ell">${esc(c.hinmei)}</td><td class="ell">${esc(c.sunpo)}</td><td class="ell">${esc(c.mat)}</td>
-      <td>${esc(c.kubun)}</td><td>${esc(c.kensa)}</td><td>${made ? `<span class="st ok">作成 ${esc(made)}</span>` : doing ? '<span class="st warn">途中</span>' : (c.kubun === '一圧' || niCan(c) ? '<span class="st">未作成</span>' : '')}</td><td>${btn}</td></tr>`;
-  }).join('');
-  const st = MIRROR.state === 'load' ? '<span class="note" style="margin:0">生産管理システムから読み込み中…</span>'
-    : MIRROR.state === 'err' ? `<span class="st warn">読み込めません：${esc(MIRROR.err)}</span>`
-    : MIRROR.state === 'ok' ? `${MIRROR.workErr ? `<span class="st warn">途中まで作った内容を読み込めません。「読み込み直す」を押してください</span> ` : ''}<span class="note" style="margin:0">生産管理システムの製作手配一覧（${esc(MIRROR.at)} 読み込み）。${L.length > 300 ? `${L.length} 件中、先頭 300 件を表示。` : `${L.length} 件。`}</span>` : '';
-  $('#caseTools').innerHTML = `<input id="mirQ" placeholder="製造番号・工事名・品名で探す" value="${esc(MIRROR.q)}" style="width:260px"> <label><input type="checkbox" id="mirAll"${MIRROR.all ? ' checked' : ''}> 申請書のない物・出荷済みも出す</label> <button class="btn small" id="mirReload">読み込み直す</button> ${st}`;
-  $('#caseList').innerHTML = `<colgroup><col style="width:86px"><col style="width:250px"><col style="width:110px"><col style="width:130px"><col style="width:140px"><col style="width:50px"><col style="width:96px"><col style="width:110px"><col style="width:116px"></colgroup>
-   <thead><tr><th>製造番号</th><th>工事名</th><th>品名</th><th>寸法</th><th>材質</th><th>区分</th><th>検査日</th><th>申請書</th><th></th></tr></thead><tbody>${rows}</tbody>`;
-  const qi = $('#mirQ'); qi.oninput = () => { MIRROR.q = qi.value; clearTimeout(renderList.t); renderList.t = setTimeout(() => { renderList(); const n = $('#mirQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
-  $('#mirAll').onchange = e => { MIRROR.all = e.target.checked; renderList(); };
+  if(MIRROR.state === 'ok' || ich2All.length) ich2RenderAll(); else mirBar();
+  if(MIRROR.state === 'load') $('#ich2Count').textContent = '生産管理システムから読み込み中…';
+  else if(MIRROR.state === 'err') $('#ich2Count').innerHTML = `<span class="st warn">読み込めません：${esc(MIRROR.err)}</span>`;
+  else if(MIRROR.workErr) $('#ich2Count').innerHTML = '<span class="st warn">途中まで作った内容を読み込めません。「読み込み直す」を押してください</span>';
+}
+function mirInit(){
+  const d = new Date(); $('#ich2Today').textContent = `${d.getFullYear()}/${ich2P2(d.getMonth() + 1)}/${ich2P2(d.getDate())}(${'日月火水木金土'[d.getDay()]}) 現在`;
+  let tm; $('#ich2Query').addEventListener('input', e => { ich2State.query = e.target.value; clearTimeout(tm); tm = setTimeout(ich2RenderAll, 150); });
+  document.querySelectorAll('#ich2FilterGroup button').forEach(b => b.onclick = () => { document.querySelectorAll('#ich2FilterGroup button').forEach(x => x.classList.toggle('active', x === b)); ich2State.filter = b.dataset.filter; ich2RenderAll(); });
+  $('#ich2Sort').onchange = e => { ich2State.sort = e.target.value; ich2RenderAll(); };
+  $('#ich2ShowShipped').onclick = () => ich2SetArch(!ich2ArchMode);
+  document.querySelectorAll('.ich2-jump-group button[data-jump]').forEach(b => b.onclick = () => { const sc = $('#ich2Scroller'), el = document.getElementById(b.dataset.jump); if(el) sc.scrollTo({left:Math.max(0, el.offsetLeft - 390), behavior:'smooth'}); });
   $('#mirReload').onclick = () => mirrorLoad();
+  $('#mirClear').onclick = () => { ich2Selected.clear(); ich2RenderAll(); };
+  $('#mirApply').onclick = () => { const x = mirPick(); if(!x.c) return; if(!CASES.includes(x.c)) CASES.push(x.c); openCase(x.c.seiban); };
+}
+const ich2P2 = n => String(n).padStart(2, '0');
+// 製造番号を押すと、製作図面PDFを見る（Googleドライブの権限がなくても見えるように、GASから受け取る）
+async function openZumenPreview(url, genba){
+  const id = skFileId(url), o = document.createElement('div'); document.querySelectorAll('.mirpdf').forEach(x => x.remove()); o.className = 'mirpdf';
+  o.innerHTML = `<div><div class="h"><span>図面　${esc(genba || '')}</span><button type="button" class="btn small">閉じる</button></div><div class="m">図面を読み込んでいます…</div></div>`;
+  let bl = ''; const end = () => { o.remove(); if(bl) URL.revokeObjectURL(bl); }; o.onclick = e => { if(e.target === o || e.target.tagName === 'BUTTON') end(); }; document.body.appendChild(o);
+  try { if(!id) throw new Error('図面のリンクが読めません'); const d = await skPost({type:'getZumenPdf', fileId:id}), b = atob(d.data), u = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    if(!o.isConnected) return; bl = URL.createObjectURL(new Blob([u], {type:'application/pdf'})); const f = document.createElement('iframe'); f.src = bl; o.querySelector('.m').replaceWith(f); }
+  catch(e){ const m = o.querySelector('.m'); if(m) m.textContent = '図面を表示できません：' + e.message; }
 }
 
 /* ===================== 案件データ ===================== */
@@ -5837,7 +6562,7 @@ $('#memoCopy').onclick = async () => {
 };
 
 $('#dl-shurui').innerHTML = SHURUI.map(s => `<option value="${esc(s)}">`).join('');
-renderList(); renderMemo(); shelfLoad(); mirrorLoad();
+mirInit(); renderList(); renderMemo(); shelfLoad(); mirrorLoad();
 </script>
 </body>
 </html>
