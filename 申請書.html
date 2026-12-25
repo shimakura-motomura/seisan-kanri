@@ -234,6 +234,7 @@ input::placeholder{color:#a0a7b0}
   .mirpdf .h { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid #bbb; font-weight: 700; }
   .mirpdf iframe { flex: 1; border: 0; width: 100%; } .mirpdf .m { padding: 24px; }
 /*MIR-CSS-E*/
+.wdif{background:var(--warn-bg);color:#5b3a00;border:1px solid #e0b25a;border-radius:6px;padding:7px 12px;margin:6px 0 8px;font-size:13px}.wdif>div{margin-top:3px}
 /* ウィザード */
 .wiz-bg{position:fixed;inset:0;background:rgba(20,18,16,.35);display:none;z-index:20}
 .wiz-bg.on{display:block}
@@ -412,12 +413,12 @@ table.grid td{padding:3px 2px}
 <div class="ich2" id="mirror">
       <header class="ich2-topbar">
         <div class="ich2-brand">製作手配一覧（管理検査課用）</div>
-        <span class="rev">改定 2026年12月25日 15:19</span>
-        <span class="ich2-today">見るだけの画面です</span>
+        <span class="rev">改定 2026年12月25日 16:23</span>
+        <span class="ich2-today" id="mirAt">見るだけの画面です</span>
         <span class="ich2-today skSave sp"></span>
         <button type="button" id="mirReload">読み込み直す</button>
         <button type="button" onclick="showRules()">このシステムのルール</button>
-        <button type="button" id="memoFab">修正メモ（<span id="memoCount">0</span>）</button>
+        <button type="button" id="memoFab">不具合の報告（<span id="memoCount">0</span>）</button>
         <div class="ich2-today" id="ich2Today"></div>
       </header>
       <div class="ich2-summary" id="ich2Summary"></div>
@@ -525,8 +526,9 @@ table.grid td{padding:3px 2px}
 <div class="wiz-bg" id="wizBg">
   <div class="wiz">
     <div class="wiz-head">
-      <div class="top-row"><h2 id="wizTitle"></h2><span class="sub" id="wizSub"></span><span class="sub skSave" style="margin-left:auto;white-space:nowrap"></span><button class="mini" id="wizMemo">この画面へのメモ</button><button class="btn small" id="wizClose">閉じる</button></div>
+      <div class="top-row"><h2 id="wizTitle"></h2><span class="sub" id="wizSub"></span><span class="sub skSave" style="margin-left:auto;white-space:nowrap"></span><button class="mini" id="wizMemo">不具合を報告</button><button class="btn small" id="wizClose">閉じる</button></div>
       <div class="steps" id="steps"></div>
+      <div id="wizDiff"></div>
     </div>
     <div class="wiz-body" id="wizBody"></div>
     <div class="wiz-foot">
@@ -538,20 +540,18 @@ table.grid td{padding:3px 2px}
 </div>
 
 <div class="modal-bg" id="memoModal">
-  <div class="modal">
-    <h3>修正メモ</h3>
-    <p class="note" style="margin-top:0">補正の指示が来たとき・アプリの間違いに気づいたときに書いてください。月に1回「まとめてコピー」でClaudeに貼り付けます（下の「直した記録」も一緒にコピーされます）。</p>
-    <label class="fld" style="margin-top:8px"><span>どこについて</span><input id="memoTarget"></label>
-    <label class="fld" style="margin-top:8px"><span>内容</span><textarea id="memoText" rows="4"></textarea></label>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
-      <button class="btn" id="memoAdd">追加</button>
-    </div>
-    <div id="memoList" style="margin-top:12px"></div>
-    <h3 style="margin-top:14px">直した記録（DXFから読んだ値を人が直した所・自動）</h3>
-    <div id="fixList" style="max-height:220px;overflow:auto"></div>
+  <div class="modal" style="max-width:980px">
+    <h3>不具合の報告</h3>
+    <p class="note" style="margin-top:0">おかしい所・使いにくい所を書いて「送る」を押してください。製造番号や画面の名前は自動で付きます。送った内容は、どのPCからでもこの画面で見られます。</p>
+    <div style="display:flex;gap:10px;margin-top:8px"><label class="fld"><span>どこ</span><input id="memoTarget"></label><label class="fld" style="flex:0 0 150px;min-width:0"><span>名前</span><input id="memoWho"></label></div>
+    <label class="fld" style="margin-top:8px"><span>内容（どうなった・どうなってほしい）</span><textarea id="memoText" rows="3"></textarea></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn primary" id="memoAdd">送る</button></div>
+    <div style="display:flex;gap:12px;align-items:center;margin-top:8px"><b>報告の一覧</b><label class="src"><input type="checkbox" id="repAll"> 直した分も出す</label></div>
+    <div id="memoList" style="margin-top:4px;max-height:300px;overflow:auto"></div>
+    <details style="margin-top:10px"><summary>図面から読んだ値を人が直した所（自動の記録）</summary><div id="fixList" style="max-height:220px;overflow:auto"></div></details>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button class="btn" id="memoClose">閉じる</button>
-      <button class="btn primary" id="memoCopy">まとめてコピー</button>
+      <button class="btn primary" id="memoCopy">まだの分をまとめてコピー（Claude用）</button>
     </div>
   </div>
 </div>
@@ -715,7 +715,29 @@ async function skPull(sb){   // 案件を開いたとき・画面に戻ったと
     else skBase()[sb] = x.d._at || '';
   } catch(e){ skSaveState('ほかのパソコンの内容を確かめられません（' + e.message + '）', true); }
 }
-document.addEventListener('visibilitychange', () => { if(!document.hidden && CUR && wizOn(CUR.seiban)) skPull(CUR.seiban); });
+document.addEventListener('visibilitychange', () => { if(document.hidden) return; if(CUR && wizOn(CUR.seiban)) skPull(CUR.seiban); mirAuto(true); });
+// 一覧を裏で読み直す：画面を見ている間は1分ごと、ほかの画面から戻ったときはすぐ。変わった所があるときだけ書き直し、チェック・検索・並び順はそのまま
+let MIR_AT = 0, MIR_BUSY = false;
+async function mirAuto(now){
+  if(document.hidden || MIR_BUSY || MIRROR.state !== 'ok' || BUSY || Date.now() - MIR_AT < (now ? 5000 : 55000)) return;
+  MIR_BUSY = true; MIR_AT = Date.now();
+  try { const rows = await skSheet('製作手配一覧'); if(rows && MIRROR.state === 'ok' && !BUSY){ if(mirPut(rows)){ renderList(); if(CUR && $('#wizBg').classList.contains('on')) difDraw(); } MIRROR.at = new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'}); mirAtShow(); }
+    repTake(await skSheet('申請設定')); repFlush();
+  } catch(e){ console.warn('一覧の読み直し', e); }   // 通信が切れていても、今の一覧は消さない。次の回でまた読む
+  MIR_BUSY = false;
+}
+setInterval(() => mirAuto(), 60000);
+function mirAtShow(){ const e = $('#mirAt'); if(e) e.textContent = MIRROR.at ? `見るだけの画面です（${MIRROR.at} 読み込み・1分ごとに自動で更新）` : '見るだけの画面です'; }
+// 読んだ行を一覧と案件に入れる。前と同じなら false
+let MIR_LAST = '';
+function mirPut(rows){
+  const j = JSON.stringify(rows); if(j === MIR_LAST) return false; if(!mirCases(rows).length && MIR_LAST) return false; MIR_LAST = j;
+  const list = mirCases(rows), H1 = rows[0].map(h => String(h).trim() === '受・完' ? '検完' : String(h).trim()), iG = H1.indexOf('現場名'), live = rows.slice(1).filter(r => r[0] && r[iG]);
+  if(ich2ArchMode){ ich2LiveAll = live; ich2LiveHeader = H1; } else { ich2All = live; ich2Header = H1; }
+  const keep = CASES.filter(c => !c.fromSheet && !list.some(x => x.seiban === c.seiban)).map(c => Object.assign(c, {sample:true}));   // 開発用の見本（公開版にはない）
+  list.forEach(c => c.fromSheet = true); CASES.length = 0; list.forEach(c => CASES.push(c)); keep.forEach(c => CASES.push(c));
+  return true;
+}
 // 製作手配一覧（出荷済みも同じ列）の行 → 申請書の案件
 function mirCases(rows){
     const H = rows[0].map(h => String(h).trim()), ix = n => H.indexOf(n);
@@ -732,15 +754,10 @@ async function mirrorLoad(){
   MIRROR.state = 'load'; renderList();
   try {
     const rows = await skSheet('製作手配一覧'); if(!rows) throw new Error('「製作手配一覧」シートがありません');
-    const list = mirCases(rows);
-    const H1 = rows[0].map(h => String(h).trim() === '受・完' ? '検完' : String(h).trim()), iG = H1.indexOf('現場名'), live = rows.slice(1).filter(r => r[0] && r[iG]);
-    if(ich2ArchMode){ ich2LiveAll = live; ich2LiveHeader = H1; ich2ArchRows = null; } else { ich2All = live; ich2Header = H1; }
-    const keep = CASES.filter(c => !c.fromSheet && !list.some(x => x.seiban === c.seiban)).map(c => Object.assign(c, {sample:true}));   // 開発用の見本（公開版にはない）
-    list.forEach(c => c.fromSheet = true);
-    CASES.length = 0; list.forEach(c => CASES.push(c)); keep.forEach(c => CASES.push(c));
-    try { skApplyConf(await skSheet('申請設定')); } catch(e){ console.warn(e); }
+    MIR_LAST = ''; mirPut(rows); if(ich2ArchMode) ich2ArchRows = null; MIR_AT = Date.now();
+    try { const cf = await skSheet('申請設定'); skApplyConf(cf); repTake(cf); repFlush(); } catch(e){ console.warn(e); }
     MIRROR.workErr = ''; try { skApplyWork(await skSheet('申請作業')); } catch(e){ console.warn(e); MIRROR.workErr = e.message; }
-    MIRROR.state = 'ok'; MIRROR.at = new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'});
+    MIRROR.state = 'ok'; MIRROR.at = new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'}); mirAtShow(); difDraw();
   } catch(e){ MIRROR.state = 'err'; MIRROR.err = e.message; }
   renderList();
 }
@@ -1292,7 +1309,7 @@ function newCase(c){
     seiban:c.seiban, koji:c.koji, hinmei:c.hinmei, sunpo:c.sunpo, kensa:c.kensa, zuban:c.zuban,
     shurui:shuruiFrom(c.hinmei), keishiki:/H$/.test(c.sunpo) ? '立型（円筒形）' : '横型（円筒形）',
     d_juken:c.kensa, d_shinsei:today(), d_ystart:'', d_ystart_day:'', m_seizo:(c.kensa||'').slice(0,7),
-    welder:'', len_hi:'', len_src:'', kyoka_override:'', calc_src:'',
+    welder:'', len_hi:'', len_src:'', kyoka_override:'', calc_src:'', src:{koji:c.koji, kensa:c.kensa, hinmei:c.hinmei, sunpo:c.sunpo},
     p_hi:'', p_src:'', di_hi:'', di_src:'', do_hi:'', do_src:'', t_hi:'', t_src:'', mat_hi:'', mat_src:'', eff_hi:'', eff_src:'', tmax_hi:'', tmax_src:'', v_hi:'', v_src:'',
     joint_hi:'', joint_src:'', std_checked:false
   });
@@ -1306,7 +1323,7 @@ function openCase(seiban){
   const c = CASES.find(x => x.seiban === seiban);
   if(!S.cases[seiban]) S.cases[seiban] = newCase(c);
   CUR = S.cases[seiban]; CUR._sample = !!c.sample; if(c.fileId) CUR.fileId = c.fileId;
-  if(c.kensa){ if(blank(CUR.d_juken)) CUR.d_juken = c.kensa; if(blank(CUR.m_seizo)) CUR.m_seizo = c.kensa.slice(0, 7); if(blank(CUR.kensa)) CUR.kensa = c.kensa; }   // 検査日が入っていれば、空の受検希望日・製造年月に入れる（入っている値は変えない）
+  if(c.kensa){ if(blank(CUR.d_juken)) CUR.d_juken = c.kensa; if(blank(CUR.m_seizo)) CUR.m_seizo = c.kensa.slice(0, 7); if(blank(CUR.kensa)){ CUR.kensa = c.kensa; if(CUR.src) CUR.src.kensa = c.kensa; } }   // 検査日が入っていれば、空の受検希望日・製造年月に入れる（入っている値は変えない）
   setTimeout(() => pdfReadAuto(), 0);
   attLoad(seiban).then(n => { if(n && CUR && CUR.seiban === seiban && typeof renderStep === 'function') renderStep(); });
   if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[seiban] || cxBlank())); CUR.cx_init = true; }
@@ -1351,10 +1368,20 @@ const welder = () => { const nz = s => String(s || '').replace(/[\s\u3000]/g, ''
 /* ===================== ステップ1：生産管理の情報 ===================== */
 function ensureCx(){ if(!CUR.cx_init){ Object.assign(CUR, clone(CX_SAMPLE[CUR.seiban] || cxBlank())); CUR.cx_init = true; save(); } }
 // 生産管理システムの今の値と違うときに知らせる（勝手には変えない）
+// 申請書を作り始めたあとに、生産管理で変わった所。人が画面で直しただけの違いは出さない（CUR.src＝入れたときの一覧の値）
+const DIF = [['koji','工事名'],['kensa','検査日'],['hinmei','品名'],['sunpo','寸法']];
+function listDiff(){ const c = listCase(); if(!c) return []; const s = CUR.src || CUR;
+  return DIF.filter(([f]) => !blank(c[f]) && !(f === 'koji' && c.kojiSei === false) && String(c[f]) !== String(s[f] ?? '') && String(c[f]) !== String(CUR[f] ?? '')).map(([f, l]) => ({f, l, now:String(CUR[f] ?? ''), v:String(c[f])})); }
+function difDraw(){ const e = $('#wizDiff'); if(!e) return; const L = CUR && $('#wizBg').classList.contains('on') ? listDiff() : [];
+  e.innerHTML = L.length ? `<div class="wdif"><b>生産管理の一覧が変わっています。</b>${L.map(x => `<div>${x.l}：この申請書「${esc(x.now) || '空'}」→ 一覧「<b>${esc(x.v)}</b>」　<button class="btn small primary" data-dif="${x.f}">入れ直す</button> <button class="btn small" data-difno="${x.f}">今のまま</button></div>`).join('')}</div>` : ''; }
+function difTake(f, yes){ const c = listCase(); if(!c) return; const s = CUR.src = Object.assign({}, CUR.src || Object.fromEntries(DIF.map(([k]) => [k, CUR[k]]))); s[f] = c[f];
+  if(yes){ if(f === 'koji') CUR.koji = c.koji; else if(f === 'kensa'){ CUR.kensa = c.kensa; CUR.d_juken = c.kensa; CUR.m_seizo = c.kensa.slice(0, 7); CUR.m_seizo_auto = CUR.m_seizo; }
+    else if(f === 'hinmei'){ if(CUR.shurui === shuruiFrom(CUR.hinmei)) CUR.shurui = shuruiFrom(c.hinmei); CUR.hinmei = c.hinmei; } else CUR.sunpo = c.sunpo; }
+  save(); renderStep(); toast(!yes ? '今の値のままにします' : f === 'hinmei' || f === 'sunpo' ? '入れ直しました。種類・型式が合っているか「1 基本情報」で確かめてください' : '入れ直しました'); }
+const difLack = () => listDiff().map(x => `${x.l}：生産管理の一覧が「${x.v}」に変わっています。画面の上の知らせで「入れ直す」か「今のまま」を選んでください`);
 const listCase = () => CASES.find(x => CUR && x.seiban === CUR.seiban && x.fromSheet) || null;
 const hintBox = (t, f, v, b) => `<div class="note" style="margin:3px 0 0;color:#a00">${t}　<button class="btn small" data-takelist="${f}">${b}</button></div>`;
 function kojiHint(){ const c = listCase(); if(!c || blank(c.koji) || c.koji === CUR.koji) return c && c.kojiSei === false && c.koji === CUR.koji ? '<div class="note" style="margin:3px 0 0;color:#a00">生産管理に正式な工事名がないので、現場名（略称）が入っています。正式な工事名に直してください。</div>' : ''; return c.kojiSei === false ? '' : hintBox(`生産管理の工事名は「${esc(c.koji)}」です。`, 'koji', c.koji, 'これにする'); }
-function kensaHint(){ const c = listCase(); return !c || blank(c.kensa) || c.kensa === CUR.kensa ? '' : hintBox(`生産管理の検査日は ${esc(c.kensa)} に変わっています。`, 'kensa', c.kensa, '受検希望日もこれにする'); }
 function takeList(f){ const c = listCase(); if(!c) return;
   if(f === 'koji') CUR.koji = c.koji; else { CUR.kensa = c.kensa; CUR.d_juken = c.kensa; CUR.m_seizo = c.kensa.slice(0, 7); CUR.m_seizo_auto = CUR.m_seizo; }
   save(); renderStep(); }
@@ -1368,7 +1395,7 @@ function step1(){
     <tr><td>工事名</td><td><input data-k="koji" value="${esc(CUR.koji)}" style="width:100%">${kojiHint()}</td></tr>
     <tr><td>品名・寸法</td><td>${esc(CUR.hinmei)}　${esc(CUR.sunpo)}</td></tr>
     <tr><td>図番</td><td>${esc(CUR.zuban)}</td></tr>
-    <tr><td>検査日</td><td>${esc(CUR.kensa)}${kensaHint()}</td></tr>
+    <tr><td>検査日</td><td>${esc(CUR.kensa)}</td></tr>
     </tbody></table></div></div>
    <div class="card"><h2>ここから決めた値 <span class="tag hyp">仮説</span></h2>
     <div class="fields">
@@ -3963,11 +3990,11 @@ function fiPages(R){ const d = CUR; if(!R.X || fiBn(d)) return []; const T = R.t
 /* 画面 */
 const fiBn = d => d.f_shape === '角型' && !!nf(d.f_bv);   // 底にも浪がある角型：アプリの容量計算書は使えない
 const fiSlots = () => [{id:'f_zu', title:'消防用の図面', hint:'正しい縮尺で、製造番号が入った図面（PDF）', need:'必須'}].concat(/^縦置/.test(CUR.f_shape || '') || fiBn(CUR) ? [{id:'f_yo', title:'容量計算書', hint:fiBn(CUR) ? '底にも浪があるタンクは、社内のエクセルで作った容量計算書を付けます' : '縦型の円筒タンクは、容量計算書を必ず付けます（アプリでは作れない形です）', need:'必須'}] : [], [{id:'f_inin', title:'委任状', hint:'ほかの会社から頼まれたタンクの場合だけ', need:'付く場合'}]);
-function fiLacks(){ const d = CUR, R = runCalcFi(d), L = [...R.err]; [['koji','設置者の氏名（工事名）'],['f_place','設置場所'],['f_mgr','消防の管理者の名前'],['f_fac','工場長の名前'],['f_kbn','貯蔵所の区分'],['f_test','検査の種類'],['d_shinsei','申請日'],['d_juken','検査希望日'],['f_seizo','製造年月日']].forEach(([k, l]) => { if(blank(d[k])) L.push(l); });
+function fiLacks(){ const d = CUR, R = runCalcFi(d), L = [...difLack(), ...R.err]; [['koji','設置者の氏名（工事名）'],['f_place','設置場所'],['f_mgr','消防の管理者の名前'],['f_fac','工場長の名前'],['f_kbn','貯蔵所の区分'],['f_test','検査の種類'],['d_shinsei','申請日'],['d_juken','検査希望日'],['f_seizo','製造年月日']].forEach(([k, l]) => { if(blank(d[k])) L.push(l); });
   if(d.d_shinsei && d.d_juken && d.d_shinsei > d.d_juken) L.push('申請日が、検査希望日より後になっています'); if(d.f_seizo && d.d_juken && d.f_seizo > d.d_juken) L.push('製造年月日が、検査希望日より後になっています'); if(d.f_seizo && d.d_juken && fiDay(d.f_seizo, 60) < d.d_juken) L.push('製造年月日が、検査希望日の2か月以上前です。年のまちがいがないか確かめてください'); if(d.f_shape !== '角型' && d.f_wave === 'あり') d.f_wave = '';
   if(dxfOld()) L.push('図面（DXF）の読み直し'); R.chk.forEach(c => L.push(c.t)); fiSlots().filter(s => s.need === '必須' && !slotFile(s.id)).forEach(s => L.push(`未添付：${s.title}（「4 添付」で入れてください）`)); return [...new Set(L)]; }
 function fiStep1(){ return `<div class="card"><h2>生産管理から入った情報 <span class="tag auto">自動</span></h2><div class="tw"><table class="list"><colgroup><col style="width:160px"><col></colgroup><tbody>
-    <tr><td>製造番号</td><td><b>${esc(CUR.seiban)}</b></td></tr><tr><td>工事名</td><td><input data-k="koji" value="${esc(CUR.koji)}" style="width:100%">${kojiHint()}<div class="note">申請書の「設置者の氏名」に、この工事名が入ります。</div></td></tr><tr><td>品名・寸法</td><td>${esc(CUR.hinmei)}　${esc(CUR.sunpo)}</td></tr><tr><td>検査日</td><td>${esc(CUR.kensa)}${kensaHint()}</td></tr></tbody></table></div>
+    <tr><td>製造番号</td><td><b>${esc(CUR.seiban)}</b></td></tr><tr><td>工事名</td><td><input data-k="koji" value="${esc(CUR.koji)}" style="width:100%">${kojiHint()}<div class="note">申請書の「設置者の氏名」に、この工事名が入ります。</div></td></tr><tr><td>品名・寸法</td><td>${esc(CUR.hinmei)}　${esc(CUR.sunpo)}</td></tr><tr><td>検査日</td><td>${esc(CUR.kensa)}</td></tr></tbody></table></div>
     <div class="fields" style="margin-top:10px">${niIn('f_place', '設置場所（営業から聞いた住所）', '420px', {need:1})}${niIn('d_juken', '検査希望日（＝検査日）', '180px', {type:'date', need:1})}</div></div>
     <div class="card"><h2>図面（DXF）の読込 <span class="tag ${CUR.cx_dxf ? 'okk' : 'need'}">${CUR.cx_dxf ? '読込ずみ' : '未読込'}</span></h2>
     <label class="dz" id="dxfDrop"><b>ここにDXFファイルをドラッグ</b>（または、クリックして選ぶ）<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0]); this.value = ''"></label>${CUR.cx_dxf ? `<p class="note" style="margin:8px 0 0">${esc(CUR.cx_dxf.name)}（${esc(CUR.cx_dxf.at)}）から ${Object.keys(CUR.cx_dxf.got || {}).length} 項目を入れました。</p>` : ''}</div>`; }
@@ -4125,10 +4152,10 @@ function niResult(){ const R = runCalcNi(CUR); if(R.err.length) return `<div cla
   ['V','AC','AJ'].forEach(c => [[13, 41, 43], [47, 75, 77]].forEach(([a, b, u]) => { const n = v('ノズル胴', c + a); if(n !== '' && n != null) T.push([+n, row(`ノズル ${n}A`, `計算 ${f(v('ノズル胴', c + b))} mm`, `使用 ${f(v('ノズル胴', c + u))} mm`, v('ノズル胴', c + b) < v('ノズル胴', c + u))]); })); const nz = T.slice(1).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   return `<table class="list"><thead><tr><th>部材</th><th>必要</th><th>使用</th><th>判定</th></tr></thead><tbody>${T[0]}${nz.join('')}${R.holes.map(h => row(`穴の補強 ${h.A}A`, `必要な面積 ${f(h.A0)} mm²`, `有効な面積 ${f(h.Af)} mm²`, h.Af > h.A0)).join('')}${R.flat ? row('平ふた板', `計算 ${f(v('平ふた板', 'AG11'))} mm`, `使用 ${f(v('平ふた板', 'AL11'))} mm`, v('平ふた板', 'AK11') === '<') : ''}</tbody></table>
     <p style="margin:8px 0 0">水圧試験圧力 <b>${R.pt.toFixed(2)} MPa</b>　内容積 <b>${R.V.toFixed(3)} m³</b>　設計温度 <b>${R.Tw}${typeof R.Tw === 'number' ? '℃' : ''}</b></p>${R.chk.map(c => `<p style="margin:6px 0 0;padding:6px 10px;background:#fff7e6;border:1px solid #e8b04a;border-radius:6px">${esc(c.t)}</p>`).join('')}`; }
-function niLacks(){ if(isFi(CUR)) return fiLacks(); const d = CUR, R = runCalcNi(d), L = [...R.err]; [['koji','工事名'],['d_shinsei','申請日'],['d_juken','受検希望日'],['m_seizo','製造年月'],['welder','溶接士']].forEach(([k, l]) => { if(blank(d[k])) L.push(l); }); if(!blank(d.welder) && !welder()) L.push('溶接士の番号と有効期限（台帳に名前がありません）'); if(dxfOld()) L.push('図面（DXF）の読み直し'); if(isNp(d) && blank(d.np_svA)) L.push('安全弁の弁径'); R.ng.forEach(x => L.push('強度NG：' + x.name)); L.push(...ksLacks()); R.chk.filter(c => c.k === 'ni_Pt').forEach(c => L.push(c.t));
+function niLacks(){ if(isFi(CUR)) return fiLacks(); const d = CUR, R = runCalcNi(d), L = [...difLack(), ...R.err]; [['koji','工事名'],['d_shinsei','申請日'],['d_juken','受検希望日'],['m_seizo','製造年月'],['welder','溶接士']].forEach(([k, l]) => { if(blank(d[k])) L.push(l); }); if(!blank(d.welder) && !welder()) L.push('溶接士の番号と有効期限（台帳に名前がありません）'); if(dxfOld()) L.push('図面（DXF）の読み直し'); if(isNp(d) && blank(d.np_svA)) L.push('安全弁の弁径'); R.ng.forEach(x => L.push('強度NG：' + x.name)); L.push(...ksLacks()); R.chk.filter(c => c.k === 'ni_Pt').forEach(c => L.push(c.t));
   niSlots().filter(s => s.need === '必須' && !slotFile(s.id)).forEach(s => L.push(`未添付：${s.title}（「4 添付」で入れてください）`)); return [...new Set(L)]; }
 function niStep1(){ if(isFi(CUR)) return fiStep1(); return `<div class="card"><h2>生産管理から入った情報 <span class="tag auto">自動</span></h2><div class="tw"><table class="list"><colgroup><col style="width:160px"><col></colgroup><tbody>
-    <tr><td>製造番号</td><td><b>${esc(CUR.seiban)}</b></td></tr><tr><td>工事名</td><td><input data-k="koji" value="${esc(CUR.koji)}" style="width:100%">${kojiHint()}</td></tr><tr><td>品名・寸法</td><td>${esc(CUR.hinmei)}　${esc(CUR.sunpo)}</td></tr><tr><td>検査日</td><td>${esc(CUR.kensa)}${kensaHint()}</td></tr></tbody></table></div>
+    <tr><td>製造番号</td><td><b>${esc(CUR.seiban)}</b></td></tr><tr><td>工事名</td><td><input data-k="koji" value="${esc(CUR.koji)}" style="width:100%">${kojiHint()}</td></tr><tr><td>品名・寸法</td><td>${esc(CUR.hinmei)}　${esc(CUR.sunpo)}</td></tr><tr><td>検査日</td><td>${esc(CUR.kensa)}</td></tr></tbody></table></div>
     <div class="fields" style="margin-top:10px">${niIn('ni_hin', '種類（申請書に書く名前）', '220px')}${niIn('ni_kata', '型式の名称', '180px')}${niIn('d_juken', '受検希望日（＝検査日）', '180px', {type:'date'})}</div></div>
     <div class="card"><h2>図面（DXF）の読込 <span class="tag ${CUR.cx_dxf ? 'okk' : 'need'}">${CUR.cx_dxf ? '読込ずみ' : '未読込'}</span></h2>
     <label class="dz" id="dxfDrop"><b>ここにDXFファイルをドラッグ</b>（または、クリックして選ぶ）<input type="file" accept=".dxf" style="display:none" onchange="if(this.files[0]) dxfImport(this.files[0]); this.value = ''"></label>${typeof niReadReport === 'function' ? niReadReport() : ''}</div>`; }
@@ -5941,6 +5968,7 @@ function checks(){
 function pdfLacks(cs){
   if(isNi(CUR)) return niLacks();
   const R = runCalc(CUR), L = [], q = (cs || checks()).find(c => c.t === '必須項目' && c.s === 'warn');
+  difLack().forEach(x => L.push(x));
   if(dxfOld()) L.push('図面（DXF）の読み直し：アプリの読み方を直す前の値が残っています。「1 基本情報」でDXFをもう一度読み込んでください');
   if(q) q.x.replace(/^未入力：/, '').split('、').forEach(x => L.push(x));
   ['hi','src'].forEach(s => { const nm = s === 'hi' ? '被加熱' : '熱源'; if(R.vol[s].miss.length) L.push(`容量計算（${nm}側）：` + R.vol[s].miss.map(r => r.v.name).join('・') + ' の厚さか長さ'); else if(blank(CUR['v_' + s]) && !L.some(x => x.includes(`内容積（${nm}側）`))) L.push(`内容積（${nm}側）`); });
@@ -6460,7 +6488,7 @@ function renderStep(){
   $('#steps').innerHTML = STEPS.map((s, i) => `<button data-step="${i}" class="${i===STEP?'on':''}${i<STEP?' done':''}">${s}</button>`).join('');
   const keepTop = LASTSTEP === STEP ? $('#wizBody').scrollTop : 0;
   $('#wizBody').innerHTML = (isNi(CUR) ? [niStep1, stepZu, niStep3, step4, niStep5] : [step1, stepZu, step2, step4, step5])[STEP]();
-  $('#wizPrev').disabled = STEP === 0;
+  difDraw(); $('#wizPrev').disabled = STEP === 0;
   $('#wizNext').textContent = STEP === STEPS.length - 1 ? '一覧に戻る' : '次へ';
   $('#wizHint').textContent = ['生産管理の値を確認し、DXFをドラッグで読み込みます','図面と見比べて、読込ミスをつぶします','全数値を確認してください（責任は作成者にあります）','指示どおりに書類を添付してください','事務項目を確認して、PDF一式を出力します'][STEP];
   $('#wizBody').scrollTop = keepTop; LASTSTEP = STEP;
@@ -6520,6 +6548,8 @@ document.addEventListener('click', e => {
     if(li && CUR && !t.closest('input,button,label')){ CFM.sel = li.dataset.grp ? {gid:li.dataset.grp} : {id:li.dataset.one}; cfmSelDraw(); return; } }
   const b = e.target.closest('button'); if(!b) return;
   if(b.dataset.open){ openCase(b.dataset.open); return; }
+  if(b.dataset.dif){ difTake(b.dataset.dif, true); return; }
+  if(b.dataset.difno){ difTake(b.dataset.difno, false); return; }
   if(b.dataset.takelist){ takeList(b.dataset.takelist); return; }
   if(b.dataset.step !== undefined){ STEP = +b.dataset.step; NAVSYNC = true; renderStep(); return; }
   if(b.dataset.rowadd){ const a = CUR[b.dataset.rowadd] = CUR[b.dataset.rowadd] || []; a.push(a.length ? Object.fromEntries(Object.keys(a[a.length-1]).map(k => [k, ''])) : {}); save(); renderStep(); return; }
@@ -6537,27 +6567,44 @@ $('#wizPrev').onclick = () => { if(STEP > 0){ STEP--; NAVSYNC = true; renderStep
 $('#wizNext').onclick = () => { if(STEP < STEPS.length - 1){ STEP++; NAVSYNC = true; renderStep(); } else closeWiz(); };
 $('#wizClose').onclick = closeWiz;
 
-/* ===================== 修正メモ ===================== */
+/* ===================== 不具合の報告 ===================== */
+// 1件ずつ「申請設定」シートに rep:… の名前で入れる（どのPCからも見える）。送れなかった分は S.repQ に残し、次の読み直しのときに送る
+let REP = {}, REP_BUSY = false;
+const repKey = () => 'rep:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function repTake(rows){ if(!rows) return; const N = {}; rows.slice(1).forEach(r => { if(/^rep:/.test(r[0] || '')) try { const x = JSON.parse(r[1]); if(x && x.text) N[r[0]] = x; } catch(e){} }); REP = Object.assign(N, S.repQ || {}); renderMemo(); }
+function repSet(k, x){ REP[k] = x; (S.repQ = S.repQ || {})[k] = x; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} renderMemo(); repFlush(); }
+async function repFlush(){ if(REP_BUSY) return; REP_BUSY = true;
+  try { for(let k; (k = Object.keys(S.repQ || {})[0]);){ const x = S.repQ[k]; await skConfSave(k, x); if(S.repQ[k] === x) delete S.repQ[k]; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} } REP_ERR = ''; }
+  catch(e){ REP_ERR = e.message; }
+  REP_BUSY = false; renderMemo(); }
+let REP_ERR = '';
+const repList = all => Object.entries(REP).filter(([k, x]) => all || !x.done).sort((a, b) => a[1].at < b[1].at ? 1 : -1);
+const repAt = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('ja-JP', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'}); };
 function renderMemo(){
-  $('#memoCount').textContent = S.memos.length;
+  $('#memoCount').textContent = repList().length;
   { const F = fixAll().filter(f => !f.memo); const fl = $('#fixList');
     if(fl) fl.innerHTML = F.length ? `<table class="list"><colgroup><col style="width:90px"><col style="width:200px"><col style="width:120px"><col style="width:120px"></colgroup><thead><tr><th>製造番号</th><th>項目</th><th>DXFの値</th><th>直した値</th></tr></thead><tbody>${F.map(f => `<tr><td>${esc(f.sb)}</td><td class="ell">${esc(f.label)}</td><td>${esc(f.dxf)}</td><td>${esc(f.now)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">まだありません。</p>'; }
-  $('#memoList').innerHTML = S.memos.length ? `<table class="list"><colgroup><col style="width:160px"><col><col style="width:56px"></colgroup><tbody>${S.memos.map((m, i) => `<tr><td>${esc(m.target)}</td><td class="pre">${esc(m.text)}</td><td><button class="mini" data-mdel="${i}">削除</button></td></tr>`).join('')}</tbody></table>` : '<p class="src">まだメモはありません</p>';
+  const L = repList($('#repAll').checked), n = Object.keys(S.repQ || {}).length;
+  $('#memoList').innerHTML = (n && REP_ERR ? `<p class="note" style="color:#b42318">まだ送れていない報告が ${n} 件あります（${esc(REP_ERR)}）。1分ごとに自動で送り直します。</p>` : '') + (L.length ? `<table class="list"><colgroup><col style="width:100px"><col style="width:80px"><col style="width:190px"><col><col style="width:110px"></colgroup><thead><tr><th>日時</th><th>名前</th><th>どこ</th><th>内容</th><th></th></tr></thead><tbody>${L.map(([k, x]) => `<tr${x.done ? ' style="opacity:.55"' : ''}><td>${esc(repAt(x.at))}</td><td>${esc(x.who)}</td><td>${esc(x.target)}</td><td class="pre">${esc(x.text)}</td><td>${(S.repQ || {})[k] ? '<span class="src">送信中</span>' : `<button class="mini" data-rdone="${esc(k)}">${x.done ? 'まだに戻す' : '直した'}</button>`}</td></tr>`).join('')}</tbody></table>` : '<p class="src">まだ直していない報告はありません</p>');
 }
-function openMemo(target){ $('#memoTarget').value = target || ''; $('#memoText').value = ''; renderMemo(); $('#memoModal').classList.add('on'); }
+function openMemo(target){ $('#memoTarget').value = target || '一覧'; $('#memoText').value = ''; let w = ''; try{ w = localStorage.getItem('repWho') || ''; }catch(e){} $('#memoWho').value = w; renderMemo(); $('#memoModal').classList.add('on'); $('#memoText').focus(); }
 $('#memoFab').onclick = () => openMemo('');
 $('#wizMemo').onclick = () => openMemo(`${CUR ? CUR.seiban + '／' : ''}${STEPS[STEP]}`);
-$('#memoClose').onclick = () => $('#memoModal').classList.remove('on');
-$('#memoAdd').onclick = () => { const t = $('#memoText').value.trim(); if(!t) return toast('内容を書いてください'); S.memos.push({target:$('#memoTarget').value.trim() || 'その他', text:t}); if(CUR) (CUR.cx_memo = CUR.cx_memo || []).push({text:t, at:new Date().toLocaleString('ja-JP')}); save(); $('#memoText').value = ''; renderMemo(); toast('追加しました'); };
-$('#memoList').onclick = e => { const b = e.target.closest('button'); if(b && b.dataset.mdel !== undefined){ S.memos.splice(+b.dataset.mdel, 1); save(); renderMemo(); } };
+$('#memoClose').onclick = () => { if($('#memoText').value.trim() && !confirm('書きかけの報告があります。送らずに閉じますか？')) return; $('#memoModal').classList.remove('on'); };
+$('#repAll').onchange = renderMemo;
+$('#memoAdd').onclick = () => { const text = $('#memoText').value.trim(); if(!text) return toast('内容を書いてください'); const who = $('#memoWho').value.trim(); try{ localStorage.setItem('repWho', who); }catch(e){}
+  const on = CUR && $('#wizBg').classList.contains('on'), rv = (document.querySelector('.rev') || {}).textContent || '';
+  repSet(repKey(), {at:new Date().toISOString(), who, target:$('#memoTarget').value.trim() || 'その他', text, rev:rv, sb:on ? CUR.seiban : '', hin:on ? CUR.hinmei : '', dxf:on ? (CUR.cx_dxf || CUR.ni_dxf || {}).name || '' : '', win:innerWidth + '×' + innerHeight});
+  $('#memoText').value = ''; toast('送りました'); };
+$('#memoList').onclick = e => { const b = e.target.closest('button[data-rdone]'); if(!b) return; const x = REP[b.dataset.rdone]; if(x) repSet(b.dataset.rdone, Object.assign({}, x, {done:x.done ? '' : new Date().toISOString()})); };
 $('#memoCopy').onclick = async () => {
-  const F = fixAll(), fx = F.filter(f => !f.memo), mm = F.filter(f => f.memo);
-  const t = '【一圧申請への修正メモ】\n' + S.memos.map((m, i) => `${i+1}. [${m.target}] ${m.text}`).join('\n')
-    + (fx.length ? '\n\n【直した記録（DXFから読んだ値を人が直した所）】\n' + fx.map(f => `${f.sb}　${f.label}（${f.k}）：DXF「${f.dxf}」→「${f.now}」　${f.file}`).join('\n') : '')
-    + (mm.length ? '\n\n【案件ごとのメモ（ほかのパソコンの分も含む）】\n' + mm.map(f => `${f.sb}（${f.at || ''}）：${f.memo}`).join('\n') : '');
+  const L = repList().reverse(), F = fixAll(), fx = F.filter(f => !f.memo);
+  const t = '【申請書アプリの不具合の報告】\n' + (L.map(([k, x], i) => `${i + 1}. [${x.target}] ${x.text}\n   （${repAt(x.at)}　${x.who || '名前なし'}　${[x.hin, x.dxf, x.rev, x.win && '画面 ' + x.win].filter(Boolean).join('　')}）`).join('\n') || 'なし')
+    + (fx.length ? '\n\n【図面から読んだ値を人が直した所】\n' + fx.map(f => `${f.sb}　${f.label}（${f.k}）：DXF「${f.dxf}」→「${f.now}」　${f.file}`).join('\n') : '');
   try{ await navigator.clipboard.writeText(t); toast('コピーしました'); }
   catch(e){ const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast('コピーしました'); }catch(e2){ toast('コピーできませんでした'); } ta.remove(); }
 };
+if((S.memos || []).length){ S.memos.forEach(m => { (S.repQ = S.repQ || {})[repKey()] = {at:new Date().toISOString(), who:'', target:m.target, text:m.text}; }); S.memos = []; REP = Object.assign({}, S.repQ); }   // 前の「修正メモ」を引き継ぐ
 
 $('#dl-shurui').innerHTML = SHURUI.map(s => `<option value="${esc(s)}">`).join('');
 mirInit(); renderList(); renderMemo(); shelfLoad(); mirrorLoad();
