@@ -655,9 +655,6 @@
   .ich2-filter-group button.active { background: var(--color-accent); color: var(--color-bg); }
   .ich2-sort-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-neutral-700); }
   .ich2-sort-label select { width: 110px; min-height: 32px; font-size: 12px; }
-  .ich2-jump-group { display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--color-neutral-700); }
-  .ich2-jump-group button { border: 1px solid var(--color-divider); background: transparent; color: var(--color-text); font: inherit; font-size: 12px; padding: 5px 9px; cursor: pointer; }
-  .ich2-jump-group button:hover { background: rgba(32,30,29,0.07); }
   .ich2-toolbar-right { margin-left: auto; }
   .ich2-count { font-size: 12px; color: var(--color-neutral-700); font-variant-numeric: tabular-nums; }
 
@@ -1316,12 +1313,6 @@
             <option value="no" selected>製造番号順</option>
           </select>
         </label>
-        <div class="ich2-jump-group">
-          列へ移動
-          <button data-jump="ich2-col-a">寸法・塗装</button>
-          <button data-jump="ich2-col-b">進捗</button>
-          <button data-jump="ich2-col-c">担当・詳細</button>
-        </div>
         <div class="ich2-toolbar-right">
           <div class="ich2-count" id="ich2Count"></div>
         </div>
@@ -3012,13 +3003,6 @@
     document.getElementById("ich2Sort").addEventListener("change", e => { ich2State.sort = e.target.value; ich2RenderAll(); });
     document.getElementById("ich2ShowShipped").addEventListener("click", () => ich2SetArch(!ich2ArchMode));
     document.getElementById("ich2FmCsvBtn").addEventListener("click", ich2ExportFmCsv);
-    document.querySelectorAll(".ich2-jump-group button[data-jump]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const sc = document.getElementById("ich2Scroller");
-        const el = document.getElementById(btn.dataset.jump);
-        if (el) sc.scrollTo({ left: Math.max(0, el.offsetLeft - 390), behavior: "smooth" });
-      });
-    });
 
     document.getElementById("ich2BuyQuery").addEventListener("input", e => { ich2BuyState.query = e.target.value; ich2RenderAll(); });
     document.querySelectorAll("#ich2BuyFilterGroup button").forEach(btn => {
@@ -8784,7 +8768,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月25日 11:30";
+  const APP_REV = "2026年12月25日 15:19";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });

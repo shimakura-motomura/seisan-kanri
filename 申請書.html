@@ -140,9 +140,6 @@ input::placeholder{color:#a0a7b0}
   .ich2-filter-group button.active { background: var(--color-accent); color: var(--color-bg); }
   .ich2-sort-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-neutral-700); }
   .ich2-sort-label select { width: 110px; min-height: 32px; font-size: 12px; }
-  .ich2-jump-group { display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--color-neutral-700); }
-  .ich2-jump-group button { border: 1px solid var(--color-divider); background: transparent; color: var(--color-text); font: inherit; font-size: 12px; padding: 5px 9px; cursor: pointer; }
-  .ich2-jump-group button:hover { background: rgba(32,30,29,0.07); }
   .ich2-toolbar-right { margin-left: auto; }
   .ich2-count { font-size: 12px; color: var(--color-neutral-700); font-variant-numeric: tabular-nums; }
 
@@ -415,7 +412,7 @@ table.grid td{padding:3px 2px}
 <div class="ich2" id="mirror">
       <header class="ich2-topbar">
         <div class="ich2-brand">製作手配一覧（管理検査課用）</div>
-        <span class="rev">改定 2026年12月25日 14:46</span>
+        <span class="rev">改定 2026年12月25日 15:19</span>
         <span class="ich2-today">見るだけの画面です</span>
         <span class="ich2-today skSave sp"></span>
         <button type="button" id="mirReload">読み込み直す</button>
@@ -436,6 +433,11 @@ table.grid td{padding:3px 2px}
           <button data-filter="soon">納期間近</button>
           <button data-filter="waiting">未着手</button>
         </div>
+        <div class="ich2-filter-group" id="mirKbGroup">
+          <button type="button" data-kb="一圧">一圧</button>
+          <button type="button" data-kb="二圧" title="小型圧力容器も含みます">二圧</button>
+          <button type="button" data-kb="消防">消防</button>
+        </div>
         <div class="ich2-filter-group" id="ich2ShippedGroup">
           <button type="button" id="ich2ShowShipped" data-active="false">出荷済みを表示</button>
         </div>
@@ -447,12 +449,6 @@ table.grid td{padding:3px 2px}
             <option value="no" selected>製造番号順</option>
           </select>
         </label>
-        <div class="ich2-jump-group">
-          列へ移動
-          <button data-jump="ich2-col-a">寸法・塗装</button>
-          <button data-jump="ich2-col-b">進捗</button>
-          <button data-jump="ich2-col-c">担当・詳細</button>
-        </div>
         <div class="ich2-toolbar-right">
           <div class="ich2-count" id="ich2Count"></div>
         </div>
@@ -464,7 +460,7 @@ table.grid td{padding:3px 2px}
             <col style="width:92px"><col style="width:40px"><col style="width:36px"><col style="width:24px"><col style="width:40px">
             <col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:35px"><col style="width:107px"><col style="width:75px">
             <col style="width:36px"><col style="width:36px"><col style="width:36px"><col style="width:65px"><col style="width:65px"><col style="width:36px"><col style="width:35px">
-            <col style="width:32px"><col style="width:82px"><col style="width:34px"><col style="width:52px"><col style="width:38px"><col style="width:104px">
+            <col style="width:32px"><col style="width:120px"><col style="width:34px"><col style="width:52px"><col style="width:104px">
           </colgroup>
           <thead>
             <tr>
@@ -472,7 +468,7 @@ table.grid td{padding:3px 2px}
               <th class="ich2-grp dim" colspan="5">寸法・製作</th>
               <th class="ich2-grp tosou" colspan="7">塗装</th>
               <th class="ich2-grp progress" colspan="7">進捗</th>
-              <th class="ich2-grp pic" colspan="6">担当・詳細</th>
+              <th class="ich2-grp pic" colspan="5">担当・詳細</th>
             </tr>
             <tr>
               <th class="ich2-colh sticky-id" style="left:0;">
@@ -508,7 +504,6 @@ table.grid td{padding:3px 2px}
               <th class="ich2-colh">顧客名</th>
               <th class="ich2-colh right">質量</th>
               <th class="ich2-colh">型番</th>
-              <th class="ich2-colh right">売価</th>
               <th class="ich2-colh">備考</th>
             </tr>
           </thead>
@@ -802,6 +797,8 @@ const fmt = v => { if(typeof v !== 'number') return String(v); return String(Mat
 /*MIR-JS-S*/
   let ich2All = [], ich2Header = [], ich2ArchMode = false, ich2ArchRows = null, ich2ArchHeader = null, ich2LiveAll = null, ich2LiveHeader = null, ich2ArchGuarded = false, ich2LastKey = null;
   const ICH2_ARCH_CAP = 300, ich2Selected = new Set(), ich2KeepMake = new Set();
+  let mirKb = '';   // 一圧・二圧・消防のボタン（小型は二圧に入れる）
+  const mirKbOf = ku => ({'一':'一圧','二':'二圧','小':'二圧','消':'消防'})[String(ku || '').trim().charAt(0)] || '';
   const ich2State = { query: "", filter: "all", sort: "no", dept: "全数", deptOpen: false, showShipped: false };   // deptOpen = 部署ボタンを2度押し(完成品を除く)
   const ICH2_TOSOU_STRIP = {
     "酸洗": ["酸洗"], "研磨": ["研磨"], "メッキ": ["メッキ","ﾒｯｷ"],
@@ -1013,7 +1010,7 @@ const fmt = v => { if(typeof v !== 'number') return String(v); return String(Mat
       iSunpou = idx("寸法"), iZairyou = idx("材質"), iJuken = idx("検完") !== -1 ? idx("検完") : idx("受・完"), iKu = idx("区"), iSeisaku = idx("製"), iCoiluse = idx("コイル使用"),
       iTosouSanArai = idx("酸洗"), iTosouKenma = idx("研磨"), iTosouEpo = idx("エポ"), iTosouFrp = idx("FRP"), iTosouMekki = idx("メッキ"), iTosouGaisou = idx("外装"), iTosouSonota = idx("その他") !== -1 ? idx("その他") : idx("判定不能"),
       iJuchu = idx("受注日"), iSeisakuDay = idx("製作日"), iKansei = idx("完成日"), iNaiso = idx("内装日"), iGaiso = idx("外装日"), iShukka = idx("出荷日"), iBanyu = idx("搬入日"),
-      iTantou = idx("担当者"), iMsunpou = idx("顧客名"), iShitsuryou = idx("質量"), iKatabangou = idx("型番"), iBaika = idx("売価(千円)"), iBiko = idx("備考"), iZumen = idx("図");
+      iTantou = idx("担当者"), iMsunpou = idx("顧客名"), iShitsuryou = idx("質量"), iKatabangou = idx("型番"), iBiko = idx("備考"), iZumen = idx("図");
 
     // コイル判定などで使う、塗装仕様7列をまとめた文字列(元の単一「塗装仕様」列の代わり)
     const tosouAll = r => [r[iTosouSanArai], r[iTosouKenma], r[iTosouEpo], r[iTosouFrp], r[iTosouMekki], r[iTosouGaisou], r[iTosouSonota]].filter(Boolean).join(" ");
@@ -1021,7 +1018,7 @@ const fmt = v => { if(typeof v !== 'number') return String(v); return String(Mat
     // 検索: 一覧に出ている文字すべて(塗装・日付・型番・備考なども)から探す。全角/半角・大文字/小文字は区別しない。空白で区切ると、すべてに合う行だけ
     const nz = t => String(t).normalize("NFKC").toLowerCase();
     const words = nz(ich2State.query).split(/\s+/).filter(Boolean).map(w => /^\d{1,2}\/\d{1,2}$/.test(w) ? new RegExp("(^|[^\\d/])" + w + "(?!\\d)") : w);   // 1/1 で 11/1 や 1/12 が出ないように
-    const qPlain = [iSeizou, iGenba, iHinmei, iSunpou, iZairyou, iKu, iTantou, iMsunpou, iShitsuryou, iKatabangou, iBaika, iBiko].filter(i => i >= 0);
+    const qPlain = [iSeizou, iGenba, iHinmei, iSunpou, iZairyou, iKu, iTantou, iMsunpou, iShitsuryou, iKatabangou, iBiko].filter(i => i >= 0);
     const qDate = [iNouki, iJuken, iJuchu, iSeisakuDay, iKansei, iNaiso, iGaiso, iShukka, iBanyu].filter(i => i >= 0);
     const qTosou = [[iTosouSanArai, "酸洗"], [iTosouKenma, "研磨"], [iTosouEpo, "エポ"], [iTosouFrp, "FRP"], [iTosouMekki, "メッキ"], [iTosouGaisou, "外装"], [iTosouSonota, "その他"]].filter(x => x[0] >= 0);
     const hit = r => {
@@ -1033,6 +1030,7 @@ const fmt = v => { if(typeof v !== 'number') return String(v); return String(Mat
     let rows = ich2All.filter(r => {
       if (!ich2State.showShipped && ich2IsShipped(r[iShukka]) && !ich2KeepMake.has(String(r[iSeizou]).trim())) return false;
       if (words.length && !hit(r)) return false;
+      if (mirKb && mirKbOf(r[iKu]) !== mirKb) return false;
       if (ich2State.dept !== "全数") {
         if (ich2State.dept === "コイル") {
           if (!ich2IsCoilRelated(r[iSeisaku], r[iKu], r[iCoiluse], r[iHinmei], tosouAll(r))) return false;
@@ -1153,7 +1151,7 @@ const fmt = v => { if(typeof v !== 'number') return String(v); return String(Mat
         '<td class="ich2-nowrap ich2-ellipsis ich2-tabular ich2-muted" title="'+ich2Esc(r[iMsunpou])+'">'+ich2Esc(r[iMsunpou])+'</td>' +
         '<td class="right ich2-tabular">'+ich2Esc(r[iShitsuryou])+'</td>' +
         '<td class="ich2-nowrap ich2-ellipsis ich2-tabular" title="'+ich2Esc(r[iKatabangou])+'">'+ich2Esc(r[iKatabangou])+'</td>' +
-        '<td class="right ich2-tabular">'+ich2Esc(r[iBaika])+'</td>' +
+        ''+
         '<td class="ich2-nowrap ich2-ellipsis" title="'+ich2Esc(r[iBiko])+'">'+ich2Esc(r[iBiko])+'</td>' +
         '</tr>'
       );
@@ -1236,7 +1234,7 @@ function mirPick(){
   if(!c){ const r = ich2All.find(x => String(x[ich2Header.indexOf('製造番号')]).trim() === sb.trim()); c = r ? mirCases([ich2Header, r])[0] : null; if(c) c.fromSheet = true; }
   if(!c) return {n:1, why:'この製品の行が見つかりません。「読み込み直す」を押してください'};
   const yet = /ヘッダ|蒸気発生|フラッシュ/.test(String(c.hinmei || '').normalize('NFKC'));   // 一圧のうち、まだ様式がないもの
-  if(!mirCan(c)) return {n:1, why:'申請書を作れるのは、一圧・二圧・小型・消防の製品です（この製品は対象外）'};
+  if(!mirCan(c)) return {n:1, why:c.kubun === '小型' ? '小型圧力容器の申請書は、まだこのアプリで作れません。社内のExcelで作ってください' : c.kubun === '二圧' ? '二圧で作れるのは、ヘッダーと圧力タンクです。この品名は、社内のExcelで作ってください' : '申請書を作れるのは、一圧・二圧・消防の製品です（この製品は対象外）'};
   if(c.kubun === '一圧' && yet) return {n:1, why:'一圧で作れるのは、熱交換器と貯湯槽・ストレージタンクです。蒸気発生器などは、社内のExcelで作ってください'};
   const made = S.made[sb], doing = S.cases[sb] && !made;
   return {n:1, c, why:`${c.kubun}　${c.hinmei}　申請書：${made ? '作成 ' + made : doing ? '途中まで入力ずみ（続きから開きます）' : '未作成'}`};
@@ -1254,7 +1252,7 @@ function mirInit(){
   document.querySelectorAll('#ich2FilterGroup button').forEach(b => b.onclick = () => { document.querySelectorAll('#ich2FilterGroup button').forEach(x => x.classList.toggle('active', x === b)); ich2State.filter = b.dataset.filter; ich2RenderAll(); });
   $('#ich2Sort').onchange = e => { ich2State.sort = e.target.value; ich2RenderAll(); };
   $('#ich2ShowShipped').onclick = () => ich2SetArch(!ich2ArchMode);
-  document.querySelectorAll('.ich2-jump-group button[data-jump]').forEach(b => b.onclick = () => { const sc = $('#ich2Scroller'), el = document.getElementById(b.dataset.jump); if(el) sc.scrollTo({left:Math.max(0, el.offsetLeft - 390), behavior:'smooth'}); });
+  document.querySelectorAll('#mirKbGroup button').forEach(b => b.onclick = () => { mirKb = mirKb === b.dataset.kb ? '' : b.dataset.kb; document.querySelectorAll('#mirKbGroup button').forEach(x => x.classList.toggle('active', x.dataset.kb === mirKb)); ich2RenderAll(); });
   $('#mirReload').onclick = () => mirrorLoad();
   $('#mirClear').onclick = () => { ich2Selected.clear(); ich2RenderAll(); };
   $('#mirApply').onclick = () => { const x = mirPick(); if(!x.c) return; if(!CASES.includes(x.c)) CASES.push(x.c); openCase(x.c.seiban); };
