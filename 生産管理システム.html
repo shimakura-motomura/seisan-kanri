@@ -2508,6 +2508,7 @@
   // システムの合計: 塗装の「価格」(納品した月)と、出荷の「金額」(搬入した月)。請求の画面と同じ数え方
   async function sqLoadSys() {
     try {
+      for (let i = 0; i < 60 && bgN > 0; i++) await new Promise(z => setTimeout(z, 500));   // 出荷や塗装で入れた金額の保存が終わってから読む
       const keys = TOSOU_TABS.map(t => t.key);
       const [got, sk] = await Promise.all([ich2FetchSheetsRanges(keys.map(k => "塗装_" + k).concat(["塗装_過去"])), ich2FetchJson(GAS_URL + "?type=shukka")]);
       const past = got[keys.length], h = past[0] || [], iTab = h.indexOf("タブ"), out = [];
@@ -8782,7 +8783,7 @@ table.t{border-collapse:collapse;table-layout:fixed;width:281mm}
   // ---- 図面の印刷:PDFを自分で読み込み、用紙(A4/A3どちらでも)に全部入るように印刷画面を出す ----
   let zumenOrigTitle = "";
   // 画面の上に出す改定日時。★このページを直して公開するたびに、ここを書き換える(申請書アプリと同じ見せ方)
-  const APP_REV = "2026年12月25日 11:23";
+  const APP_REV = "2026年12月25日 11:28";
   document.querySelectorAll(".ich2-brand, .page-header .brand h1").forEach(el => {
     const sp = document.createElement("span"); sp.className = "app-rev"; sp.textContent = "改定 " + APP_REV; el.appendChild(sp);
   });
