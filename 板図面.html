@@ -81,7 +81,7 @@ dialog div{display:flex;gap:6px;justify-content:flex-end}dialog button{height:30
 </style>
 </head>
 <body>
-<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 14:36</small></header>
+<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 14:49</small></header>
 <main>
 <section id="s1">
   <h2>1　図面</h2>
@@ -954,12 +954,13 @@ const P_WAVE = (W, D) => `角型タンクの平面図（上から見た図）で
 ・sunpo には、その山形の中心を通る中心線（一点鎖線）が届く寸法（黒い数字）を、端から順に書きます。足すと全長になります。反対側の辺の外に書かれていることもあります。山形と位置が違う寸法（補強アングルの寸法など）は使わないでください。
 
 {"nami":{"前":{"me":[..],"sunpo":[..]},"後":{"me":[..],"sunpo":[..]},"左":{"me":[..],"sunpo":[..]},"右":{"me":[..],"sunpo":[..]}}}`;
-const P_HIGH = (H, side, spots) => `角型タンクの正面図${side ? 'と側面図' : ''}です。1枚目が正面図の全体、2枚目は正面図の左側の拡大、3枚目は右側の拡大${side ? '、4枚目は側面図（右から見た図）' : ''}です。
+const P_HIGH = (H, side, list) => `角型タンクの正面図${side ? 'と側面図' : ''}です。1枚目が正面図の全体、2枚目は正面図の左側の拡大、3枚目は右側の拡大${side ? '、4枚目は側面図（右から見た図）' : ''}です。
 青い目盛りは、読み取りのためにこちらで書き足したものです。タンク本体の左右の辺に沿って、底の面を0、蓋の面を${H}として、mmで書いてあります。
 タンク本体の側板に付くノズルの高さを読み取り、JSONだけで答えてください。
-${spots ? `
-正面図の左右の辺から外へ出ている四角らしい所を、画像から先に拾ってあります（目盛りの値）。引出線の矢印の先が左右の辺にあるときは、たいていこのどれかです。銘板など、ちがう物も混じっているので、引出線をたどって選んでください。どれでもないときは、目盛りで読んでください。
-${spots}
+${list ? `
+次のノズルは、引出線をたどって高さが分かっています（正面図の目盛りの値）。その値を me に書き、sunpo と kara だけを読んでください。
+${list}
+このほかに、面の中に付いているノズルがあれば、それも答えてください。
 ` : ''}
 ・丸で囲んだ番号（N-1 など）から引出線をたどり、その先がタンク本体の左の辺・右の辺・面の中にあるノズルを答えます。丸が2つ3つつながっているときは、どの番号も同じ高さです。1つの番号から引出線が2本出ているときは2個あります。1個ずつ書いてください。
 ・蓋より上、底より下に出ているもの、マンホール（M）、はしご、銘板、アングルは入れません。
@@ -1043,7 +1044,7 @@ function heights(f, fr, H, ans, tr){
   }
   for(const k of 'LR'){ const l = tr.filter(q => q.v === 'F' && q.k === k); for(const na of new Set(l.map(q => q.na))){ const hs = l.filter(q => q.na === na); let g = out.find(o => o.na === na && o.at === k) || out.find(o => o.na === na && o.at.length > 1 && o.at.includes(k)); if(!g) out.push(g = {na, kei: hs[0].kei, at: k, z: []}); g.at = k;
     g.z = g.z.filter(z => hs.some(q => Math.abs(q.t - z.h) <= 25)); for(const q of hs) if(!g.z.some(z => Math.abs(z.h - q.t) <= 25)){ const n = snap(q.t, 12); g.z.push(n ? {...n, how: ''} : r10(q.t)); } } }      // 引出線の先に無い高さは捨て、足りない高さは足す
-  out.bad = out.reduce((s, g) => s + g.z.filter(z => z.how).length, 0) + [['F', 0, 'L'], ['F', 1, 'R']].reduce((s, [v, i, at]) => { const l = out.filter(g => g.at === at), e = upright(fr[v], H)[i], hs = l.flatMap(g => g.z.map(z => z.h)), miss = []; for(const kei of new Set(l.map(g => g.kei))) for(const c of findStubs(f, e, kei)) if(c.cap && ![...hs, ...miss].some(h => Math.abs(h - c.t) <= 25)) miss.push(c.t); return s + (tr.some(q => q.v === 'F' && q.k === at) ? 0 : miss.length); }, 0);
+  out.bad = out.reduce((s, g) => s + g.z.filter(z => z.how === '？' || (z.how && !tr.some(q => q.v === 'F' && q.na === g.na))).length, 0) + new Set(tr.filter(q => q.v === 'P' && !out.some(o => o.na === q.na)).map(q => q.na)).size + [['F', 0, 'L'], ['F', 1, 'R']].reduce((s, [v, i, at]) => { const l = out.filter(g => g.at === at), e = upright(fr[v], H)[i], hs = l.flatMap(g => g.z.map(z => z.h)), miss = []; for(const kei of new Set(l.map(g => g.kei))) for(const c of findStubs(f, e, kei)) if(c.cap && ![...hs, ...miss].some(h => Math.abs(h - c.t) <= 25)) miss.push(c.t); return s + (tr.some(q => q.v === 'F' && q.k === at) ? 0 : miss.length); }, 0);
   return out;
 }
 /* 波：図から測った位置と合う寸法の並びを選ぶ */
@@ -1059,7 +1060,7 @@ function pickWaves(wv, ans, W, D, v, note){
   v.wF = res.F; v.wL = res.L; v.wB = res.B === res.F && res.F !== 'なし' ? '' : res.B; v.wR = res.R === res.L && res.L !== 'なし' ? '' : res.R; return res;
 }
 /* ⑤の横の位置を、図に出ているソケット・フランジの位置と合わせて決める → [{na, g:④の組, k:面, v:位置, how}]　how＝''：寸法と合う、'線'：残った出っぱりに合わせた、'測'：図から測ったおよその値、'？'：図の線では確かめられない */
-function placeNoz(f, E, zs, ans, waves, W, D, tr){
+function placeNoz(f, E, zs, ans, W, D, tr){
   let it = (Array.isArray(ans && ans.noz) ? ans.noz : []).map(q => { const na = nameOf(q.na), m = FJ[nameOf(q.men)[0]] || '', g = zs.find(o => o.na === na && o.at.includes(m)) || zs.find(o => o.na === na); if(!g) return null; const k = g.at.length === 1 ? g.at : g.at.includes(m) ? m : ''; return k ? {na, g, k, me: num(q.me), dim: num(q.sunpo), cs: findStubs(f, E[k], g.kei), v: null, how: ''} : null; }).filter(q => q && (q.me != null || q.dim != null));
   const tp = tr.filter(q => q.v === 'P'), has = new Set(tp.map(q => q.na)), old = it.filter(q => has.has(q.na)); it = it.filter(q => !has.has(q.na));
   for(const q of tp){ const l = zs.filter(o => o.na === q.na), g = l.find(o => o.at.includes(q.k)) || l[0]; if(!g || it.some(o => o.t && o.na === q.na && o.k === q.k && Math.abs(o.me - q.t) <= 25)) continue; it.push({na: q.na, g, k: q.k, t: 1, me: q.t, dim: near(old.filter(o => o.na === q.na && o.dim != null).map(o => o.dim), q.t, 15), cs: [{t: q.t, cap: true}], v: null, how: ''}); }
@@ -1076,6 +1077,8 @@ function placeNoz(f, E, zs, ans, waves, W, D, tr){
 }
 /* 横の位置と高さを組にして、入力欄のノズルの表にする */
 function rowsOf(it, zs, table, v, note){
+  const H = +v.H, first = v.noz.map(q => ({na: nameOf(q.name), z: num(q.z), zf: q.zf})).filter(q => q.z != null); for(const g of zs) if(!g.z.length) for(const q of first.filter(q => q.na === g.na)){ const h = q.zf === '上' ? H - q.z : q.z; if(!g.z.some(o => Math.abs(o.h - h) <= 25)) g.z.push({h, z: q.z, zf: q.zf, how: '？'}); }      // ④で読めなかった高さは、①の答えで補う
+ 
   const rows = [], meas = [], weak = [], line = [], few = [], no = [], hi = [];
   for(const g of zs){
     const ps = []; for(const q of it) if(q.g === g && !ps.some(o => o.k === q.k && Math.abs(o.v - q.v) <= 15)) ps.push(q); const n = zs.filter(o => o.na === g.na).length === 1 ? num(table[g.na]) : null; ps.sort((a, b) => a.v - b.v);
@@ -1108,17 +1111,25 @@ async function traceBalloons(cv, f, fr, E, H, ask){
 async function readDrawing(cv, ask){
   const im = await tiles(cv), f = lineMap(cv), main = ask(PROMPT, im); main.catch(() => {});
   let bx = await soft(() => ask(P_BOX, [im[0]])); const size = o => { const a = ['W', 'D', 'H'].map(k => num(o && o[k])); return a.every(x => x > 0) ? a : null; };
-  const look = a => { const fr = a && bx && outline(f, bx, ...a); if(!fr) return null; const [W, D, H] = a, E = edgesOf(fr.P, W, D), wv = findWaves(f, E), w = soft(() => ask(P_WAVE(W, D), planCuts(cv, fr, E))), tr = traceBalloons(cv, f, fr, E, H, ask), sp = upright(fr.F, H).map((e, i) => [['左の辺', '右の辺'][i], spotsOn(f, e, SIZES)]).filter(e => e[1].length).map(([k, l]) => `${k}：${l.join('、')}`).join('\n'), zs = twice(async () => { const hi = await soft(() => ask(P_HIGH(H, !!fr.S, sp), elevCuts(cv, fr, H))); const l = await tr; return (hi || l.some(p => p.v === 'F')) && heights(f, fr, H, hi, l); }, z => z.bad); zs.catch(() => {}); tr.catch(() => {}); return {a, fr, E, wv, sc: fr.sc, w, zs, tr}; };
-  const side = async (q, waves, kei) => { const [W, D] = q.a, zs = await q.zs, tr = await q.tr; if(!zs) return null; for(const p of tr) if(p.v === 'P' && !zs.some(o => o.na === p.na)) zs.push({na: p.na, kei: p.kei, at: p.k, z: []}); for(const g of zs) g.kei = (tr.find(p => p.na === g.na && p.kei) || {}).kei || kei[g.na] || g.kei; if(!zs.length) return [];      // 口径は、丸の中の文字 → ノズル表 → ④の答え の順に使う
-    const nm = {L: '左の面', R: '右の面', F: '前の面（下の辺）', B: '後の面（上の辺）', FB: '前か後の面（下か上の辺）', RL: '右か左の面'}, on = k => zs.filter(o => o.at.includes(k)), where = g => tr.filter(p => p.v === 'P' && p.na === g.na).map(p => Math.round(p.t / 10) * 10), list = Object.keys(nm).map(k => [k, zs.filter(o => o.at === k)]).filter(e => e[1].length).map(([k, l]) => `${nm[k]}：${l.flatMap(g => where(g).length ? where(g).map(t => `${g.na}（${g.kei}）${t}のあたり`) : [`${g.na}（${g.kei}）`]).join('、')}`).join('\n');
-    const spots = [...'LRFB'].map(k => [k, spotsOn(f, q.E[k], [...new Set(on(k).filter(g => !where(g).length).map(g => g.kei))])]).filter(e => e[1].length).map(([k, l]) => `${nm[k]}：${l.join('、')}`).join('\n');
-    return twice(async () => { const s = await soft(() => ask(P_SIDE(W, D, list, spots), edgeCuts(cv, q.fr, q.E))); return (s || tr.length) && placeNoz(f, q.E, zs, s, waves, W, D, tr); }, it => it.filter(x => x.how).length + zs.filter(g => !it.some(x => x.g === g)).length); };
+  const r10 = v => Math.round(v / 10) * 10, uniq = l => [...new Set(l)];
+  /* 枠が決まったら、③波の寸法 と ⑤番号の丸 を同時に聞き、丸が読めたら ④高さ と ⑥横 を同時に聞く */
+  const look = a => { const fr = a && bx && outline(f, bx, ...a); if(!fr) return null; const [W, D, H] = a, E = edgesOf(fr.P, W, D), wv = findWaves(f, E), w = soft(() => ask(P_WAVE(W, D), planCuts(cv, fr, E))), tr = traceBalloons(cv, f, fr, E, H, ask), pc = () => edgeCuts(cv, fr, E);
+    const part = (l, k) => uniq(l.filter(p => p.k === k).map(p => `${p.na}（${p.kei}）`)).map(n => n + uniq(l.filter(p => p.k === k && `${p.na}（${p.kei}）` === n).map(p => `${r10(p.t)}のあたり`)).join('、')).join('、'), names = {L: '左の面', R: '右の面', F: '前の面（下の辺）', B: '後の面（上の辺）', FB: '前か後の面（下か上の辺）', RL: '右か左の面'};
+    const zs = tr.then(l => { const s = l.filter(p => p.v === 'F'), list = [['L', '左の辺'], ['R', '右の辺']].filter(([k]) => s.some(p => p.k === k)).map(([k, n]) => `${n}：${part(s, k)}`).join('\n'); return twice(async () => { const hi = await soft(() => ask(P_HIGH(H, !!fr.S, list), elevCuts(cv, fr, H))); return (hi || s.length) && heights(f, fr, H, hi, l); }, z => z.bad); });
+    const early = tr.then(l => { const s = l.filter(p => p.v === 'P'); return s.length ? soft(() => ask(P_SIDE(W, D, [...'LRFB'].filter(k => s.some(p => p.k === k)).map(k => `${names[k]}：${part(s, k)}`).join('\n'), ''), pc())) : null; });
+    for(const p of [tr, zs, early]) p.catch(() => {}); return {a, fr, E, wv, sc: fr.sc, w, zs, tr, early, names, part, pc}; };
+  /* ⑥の答えをまとめる。引出線でたどれなかったノズルがあるときだけ、出っぱりの位置を選択肢にして聞き直す */
+  const side = async (q, kei) => { const [W, D] = q.a, zs = await q.zs, tr = await q.tr, first = await q.early; if(!zs) return null; const P = tr.filter(p => p.v === 'P');
+    for(const p of P) if(!zs.some(o => o.na === p.na)) zs.push({na: p.na, kei: p.kei, at: p.k, z: []}); for(const g of zs) g.kei = (tr.find(p => p.na === g.na && p.kei) || {}).kei || kei[g.na] || g.kei; if(!zs.length) return [];      // 口径は、丸の中の文字 → ノズル表 → ④の答え の順に使う
+    const lost = zs.filter(g => !P.some(p => p.na === g.na)), place = s => placeNoz(f, q.E, zs, s, W, D, tr), judge = it => it.filter(x => x.how === '？').length + zs.filter(g => !it.some(x => x.g === g)).length; if(!lost.length && first) return place(first);
+    const list = Object.keys(q.names).map(k => [k, [q.part(P, k), lost.filter(g => g.at === k).map(g => `${g.na}（${g.kei}）`).join('、')].filter(Boolean).join('、')]).filter(e => e[1]).map(([k, s]) => `${q.names[k]}：${s}`).join('\n'), spots = [...'LRFB'].map(k => [k, spotsOn(f, q.E[k], uniq(lost.filter(g => g.at.includes(k)).map(g => g.kei)))]).filter(e => e[1].length).map(([k, l]) => `${q.names[k]}：${l.join('、')}`).join('\n');
+    return twice(async () => { const s = await soft(() => ask(P_SIDE(W, D, list, spots), q.pc())); return (s || P.length) && place(s || first); }, judge); };
   let q = look(size(bx && bx.soto)); const j = await main, {v, note} = fromGemini(j), a = size(v);
   if(a && !(q && String(q.a) === String(a))){ const p = look(a); if(p && (!q || p.sc >= q.sc)) q = p; else if(q){ note.push(`外寸が、読み取りのたびに違いました（${a.join('×')} と ${q.a.join('×')}）。図の形と合う ${q.a.join('×')} を入れました。確かめてください`); ['W', 'D', 'H'].forEach((k, i) => v[k] = String(q.a[i])); } }
   if(!q){ bx = await soft(() => ask(P_BOX, [im[0]])); q = look(a || size(bx && bx.soto)); }                    // 枠が見つからなければ、枠の質問だけもう一度
   if(!q){ note.push('図の枠を見つけられず、波とノズルの位置を図の線で確かめられませんでした。とくによく見比べてください'); return {v, note}; }
   const [W, D] = q.a, keep = note.filter(s => !/面の波の割り付けが読めませんでした/.test(s)), waves = pickWaves(q.wv, await q.w, W, D, v, keep), table = {}, kei = {}; for(const r of Array.isArray(j.nozhyo) ? j.nozhyo : []){ table[nameOf(r.na)] = num(r.ko); if(pipeOD(r.kei)) kei[nameOf(r.na)] = nameOf(r.kei); }
-  const zs = await q.zs, it = await side(q, waves, kei), dif = [...new Set((zs || []).filter(g => kei[g.na] && g.kei !== kei[g.na]).map(g => `${g.na}（丸の中は ${g.kei}、ノズル表は ${kei[g.na]}）`))]; if(dif.length) keep.push(`口径が、図の丸の中とノズル表で違います：${dif.join('、')}`); if(!zs) keep.push('ノズルの高さをもう一度読めなかったので、ノズルの位置は確かめられていません。とくによく見比べてください'); else rowsOf(it || [], zs, table, v, keep);
+  const zs = await q.zs, it = await side(q, kei), dif = [...new Set((zs || []).filter(g => kei[g.na] && g.kei !== kei[g.na]).map(g => `${g.na}（丸の中は ${g.kei}、ノズル表は ${kei[g.na]}）`))]; if(dif.length) keep.push(`口径が、図の丸の中とノズル表で違います：${dif.join('、')}`); if(!zs) keep.push('ノズルの高さをもう一度読めなかったので、ノズルの位置は確かめられていません。とくによく見比べてください'); else rowsOf(it || [], zs, table, v, keep);
   return {v, note: keep};
 }
 /* ============================================================
