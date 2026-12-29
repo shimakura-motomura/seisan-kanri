@@ -81,7 +81,7 @@ dialog div{display:flex;gap:6px;justify-content:flex-end}dialog button{height:30
 </style>
 </head>
 <body>
-<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 14:49</small></header>
+<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 14:53</small></header>
 <main>
 <section id="s1">
   <h2>1　図面</h2>
@@ -1109,7 +1109,7 @@ async function traceBalloons(cv, f, fr, E, H, ask){
 }
 /* 図面1枚を読む。ask(質問, 画像) は答えのJSONを返す（合言葉と中止は呼ぶ側） */
 async function readDrawing(cv, ask){
-  const im = await tiles(cv), f = lineMap(cv), main = ask(PROMPT, im); main.catch(() => {});
+  const im = await tiles(cv), f = lineMap(cv), main = ask(PROMPT, im, true); main.catch(() => {});                                      // true＝図面1枚の最初の質問（GASが枚数を数える）
   let bx = await soft(() => ask(P_BOX, [im[0]])); const size = o => { const a = ['W', 'D', 'H'].map(k => num(o && o[k])); return a.every(x => x > 0) ? a : null; };
   const r10 = v => Math.round(v / 10) * 10, uniq = l => [...new Set(l)];
   /* 枠が決まったら、③波の寸法 と ⑤番号の丸 を同時に聞き、丸が読めたら ④高さ と ⑥横 を同時に聞く */
@@ -1296,10 +1296,10 @@ async function readNow(){
   const me = ++busy, name = FNAME, cv = CV; let t0 = 0; reading = true; $('reread').hidden = true; stat('読み取っています…', 'go');
   const tick = setInterval(() => { if(me === busy && t0) stat(`読み取っています… ${Math.round((Date.now() - t0) / 1000)}秒（ふつう30〜60秒）`, 'go'); }, 500);
   /* 質問を1つ送る。合言葉がまだ・違うときは、入れてもらってから同じ質問を送り直す */
-  const ask = async (prompt, images) => { for(let msg = '';;){
+  const ask = async (prompt, images, first) => { for(let msg = '';;){
     if(me !== busy) throw CUT;
     if(!PASS){ t0 = 0; stat('合言葉を入れると読み取ります。', 'go'); if(!await askPass(msg)) throw new Error('合言葉が入っていないので、読み取っていません'); if(me !== busy) throw CUT; }
-    t0 = t0 || Date.now(); const key = PASS, j = await callGas({type: 'read', prompt, images, aikotoba: key}); if(me !== busy) throw CUT;
+    t0 = t0 || Date.now(); const key = PASS, j = await callGas({type: 'read', prompt, images, first: !!first, aikotoba: key}); if(me !== busy) throw CUT;
     if(j.result === 'success') return j.fields || {};
     if(j.message !== BADPASS) throw new Error(j.message || '読み取りに失敗しました');
     if(PASS === key){ PASS = ''; LS.del('pass'); } msg = '合言葉が変わっています。新しい合言葉を入れてください。';
