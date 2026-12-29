@@ -81,7 +81,7 @@ dialog div{display:flex;gap:6px;justify-content:flex-end}dialog button{height:30
 </style>
 </head>
 <body>
-<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 13:29</small></header>
+<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 13:39</small></header>
 <main>
 <section id="s1">
   <h2>1　図面</h2>
@@ -791,22 +791,30 @@ function lineMap(cv){
   const peaks = (v, lo, hi, a, b, th) => { const r = []; let g = []; for(let p = Math.round(lo); p <= hi + 1; p++){ const c = p <= hi ? cov(v, p, a, b) : 0; if(c >= th) g.push([c, p]); else if(g.length){ const m = Math.max(...g.map(e => e[0])), t = g.filter(e => e[0] >= m - .03); r.push({c: m, p: t.reduce((s, e) => s + e[1], 0) / t.length}); g = []; } } return r; };
   return {W, H, at, cov, best, peaks};
 }
-/* 胴の外形の四角（F＝正面図、P＝平面図、S＝側面図）。Geminiが答えただいたいの位置のまわりで、外寸の比が合う線の組を選ぶ */
+/* 胴の外形の四角（F＝正面図、P＝平面図、S＝側面図）を、図の線からさがす
+   ・Geminiが答えた枠は、どこか1辺が大きくずれることがある。枠のはし・大きさの候補をすべて試し、4辺とも線があり、外寸の比が合う四角を選ぶ
+   ・平面図と正面図は左右の位置が、正面図と側面図は上下の位置が同じ。3つがそろう組を採用する */
 function outline(f, waku, W, D, H){
-  const px = b => Array.isArray(b) && b.length === 4 && b.every(v => Number.isFinite(+v)) && +b[2] > +b[0] && +b[3] > +b[1] ? {y0: b[0] / 1000 * f.H, x0: b[1] / 1000 * f.W, y1: b[2] / 1000 * f.H, x1: b[3] / 1000 * f.W} : null, q = waku || {};
-  const bF = px(q.shomen), bP = px(q.heimen), bS = px(q.sokumen); if(!bF || !bP || !(W > 0 && D > 0 && H > 0)) return null;
-  const w = bF.x1 - bF.x0, h = bF.y1 - bF.y0, r = .16, ya = bF.y0 + .2 * h, yb = bF.y1 - .2 * h, xa = bF.x0 + .15 * w, xb = bF.x1 - .15 * w, dev = (a, b) => Math.abs(a / b - 1); let top = null;
-  for(const l of f.peaks(1, bF.x0 - r * w, bF.x0 + r * w, ya, yb, .6)) for(const m of f.peaks(1, bF.x1 - r * w, bF.x1 + r * w, ya, yb, .6)) for(const t of f.peaks(0, bF.y0 - r * h, bF.y0 + r * h, xa, xb, .6)){
-    const s = (m.p - l.p) / W; if(s <= 0) continue; const b = f.best(0, t.p + H * s, Math.max(3, .012 * H * s), xa, xb), s2 = (b.p - t.p) / H; if(b.c < .6 || dev(s2, s) > .015) continue;
-    const off = (Math.abs(l.p - bF.x0) + Math.abs(m.p - bF.x1)) / w + (Math.abs(t.p - bF.y0) + Math.abs(b.p - bF.y1)) / h, sc = l.c + m.c + t.c + b.c - dev(s2, s) * 15 - off * 1.2; if(!top || sc > top.sc) top = {sc, s: (s + s2) / 2, x0: l.p, x1: m.p, y0: t.p, y1: b.p};
-  }
-  if(!top) return null;
-  const near = (x, y, ww, hh, rx, ry) => { let m = null;                                       // 大きさの決まった四角を近くでさがす（平面図は正面図の真上、側面図は真横）
-    for(const l of f.peaks(1, x - rx, x + rx, y + .25 * hh, y + .75 * hh, .7)) for(const t of f.peaks(0, y - ry, y + ry, l.p + .12 * ww, l.p + .88 * ww, .7)){ const a = f.best(1, l.p + ww, Math.max(3, .012 * ww), t.p + .2 * hh, t.p + .8 * hh), b = f.best(0, t.p + hh, Math.max(3, .012 * hh), l.p + .12 * ww, l.p + .88 * ww), c = f.cov(1, l.p, t.p + .2 * hh, t.p + .8 * hh), sc = c + t.c + a.c + b.c - Math.abs(l.p - x) / ww - Math.abs(t.p - y) / hh; if(Math.min(c, t.c, a.c, b.c) > .7 && (!m || sc > m.sc)) m = {sc, x0: l.p, x1: a.p, y0: t.p, y1: b.p}; } return m; };
-  const s = top.s, P = near(top.x0, bP.y0, W * s, D * s, .05 * W * s, .3 * D * s), S = bS && near(bS.x0, top.y0, D * s, H * s, .3 * D * s, .05 * H * s); if(!P) return null;
+  if(!(W > 0 && D > 0 && H > 0)) return null; const q = waku || {}, px = b => Array.isArray(b) && b.length === 4 && b.every(v => Number.isFinite(+v)) && +b[2] > +b[0] && +b[3] > +b[1] ? {y0: b[0] / 1000 * f.H, x0: b[1] / 1000 * f.W, y1: b[2] / 1000 * f.H, x1: b[3] / 1000 * f.W} : null;
+  const B = {F: px(q.shomen), P: px(q.heimen), S: px(q.sokumen)}, Z = {F: [W, H], P: [W, D], S: [D, H]}, uniq = (l, r) => l.filter((v, i) => Number.isFinite(v) && l.findIndex(u => Math.abs(u - v) <= r(v)) === i);
+  const xsOf = (vs, ww) => uniq(vs.flatMap(v => B[v] ? [B[v].x0, B[v].x1 - ww] : []), () => 4), ysOf = (vs, hh) => uniq(vs.flatMap(v => B[v] ? [B[v].y0, B[v].y1 - hh] : []), () => 4), sc = uniq(Object.keys(B).flatMap(v => B[v] ? [(B[v].x1 - B[v].x0) / Z[v][0], (B[v].y1 - B[v].y0) / Z[v][1]] : []), v => v * .02);
+  const rect = (xs, ys, ww, hh, rx, ry, k) => { let m = null; for(const x of xs) for(const y of ys) for(const l of f.peaks(1, x - rx, x + rx, y + .25 * hh, y + .75 * hh, .7)) for(const t of f.peaks(0, y - ry, y + ry, l.p + .15 * ww, l.p + .85 * ww, .7)) for(const r of f.peaks(1, l.p + ww * (1 - k), l.p + ww * (1 + k), t.p + .2 * hh, t.p + .8 * hh, .7)){
+      const z = (r.p - l.p) / ww, b = f.best(0, t.p + hh * z, Math.max(3, .012 * hh), l.p + .15 * ww, l.p + .85 * ww), c = f.cov(1, l.p, t.p + .15 * hh, t.p + .85 * hh), e = f.cov(1, r.p, t.p + .15 * hh, t.p + .85 * hh); if(Math.min(b.c, c, e) < .7) continue;
+      const s = c + e + t.c + b.c - Math.abs((b.p - t.p) / hh / z - 1) * 12 - (Math.abs(l.p - x) / ww + Math.abs(t.p - y) / hh) * .5; if(!m || s > m.sc) m = {sc: s, z, lo: Math.min(c, e, t.c, b.c), x0: l.p, x1: r.p, y0: t.p, y1: b.p}; } return m; };
   const quad = o => { const ww = o.x1 - o.x0, hh = o.y1 - o.y0, v = (x, a) => f.best(1, x, 6, o.y0 + a * hh, o.y0 + (a + .2) * hh).p, z = (y, a) => f.best(0, y, 6, o.x0 + a * ww, o.x0 + (a + .2) * ww).p, ex = (g, c) => [0, 1].map(t => { const a = g(c, .1), b = g(c, .7); return a + (b - a) * (t - .2) / .6; });      // スキャンの傾きに合わせて四すみを出す
     const l = ex(v, o.x0), a = ex(v, o.x1), t = ex(z, o.y0), b = ex(z, o.y1); return {...o, w: ww, h: hh, lt: [l[0], t[0]], rt: [a[0], t[1]], lb: [l[1], b[0]], rb: [a[1], b[1]]}; };
-  return {s, F: quad(top), P: quad(P), S: S && quad(S)};
+  const at = (v, s, xs, ys, wide, k, free) => { const ww = Z[v][0] * s, hh = Z[v][1] * s, near = rect(xs, ys, ww, hh, (wide[0] ? .06 : .03) * ww + 4, (wide[1] ? .06 : .03) * hh + 4, k); if(near || !free || free[1] <= free[0]) return near;
+    const c = (free[0] + free[1]) / 2, w = (free[1] - free[0]) / 2; return wide[0] ? rect([c], ys, ww, hh, w, .03 * hh + 4, k) : rect(xs, [c], ww, hh, .03 * ww + 4, w, k); }; let top = null;      // 近くに無ければ、あり得る範囲の全部をさがす（free）
+  for(const v of ['F', 'P', 'S']) if(B[v]) for(const s0 of sc){
+    const a = at(v, s0, xsOf([v], Z[v][0] * s0), ysOf([v], Z[v][1] * s0), [1, 1], .04); if(!a) continue; const s = s0 * a.z, r = {[v]: a}, w = W * s, d = D * s, h = H * s;      // まず1つ見つけ、その縮尺でほかの2つをさがす
+    if(!r.F) r.F = v === 'P' ? at('F', s, [a.x0], ysOf(['F', 'S'], h), [0, 1], .012, [a.y1 + 10, f.H - h]) : at('F', s, xsOf(['F', 'P'], w), [a.y0], [1, 0], .012, [5, a.x0 - w]); if(!r.F) continue;
+    if(!r.P) r.P = at('P', s, [r.F.x0], ysOf(['P'], d), [0, 1], .012, [5, r.F.y0 - d]); if(!r.P || r.P.y1 > r.F.y0) continue; if(!r.S) r.S = at('S', s, xsOf(['S'], d), [r.F.y0], [1, 0], .012, [r.F.x1 + 10, f.W - d]); if(r.S && r.S.x0 < r.F.x1) r.S = null;
+    if(B.S && !r.S && Math.min(r.F.lo, r.P.lo) < .95) continue;                                   // 側面図があるはずなのに見つからない組は、4辺がほぼ切れ目なく見えるときだけ
+    const u = quad(r.P), m = (u.rt[1] - u.lt[1]) / u.w, mid = o => (o.y0 + o.y1) / 2, off = (g, z) => Math.abs(g) > Math.max(5, .015 * z);               // 傾きを差し引いて、平面図と正面図は左右、正面図と側面図は上下がそろっているか
+    if(off(r.P.x0 - r.F.x0 - m * (mid(r.F) - mid(r.P)), w) || (r.S && off(r.S.y0 - r.F.y0 - m * (r.S.x0 - r.F.x0), h))) continue;
+    const p = r.F.sc + r.P.sc + (r.S ? r.S.sc * .5 : 0); if(!top || p > top.p) top = {p, s, ...r};
+  }
+  return top && {sc: top.p, s: top.s, F: quad(top.F), P: quad(top.P), S: top.S && quad(top.S)};
 }
 /* 辺＝[はじめの点, おわりの点, 長さmm, 内側の向き]。前と後は左から、左と右は（平面図の）上から測る */
 const edgesOf = (P, W, D) => ({F: [P.lb, P.rb, W, [0, -1]], B: [P.lt, P.rt, W, [0, 1]], L: [P.lt, P.lb, D, [1, 0]], R: [P.rt, P.rb, D, [-1, 0]]});
@@ -1023,11 +1031,12 @@ function pickNoz(f, E, zs, ans, waves, table, W, D, v, note){
 /* 図面1枚を読む。ask(質問, 画像) は答えのJSONを返す（合言葉と中止は呼ぶ側） */
 async function readDrawing(cv, ask){
   const im = await tiles(cv), f = lineMap(cv), main = ask(PROMPT, im); main.catch(() => {});
-  const bx = await soft(() => ask(P_BOX, [im[0]])), size = o => { const a = ['W', 'D', 'H'].map(k => num(o && o[k])); return a.every(x => x > 0) ? a : null; };
+  let bx = await soft(() => ask(P_BOX, [im[0]])); const size = o => { const a = ['W', 'D', 'H'].map(k => num(o && o[k])); return a.every(x => x > 0) ? a : null; };
   const look = a => { const fr = a && bx && outline(f, bx, ...a); if(!fr) return null; const [W, D, H] = a, E = edgesOf(fr.P, W, D), wv = findWaves(f, E), go = async () => { const w = soft(() => ask(P_WAVE(W, D), planCuts(cv, fr, E))), hi = await soft(() => ask(P_HIGH(H, !!fr.S), elevCuts(cv, fr, H))), zs = heights(f, fr, H, hi), nm = {L: '左の面', R: '右の面', F: '前の面（下の辺）', B: '後の面（上の辺）', FB: '前か後の面（下か上の辺）', RL: '右か左の面'};
-      const l = Object.entries(nm).map(([k, s]) => [s, zs.filter(o => o.at === k)]).filter(e => e[1].length).map(([s, o]) => `${s}：${o.map(g => `${g.na}（${g.kei}）`).join('、')}`).join('\n'); return {hi, zs, sd: l ? await soft(() => ask(P_SIDE(W, D, l), edgeCuts(cv, fr, E))) : {noz: []}, w: await w}; }, g = go(); g.catch(() => {}); return {a, E, wv, g}; };
+      const l = Object.entries(nm).map(([k, s]) => [s, zs.filter(o => o.at === k)]).filter(e => e[1].length).map(([s, o]) => `${s}：${o.map(g => `${g.na}（${g.kei}）`).join('、')}`).join('\n'); return {hi, zs, sd: l ? await soft(() => ask(P_SIDE(W, D, l), edgeCuts(cv, fr, E))) : {noz: []}, w: await w}; }, g = go(); g.catch(() => {}); return {a, E, wv, g, sc: fr.sc}; };
   let q = look(size(bx && bx.soto)); const j = await main, {v, note} = fromGemini(j), a = size(v);
-  if(a && !(q && String(q.a) === String(a))){ const p = look(a); if(p) q = p; else if(q){ note.push(`外寸が、読み取りのたびに違いました（${a.join('×')} と ${q.a.join('×')}）。図の形と合う ${q.a.join('×')} を入れました。確かめてください`); ['W', 'D', 'H'].forEach((k, i) => v[k] = String(q.a[i])); } }
+  if(a && !(q && String(q.a) === String(a))){ const p = look(a); if(p && (!q || p.sc >= q.sc)) q = p; else if(q){ note.push(`外寸が、読み取りのたびに違いました（${a.join('×')} と ${q.a.join('×')}）。図の形と合う ${q.a.join('×')} を入れました。確かめてください`); ['W', 'D', 'H'].forEach((k, i) => v[k] = String(q.a[i])); } }
+  if(!q){ bx = await soft(() => ask(P_BOX, [im[0]])); q = look(a || size(bx && bx.soto)); }                    // 枠が見つからなければ、枠の質問だけもう一度
   if(!q){ note.push('図の枠を見つけられず、波とノズルの位置を図の線で確かめられませんでした。とくによく見比べてください'); return {v, note}; }
   const g = await q.g, [W, D] = q.a, keep = note.filter(s => !/面の波の割り付けが読めませんでした/.test(s)), waves = pickWaves(q.wv, g.w, W, D, v, keep), table = {}; for(const r of Array.isArray(j.nozhyo) ? j.nozhyo : []) table[nameOf(r.na)] = num(r.ko);
   if(g.hi) pickNoz(f, q.E, g.zs, g.sd, waves, table, W, D, v, keep); else keep.push('ノズルの高さをもう一度読めなかったので、ノズルの位置は確かめられていません。とくによく見比べてください');
