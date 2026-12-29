@@ -81,7 +81,7 @@ dialog div{display:flex;gap:6px;justify-content:flex-end}dialog button{height:30
 </style>
 </head>
 <body>
-<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 13:55</small></header>
+<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 14:12</small></header>
 <main>
 <section id="s1">
   <h2>1　図面</h2>
@@ -785,7 +785,8 @@ async function toPDF(sheets, font, title){
 function lineMap(cv){
   const W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data, dk = new Uint8Array(W * H);
   for(let i = 0; i < W * H; i++) dk[i] = d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2] < 1500 ? 1 : 0;
-  const at = (x, y) => { x = Math.round(x); y = Math.round(y); if(x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return 0; for(let b = -W; b <= W; b += W) for(let a = -1; a <= 1; a++) if(dk[y * W + x + a + b]) return 1; return 0; };      // まわり1点までを見る
+  const nb = new Uint8Array(W * H); for(let y = 1; y < H - 1; y++) for(let x = 1, i = y * W + 1; x < W - 1; x++, i++) nb[i] = dk[i] | dk[i - 1] | dk[i + 1] | dk[i - W] | dk[i + W] | dk[i - W - 1] | dk[i - W + 1] | dk[i + W - 1] | dk[i + W + 1];      // まわり1点までに黒があるか
+  const at = (x, y) => { x = Math.round(x); y = Math.round(y); return x < 1 || y < 1 || x >= W - 1 || y >= H - 1 ? 0 : nb[y * W + x]; };
   const cov = (v, p, a, b) => { p = Math.round(p); a = Math.max(1, Math.round(a)); b = Math.min((v ? H : W) - 1, Math.round(b)); if(p < 1 || p >= (v ? W : H) - 1 || b - a < 8) return 0; let n = 0; for(let q = a; q < b; q++){ const i = v ? q * W + p : p * W + q, s = v ? 1 : W; if(dk[i] | dk[i - s] | dk[i + s]) n++; } return n / (b - a); };
   const best = (v, p, r, a, b) => { const t = []; for(let q = Math.round(p - r); q <= p + r; q++) t.push([cov(v, q, a, b), q]); const m = Math.max(...t.map(e => e[0])), c = t.filter(e => e[0] === m).map(e => e[1])[0], w = t.filter(e => e[0] >= m - .02 && Math.abs(e[1] - c) < 5); return {c: m, p: w.reduce((s, e) => s + e[1], 0) / w.length}; };
   const peaks = (v, lo, hi, a, b, th) => { const r = []; let g = []; for(let p = Math.round(lo); p <= hi + 1; p++){ const c = p <= hi ? cov(v, p, a, b) : 0; if(c >= th) g.push([c, p]); else if(g.length){ const m = Math.max(...g.map(e => e[0])), t = g.filter(e => e[0] >= m - .03); r.push({c: m, p: t.reduce((s, e) => s + e[1], 0) / t.length}); g = []; } } return r; };
@@ -838,6 +839,37 @@ function findStubs(f, e, kei){
   for(const q of on) if(q.w >= lo && q.w <= hi + 16) add(q.t, Math.min(q.w, hi), false);
   return o.sort((a, b) => a.t - b.t);
 }
+/* 番号の丸（まん中に横線がある円）をさがし、引出線の折れた所と向きを出す → [{x, y, r, rays:[{x, y, a:向き, l:続く長さ}]}] */
+function findBalloons(f, x0, y0, x1, y1){
+  const at = f.at, A = Array.from({length: 48}, (_, i) => [Math.cos(i * Math.PI / 24), Math.sin(i * Math.PI / 24)]), all = [], out = [];
+  const ring = (x, y, r, lose) => { let n = 0; for(let i = 0; i < 48; i++) if(!at(x + r * A[i][0], y + r * A[i][1]) && ++n > lose) return 0; return 1 - n / 48; }, bar = (x, y, r) => { let n = 0, m = 0; for(let q = -r; q <= r; q += 2, m++) n += at(x + q, y); return n / m; };
+  for(let r = 20; r <= 64; r += 2) for(let y = Math.max(y0, r + 2) | 0; y < Math.min(y1, f.H - r - 2); y += 2) for(let x = Math.max(x0, r + 2) | 0; x < Math.min(x1, f.W - r - 2); x += 2)
+    if(at(x, y) && at(x - r, y) + at(x + r, y) + at(x, y - r) + at(x, y + r) > 2 && ring(x, y, r, 15) && bar(x, y, r) > .85){
+      let b = {x, y, r, c: 0}; for(let i = 0; i < 4; i++){ let m = b; for(let c = -1; c <= 1; c++) for(let d = -1; d <= 1; d++) for(let e = -1; e <= 1; e++){ const v = ring(b.x + d, b.y + e, b.r + c, 48) + bar(b.x + d, b.y + e, b.r + c); if(v > m.c) m = {x: b.x + d, y: b.y + e, r: b.r + c, c: v}; } if(m === b) break; b = m; }      // 1点ずつ動かして、いちばん合う丸にする
+      if(b.c >= 1.86 && ring(b.x, b.y, b.r * .8, 48) < .75) all.push(b); }
+  for(const b of all.sort((a, b) => b.c - a.c)) if(!out.some(o => Math.hypot(o.x - b.x, o.y - b.y) < b.r)) out.push(b);
+  const rs = out.filter(b => b.c >= 1.96).map(b => b.r).sort((a, b) => a - b), rm = rs[rs.length >> 1], list = out.filter(b => b.c >= 1.92 && Math.abs(b.r - rm) <= Math.max(2, rm * .1)).sort((a, b) => a.y - b.y || a.x - b.x);      // きれいに合う丸の、いちばん多い大きさにそろえる（表の数字を丸と間違えない）
+  for(const b of list){ b.rays = [];
+    for(const s of [1, -1]){ let e = b, k; const base = s > 0 ? 0 : Math.PI; while(k = list.find(o => o !== e && Math.abs((o.x - e.x) * s - 2 * b.r) < b.r * .35 && Math.abs(o.y - e.y) < 6)) e = k;             // つながった丸は、はしの丸の引出線を使う
+      const h = follow(f, e.x + s * (e.r + 1), e.y, base, 3, .03); if(h.l < 5) continue; const cx = Math.cos(h.a), sx = Math.sin(h.a), bx = e.x + s * (e.r + 1) + h.l * cx, by = e.y + h.l * sx, c = [];
+      for(const o of [0, 3, 6]) for(let q = 14; q <= 166; q += 1.5) for(const g of [1, -1]){ const a = base + g * q * Math.PI / 180, x = bx - o * cx, y = by - o * sx; if(runOn(f, x, y, a, 2) < b.r * .5) continue; const m = follow(f, x, y, a, 3, .04); if(m.l > b.r * .8 && follow(f, x, y, m.a + Math.PI, 2, .12).l < 12) c.push({x, y, ...m}); }      // 折れた所から始まる線だけ（通りすぎる線は引出線ではない）
+      for(const m of c.sort((a, b) => b.l - a.l)) if(!b.rays.some(p => Math.abs(Math.atan2(Math.sin(p.a - m.a), Math.cos(p.a - m.a))) < .3)) b.rays.push(m); }
+  }
+  return list;
+}
+/* (x,y) から角度 a へ、黒い所が続く長さ（gap 点までの切れ目は許す）。follow は角度を細かく合わせて、いちばん長く続く向きを出す */
+const runOn = (f, x, y, a, gap) => { const c = Math.cos(a), s = Math.sin(a); let l = 0; for(let d = 1; d - l <= gap + 1 && d < 1500; d++) if(f.at(x + c * d, y + s * d)) l = d; return l; };
+const follow = (f, x, y, a, gap, w) => { let m = {l: runOn(f, x, y, a, gap), a}; for(let s = w / 4; s > .0006; s /= 3){ const o = m.a; for(let i = -4; i <= 4; i++){ const l = runOn(f, x, y, o + i * s, gap); if(l > m.l) m = {l, a: o + i * s}; } } return m; };
+/* 引出線の先が、どのソケット・フランジに当たるか。boxes＝[{e:辺, t, w, d, …}]、inside＝先がこの中なら蓋・底・面の中のノズル（当たりなし） */
+function hitOf(f, ray, boxes, inside){
+  let X = ray.x; const end = (a, l) => [X + Math.cos(a) * l, ray.y + Math.sin(a) * l], within = (a, l) => { const [x, y] = end(a, l); return inside.some(o => o && x > o.x0 + 12 && x < o.x1 - 12 && y > o.y0 + 12 && y < o.y1 - 12); };
+  const touch = (a, l) => { let m = null; for(let d = l + 8; d >= Math.max(0, l - 45); d -= 2) for(const b of boxes){ const [A, B, L, u] = b.e, k = Math.hypot(B[0] - A[0], B[1] - A[1]) / L, vx = (B[0] - A[0]) / L / k, vy = (B[1] - A[1]) / L / k, p = end(a, d), px = p[0] - A[0], py = p[1] - A[1], t = (px * vx + py * vy) / k, o = -(px * u[0] + py * u[1]) / k; if(o > -4 && o < b.d + 16 && Math.abs(t - b.t) < b.w / 2 + 14){ const q = Math.abs(t - b.t) / (b.w / 2 + 14); if(!m || q < m.q) m = {q, b}; } } return m && m.b; };
+  const h = touch(ray.a, ray.l); if(h) return h; if(within(ray.a, ray.l)) return null;
+  /* 寸法の数字などで線が切れているとき：始まりと向きを少しずつ変え、46点までの切れ目をまたいで、つづきの線をさがす */
+  let m = null; for(let o = -8; o <= 8; o += 2) for(let i = -40; i <= 40; i++){ X = ray.x + o; const a = ray.a + i * .002; let l = runOn(f, X, ray.y, a, 3), on = l; if(l < 20) continue;
+    for(let n = 0; n < 5; n++){ let g = 0; for(let q = 4; q <= 46 && !g; q++) if(runOn(f, ...end(a, l + q), a, 3) >= 18) g = q; if(!g) break; const r = runOn(f, ...end(a, l + g), a, 3); l += g + r; on += r; if(on / l < .7) break; const b = touch(a, l); if(b){ if(!m || on / l > m.q) m = {q: on / l, b}; break; } if(within(a, l)) break; } }
+  return m && m.b;
+}
 /* 切り出して、辺に沿って青い目盛りを書く。rules＝[はじめの点, おわりの点, 長さmm, 内側の向き] */
 function ruled(cv, x0, y0, x1, y1, rules, max = 1600, up = 2.6){
   x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(cv.width, x1); y1 = Math.min(cv.height, y1); const w = x1 - x0, h = y1 - y0, k = Math.min(up, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
@@ -855,7 +887,8 @@ const upright = (F, H) => [[F.lb, F.lt, H, [1, 0]], [F.rb, F.rt, H, [-1, 0]]];  
 function elevCuts(cv, fr, H){ const F = fr.F, S = fr.S, w = F.w, h = F.h, R = upright(F, H), xL = F.x0 - .8 * w, xR = S ? Math.min(F.x1 + .95 * w, S.x0 - .12 * w) : F.x1 + .95 * w, a = F.y0 - .45 * h, b = F.y1 + .3 * h, o = [ruled(cv, xL, a, xR, b, R), ruled(cv, xL, a, F.x0 + .42 * w, b, R), ruled(cv, F.x1 - .62 * w, a, xR, b, R)]; if(S) o.push(ruled(cv, S.x0 - .5 * S.w, a, S.x1 + .3 * S.w, b, upright(S, H))); return o; }
 /* ============================================================
    10. 図面の読み取り（Gemini。鍵は専用GASの中にあり、この画面には入っていない）
-   ・1枚につき5回聞く：①表題・寸法・板厚・ノズル表　②図の枠　③波の寸法　④ノズルの高さ　⑤ノズルの横の位置
+   ・1枚につき6回聞く：①表題・寸法・板厚・ノズル表　②図の枠　③波の寸法　④ノズルの高さ　⑤番号の丸の文字　⑥ノズルの横の位置
+   ・どの番号がどの位置かは、丸から引出線をたどって決める（Geminiは引出線をたどるのが苦手なので、文字と数字だけ読ませる）
    ・波とノズルは、図の線から測った位置（measure.js）と合う答えだけをそのまま使う。合わなければその質問だけ聞き直し、それでも合わないものは知らせに出す
    ============================================================ */
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwK0tSadPVU0mN5gs9mhsyl-bs0ZSO7s0FyubAKelh909lvg4VCUF6H-jvP9ea8HD93/exec';   // 専用GASの入口。合言葉がないと使えない
@@ -928,16 +961,19 @@ ${spots}
 ・sunpo＝そのノズルの中心線が届く寸法（黒い数字）、kara＝それが蓋の面からか（上）、底の面からか（下）。寸法が「100・1300・100」のように並んでいるときは区切りごとの長さです。この例なら、上の点は上から100、下の点は下から100 です。me と合わない寸法は、別の物の寸法です。合う寸法がなければ null。
 
 {"noz":[{"na":"番号","kei":"口径","zu":"正面図か側面図","doko":"左の辺か右の辺か面の中","me":目盛り,"sunpo":寸法,"kara":"上か下"}]}`;
+const P_MARU = `図面の丸い番号札を切り抜いて並べた画像です。青い数字は、こちらで付けた通し番号です。
+それぞれの丸の、上の段の文字（番号）と、下の段の文字（口径）を読んで、JSONだけで答えてください。読めないものは null にしてください。
+{"maru":[{"no":1,"na":"N-9","kei":"20A"}]}`;
 const P_SIDE = (W, D, list, spots) => `角型タンクの平面図（上から見た図）を、辺ごとに切り出した画像です。1枚目＝左の辺のまわり、2枚目＝右の辺のまわり、3枚目＝下の辺（前の面）のまわり、4枚目＝上の辺（後の面）のまわりです。
 青い目盛りは、読み取りのためにこちらで書き足したものです。タンクの外形の辺に沿って、横は左端を0、縦は上端を0として、mmで書いてあります。横の全長は${W}、縦の全長は${D}です。
 
-側板に付いているノズルは、次のとおり分かっています。
+側板に付いているノズルは、次のとおり分かっています。「…のあたり」と書いてあるものは、引出線の先の位置も分かっています（目盛りの値）。その値を me に書き、sunpo だけを読んでください。
 ${list}
 ${spots ? `
 タンクの辺から外へ出ている四角らしい所を、画像から先に拾ってあります（目盛りの値）。矢印の先は、たいていこのどれかです。ちがう物も混じっているので、引出線をたどって選んでください。どれでもないときは、目盛りで読んでください。
 ${spots}
 ` : ''}
-それぞれについて、丸で囲んだ番号から出ている引出線を、矢印の先までたどってください。矢印の先に、タンクの辺から外へ出た小さい四角（ソケット）かフランジがあります。
+位置の書いていないものは、丸で囲んだ番号から出ている引出線を、矢印の先までたどってください。矢印の先に、タンクの辺から外へ出た小さい四角（ソケット）かフランジがあります。
 ・引出線は途中で折れ曲がります。となりの番号の線と取り違えないように、折れた先も線の上をたどってください。
 ・me＝その四角の中心の、青い目盛りの値（10mm単位）。
 ・同じ番号の丸が2つあるときは、別の場所に1個ずつあります。1個ずつ書いてください。丸が1つだけなら1個です。
@@ -988,18 +1024,20 @@ const CUT = {cut: 1}, soft = go => { const p = go().catch(e => { if(e === CUT ||
 const JF = {F: '前', B: '後', L: '左', R: '右'}, FJ = {前: 'F', 後: 'B', 左: 'L', 右: 'R'}, OPP = {F: 'B', B: 'F', L: 'R', R: 'L'};
 const near = (l, v, r) => { let b = null; for(const x of l) if(Math.abs(x - v) <= r && (b == null || Math.abs(x - v) < Math.abs(b - v))) b = x; return b; }, cumOf = c => { let s = 0; return c.slice(0, -1).map(v => s += v); }, nameOf = s => String(s ?? '').normalize('NFKC').replace(/\s/g, '').toUpperCase();
 /* 高さ：④の答えを、番号と面ごとにまとめる。正面図の左右の辺＝左面・右面、側面図の左右の辺＝前面・後面 */
-function heights(f, fr, H, ans){
+function heights(f, fr, H, ans, tr){
   const out = [], all = (Array.isArray(ans && ans.noz) ? ans.noz : []).map(q => { const s = nameOf(q.zu)[0] === '側', p = nameOf(q.doko)[0], v = s ? fr.S : fr.F, e = v && p !== '面' ? upright(v, H)[p === '右' ? 1 : 0] : null, dim = num(q.sunpo), up = nameOf(q.kara)[0] === '上';
     return {na: nameOf(q.na), kei: nameOf(q.kei), at: s ? {左: 'F', 右: 'B'}[p] || 'RL' : {左: 'L', 右: 'R'}[p] || 'FB', s, me: num(q.me), dim, up, h: dim == null ? null : up ? H - dim : dim, e}; }).filter(q => q.na && q.na[0] !== 'M' && (q.me != null || q.h != null));
-  const known = all.filter(q => q.h != null && (q.me == null || Math.abs(q.h - q.me) <= 30)).map(q => q.h);
+  const known = all.filter(q => q.h != null && (q.me == null || Math.abs(q.h - q.me) <= 30)).map(q => ({h: q.h, z: q.dim, zf: q.up ? '上' : '下'})), snap = (v, r) => { const h = near(known.map(k => k.h), v, r); return h == null ? null : known.find(k => k.h === h); }, r10 = v => ({h: Math.round(v / 10) * 10, z: Math.round(v / 10) * 10, zf: '下', how: '測'});
   for(const q of all){
     const ref = q.me ?? q.h, cs = q.e ? findStubs(f, q.e, q.kei).map(c => c.t) : [], c = (q.h != null && Math.abs(q.h - ref) <= 60 ? near(cs, q.h, 15) : null) ?? near(cs, ref, 60); let z, how = '';
     if(q.h != null && (c != null ? Math.abs(q.h - c) <= 15 : q.me == null || Math.abs(q.h - q.me) <= 30)) z = {h: q.h, z: q.dim, zf: q.up ? '上' : '下'};
-    else { const v = c ?? q.me ?? q.h, k = near(known, v, c != null ? 10 : 25), h = k ?? Math.round(v / 10) * 10; z = {h, z: h, zf: '下'}; how = k != null ? '' : '測'; }
+    else { const v = c ?? q.me ?? q.h, k = snap(v, c != null ? 10 : 25); z = k ? {...k} : r10(v); how = k ? '' : '測'; }
     const same = out.filter(o => o.na === q.na); let g = same.find(o => o.at === q.at) || same.find(o => q.s && ((o.at === 'FB' && 'FB'.includes(q.at)) || (q.at === 'RL' && 'RL'.includes(o.at))));
     if(g && g.at === 'FB' && q.at !== 'FB') g.at = q.at; if(!g) out.push(g = {na: q.na, kei: q.kei, at: q.at, z: []}); if(!g.z.some(o => Math.abs(o.h - z.h) <= 30)) g.z.push({...z, how});
   }
-  out.bad = out.reduce((s, g) => s + g.z.filter(z => z.how).length, 0) + [['F', 0, 'L'], ['F', 1, 'R']].reduce((s, [v, i, at]) => { const l = out.filter(g => g.at === at), e = upright(fr[v], H)[i], hs = l.flatMap(g => g.z.map(z => z.h)), miss = []; for(const kei of new Set(l.map(g => g.kei))) for(const c of findStubs(f, e, kei)) if(c.cap && ![...hs, ...miss].some(h => Math.abs(h - c.t) <= 25)) miss.push(c.t); return s + miss.length; }, 0);
+  for(const k of 'LR'){ const l = tr.filter(q => q.v === 'F' && q.k === k); for(const na of new Set(l.map(q => q.na))){ const hs = l.filter(q => q.na === na); let g = out.find(o => o.na === na && o.at === k) || out.find(o => o.na === na && o.at.length > 1 && o.at.includes(k)); if(!g) out.push(g = {na, kei: hs[0].kei, at: k, z: []}); g.at = k;
+    g.z = g.z.filter(z => hs.some(q => Math.abs(q.t - z.h) <= 25)); for(const q of hs) if(!g.z.some(z => Math.abs(z.h - q.t) <= 25)){ const n = snap(q.t, 12); g.z.push(n ? {...n, how: ''} : r10(q.t)); } } }      // 引出線の先に無い高さは捨て、足りない高さは足す
+  out.bad = out.reduce((s, g) => s + g.z.filter(z => z.how).length, 0) + [['F', 0, 'L'], ['F', 1, 'R']].reduce((s, [v, i, at]) => { const l = out.filter(g => g.at === at), e = upright(fr[v], H)[i], hs = l.flatMap(g => g.z.map(z => z.h)), miss = []; for(const kei of new Set(l.map(g => g.kei))) for(const c of findStubs(f, e, kei)) if(c.cap && ![...hs, ...miss].some(h => Math.abs(h - c.t) <= 25)) miss.push(c.t); return s + (tr.some(q => q.v === 'F' && q.k === at) ? 0 : miss.length); }, 0);
   return out;
 }
 /* 波：図から測った位置と合う寸法の並びを選ぶ */
@@ -1015,24 +1053,27 @@ function pickWaves(wv, ans, W, D, v, note){
   v.wF = res.F; v.wL = res.L; v.wB = res.B === res.F && res.F !== 'なし' ? '' : res.B; v.wR = res.R === res.L && res.L !== 'なし' ? '' : res.R; return res;
 }
 /* ⑤の横の位置を、図に出ているソケット・フランジの位置と合わせて決める → [{na, g:④の組, k:面, v:位置, how}]　how＝''：寸法と合う、'線'：残った出っぱりに合わせた、'測'：図から測ったおよその値、'？'：図の線では確かめられない */
-function placeNoz(f, E, zs, ans, waves, W, D){
-  const it = (Array.isArray(ans && ans.noz) ? ans.noz : []).map(q => { const na = nameOf(q.na), m = FJ[nameOf(q.men)[0]] || '', g = zs.find(o => o.na === na && o.at.includes(m)) || zs.find(o => o.na === na); if(!g) return null; const k = g.at.length === 1 ? g.at : g.at.includes(m) ? m : ''; return k ? {na, g, k, me: num(q.me), dim: num(q.sunpo), cs: findStubs(f, E[k], g.kei), v: null, how: ''} : null; }).filter(q => q && (q.me != null || q.dim != null));
+function placeNoz(f, E, zs, ans, waves, W, D, tr){
+  let it = (Array.isArray(ans && ans.noz) ? ans.noz : []).map(q => { const na = nameOf(q.na), m = FJ[nameOf(q.men)[0]] || '', g = zs.find(o => o.na === na && o.at.includes(m)) || zs.find(o => o.na === na); if(!g) return null; const k = g.at.length === 1 ? g.at : g.at.includes(m) ? m : ''; return k ? {na, g, k, me: num(q.me), dim: num(q.sunpo), cs: findStubs(f, E[k], g.kei), v: null, how: ''} : null; }).filter(q => q && (q.me != null || q.dim != null));
+  const tp = tr.filter(q => q.v === 'P'), has = new Set(tp.map(q => q.na)), old = it.filter(q => has.has(q.na)); it = it.filter(q => !has.has(q.na));
+  for(const q of tp){ const l = zs.filter(o => o.na === q.na), g = l.find(o => o.at.includes(q.k)) || l[0]; if(!g || it.some(o => o.t && o.na === q.na && o.k === q.k && Math.abs(o.me - q.t) <= 25)) continue; it.push({na: q.na, g, k: q.k, t: 1, me: q.t, dim: near(old.filter(o => o.na === q.na && o.dim != null).map(o => o.dim), q.t, 15), cs: [{t: q.t, cap: true}], v: null, how: ''}); }
   for(const k of 'FBLR'){
     const a = it.filter(q => q.k === k), used = [], take = (q, c) => { q.c = c; used.push(c); }, free = c => used.every(u => Math.abs(u - c) > 25), pr = [];
     for(const q of a) for(const c of q.cs){ const d = Math.abs(c.t - (q.me ?? q.dim)); if(d <= 60) pr.push({q, c: c.t, d: d - (q.dim != null && Math.abs(q.dim - c.t) <= 15 ? 30 : 0) - (c.cap ? 40 : 0)}); }
     for(const p of pr.sort((x, y) => x.d - y.d)) if(p.q.c == null && free(p.c)) take(p.q, p.c);
     for(const q of a.filter(x => x.c == null)){ if(q.c != null) continue; const same = a.filter(x => x.c == null && x.g.kei === q.g.kei), l = q.cs.filter(c => c.cap && free(c.t)); if(l.length && l.length === same.length) same.sort((x, y) => (x.me ?? x.dim) - (y.me ?? y.dim)).forEach((x, i) => { take(x, l[i].t); x.how = '線'; }); }      // 引出線の読み違い：残ったノズルと、残った出っぱりの数が同じなら、それに決める
   }
-  const axis = k => 'FB'.includes(k) ? 'FB' : 'LR', know = {FB: [W / 2], LR: [D / 2]}; for(const k of 'FBLR') if(waves[k] !== 'なし') know[axis(k)].push(...cumOf(chainOf(waves[k])));
-  for(const q of it) if(q.dim != null && (q.c != null ? Math.abs(q.dim - q.c) <= 15 : q.me != null && Math.abs(q.dim - q.me) <= 30)){ q.v = q.dim; if(q.c == null) q.how = '？'; else know[axis(q.k)].push(q.dim, E[q.k][2] - q.dim); }
+  const axis = k => 'FB'.includes(k) ? 'FB' : 'LR', know = {FB: [W / 2], LR: [D / 2]}; for(const k of 'FBLR') if(waves[k] !== 'なし') know[axis(k)].push(...cumOf(chainOf(waves[k]))); for(const q of [...old, ...it]) if(q.dim > 0) know[axis(q.k)].push(q.dim, E[q.k][2] - q.dim);      // 読めた寸法の数字は、番号の取り違えがあっても、位置が合うノズルに使える
+  for(const q of it) if(q.dim != null && (q.c != null ? Math.abs(q.dim - q.c) <= 15 : q.me != null && Math.abs(q.dim - q.me) <= 30)){ q.v = q.dim; if(q.c == null) q.how = '？'; }
   for(const q of it) if(q.v == null){ const x = q.c ?? q.me ?? q.dim, n = q.c != null ? near(know[axis(q.k)], x, 10) : null; q.v = n ?? Math.round(x / 10) * 10; if(!q.how) q.how = n != null ? '' : q.c != null ? '測' : '？'; }
   return it;
 }
 /* 横の位置と高さを組にして、入力欄のノズルの表にする */
 function rowsOf(it, zs, table, v, note){
-  const rows = [], meas = [], weak = [], line = [], few = [], no = [];
+  const rows = [], meas = [], weak = [], line = [], few = [], no = [], hi = [];
   for(const g of zs){
     const ps = []; for(const q of it) if(q.g === g && !ps.some(o => o.k === q.k && Math.abs(o.v - q.v) <= 15)) ps.push(q); const n = zs.filter(o => o.na === g.na).length === 1 ? num(table[g.na]) : null; ps.sort((a, b) => a.v - b.v);
+    if(!g.z.length){ hi.push(g.na); g.z = [{h: 0, z: '', zf: '下'}]; }
     if(!ps.length){ no.push(g.na); g.z.forEach(z => rows.push({na: g.na, size: g.kei, face: g.at.length === 1 ? g.at : '', x: '', z})); continue; }
     const one = ps.length === 1 || g.z.length === 1 || n === ps.length * g.z.length; if(!one) note.push(`${g.na} は、横の位置と高さの組み合わせを図面で確かめてください`);
     const pair = one ? ps.flatMap(p => g.z.map(z => [p, z])) : Array.from({length: Math.max(ps.length, g.z.length)}, (_, i) => [ps[Math.min(i, ps.length - 1)], g.z[Math.min(i, g.z.length - 1)]]);
@@ -1041,21 +1082,30 @@ function rowsOf(it, zs, table, v, note){
   }
   const key = s => (s.match(/\d+/) || [0])[0] * 1, say = (l, s) => { if(l.length) note.push(`${s}：${[...new Set(l)].join('、')}`); }; rows.sort((a, b) => key(a.na) - key(b.na) || 'FRBL'.indexOf(a.face) - 'FRBL'.indexOf(b.face) || a.x - b.x || b.z.h - a.z.h);
   v.noz = rows.map(r => ({name: r.na, size: r.size, face: r.face, x: String(r.x), z: String(r.z.z), zf: r.z.zf}));
-  say(no, '平面図での位置が読めませんでした'); say(meas, '寸法が読めず、図から測ったおよその値です'); say(line, '図に出ているノズルの位置に合わせました。番号の取り違えがないか見てください'); say(weak, '図の線では確かめられなかった値です'); say(few, 'ノズル表と数が違います');
+  say(no, '平面図での位置が読めませんでした'); say(hi, '高さが読めませんでした'); say(meas, '寸法が読めず、図から測ったおよその値です'); say(line, '図に出ているノズルの位置に合わせました。番号の取り違えがないか見てください'); say(weak, '図の線では確かめられなかった値です'); say(few, 'ノズル表と数が違います');
 }
 /* 答えが図の線と合わないとき（judge が0より大きい）は、もう一度だけ聞いて、良いほうを使う */
 const twice = async (go, judge) => { const a = await go(); if(!a || !judge(a)) return a; const b = await go(); return b && judge(b) < judge(a) ? b : a; };
 /* 辺から出ている四角の位置（目盛りの値）を、口径をいくつか試してまとめる。質問に選択肢として書く */
 const spotsOn = (f, e, sizes) => { const l = []; for(const c of sizes.flatMap(s => findStubs(f, e, s)).filter(c => c.cap).sort((a, b) => b.w - a.w)) if(!l.some(t => Math.abs(t - c.t) <= 30)) l.push(c.t); return l.map(t => Math.round(t / 10) * 10).sort((a, b) => a - b); }, SIZES = ['20A', '25A', '40A', '50A', '80A', '100A'];
+/* 番号の丸を切り抜いて、通し番号を付けて並べる */
+function maruSheet(cv, l){ const n = Math.min(4, l.length), z = 300, c = document.createElement('canvas'); c.width = n * z; c.height = Math.ceil(l.length / n) * z; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.font = '700 34px Arial,sans-serif'; l.forEach((b, i) => { const x = i % n * z, y = Math.floor(i / n) * z, r = b.r * 1.12; g.drawImage(cv, b.x - r, b.y - r, r * 2, r * 2, x + 50, y + 44, z - 60, z - 60); g.fillStyle = '#0033ff'; g.fillText(String(i + 1), x + 8, y + 36); }); return {mime: 'image/jpeg', data: c.toDataURL('image/jpeg', .9).split(',')[1]}; }
+/* 番号の丸から引出線をたどり、側板のソケット・フランジに着いたものを拾う → [{na, kei, v:'P'平面図か'F'正面図, k:辺, t:位置か高さ}]。読めなければ空 */
+async function traceBalloons(cv, f, fr, E, H, ask){
+  const U = upright(fr.F, H), bx = [['P', 'L', E.L], ['P', 'R', E.R], ['P', 'F', E.F], ['P', 'B', E.B], ['F', 'L', U[0]], ['F', 'R', U[1]]].flatMap(([v, k, e]) => SIZES.flatMap(s => findStubs(f, e, s)).filter(c => c.cap).map(c => ({...c, v, k, e})));
+  const l = findBalloons(f, 0, 0, fr.S ? fr.S.x0 : cv.width, cv.height).map(b => ({...b, hits: b.rays.map(r => hitOf(f, r, bx, [fr.P, fr.F])).filter(Boolean)})).filter(b => b.hits.length).slice(0, 24); if(!l.length) return [];
+  const a = await soft(() => ask(P_MARU, [maruSheet(cv, l)])), m = Array.isArray(a && a.maru) ? a.maru : [];
+  return l.flatMap((b, i) => { const q = m.find(o => num(o.no) === i + 1), na = nameOf(q && q.na), kei = nameOf(q && q.kei); return !na || na[0] === 'M' ? [] : b.hits.map(h => ({na, kei, v: h.v, k: h.k, t: near(findStubs(f, h.e, kei).filter(c => c.cap).map(c => c.t), h.t, 30) ?? h.t})); });
+}
 /* 図面1枚を読む。ask(質問, 画像) は答えのJSONを返す（合言葉と中止は呼ぶ側） */
 async function readDrawing(cv, ask){
   const im = await tiles(cv), f = lineMap(cv), main = ask(PROMPT, im); main.catch(() => {});
   let bx = await soft(() => ask(P_BOX, [im[0]])); const size = o => { const a = ['W', 'D', 'H'].map(k => num(o && o[k])); return a.every(x => x > 0) ? a : null; };
-  const look = a => { const fr = a && bx && outline(f, bx, ...a); if(!fr) return null; const [W, D, H] = a, E = edgesOf(fr.P, W, D), wv = findWaves(f, E), w = soft(() => ask(P_WAVE(W, D), planCuts(cv, fr, E))), sp = upright(fr.F, H).map((e, i) => [['左の辺', '右の辺'][i], spotsOn(f, e, SIZES)]).filter(e => e[1].length).map(([k, l]) => `${k}：${l.join('、')}`).join('\n'), zs = twice(async () => { const hi = await soft(() => ask(P_HIGH(H, !!fr.S, sp), elevCuts(cv, fr, H))); return hi && heights(f, fr, H, hi); }, z => z.bad); zs.catch(() => {}); return {a, fr, E, wv, sc: fr.sc, w, zs}; };
-  const side = async (q, waves) => { const [W, D] = q.a, zs = await q.zs; if(!zs || !zs.length) return zs && [];
-    const nm = {L: '左の面', R: '右の面', F: '前の面（下の辺）', B: '後の面（上の辺）', FB: '前か後の面（下か上の辺）', RL: '右か左の面'}, on = k => zs.filter(o => o.at.includes(k)), list = Object.keys(nm).map(k => [k, zs.filter(o => o.at === k)]).filter(e => e[1].length).map(([k, l]) => `${nm[k]}：${l.map(g => `${g.na}（${g.kei}）`).join('、')}`).join('\n');
-    const spots = [...'LRFB'].map(k => [k, spotsOn(f, q.E[k], [...new Set(on(k).map(g => g.kei))])]).filter(e => e[1].length).map(([k, l]) => `${nm[k]}：${l.join('、')}`).join('\n');
-    return twice(async () => { const s = await soft(() => ask(P_SIDE(W, D, list, spots), edgeCuts(cv, q.fr, q.E))); return s && placeNoz(f, q.E, zs, s, waves, W, D); }, it => it.filter(x => x.how).length + zs.filter(g => !it.some(x => x.g === g)).length); };
+  const look = a => { const fr = a && bx && outline(f, bx, ...a); if(!fr) return null; const [W, D, H] = a, E = edgesOf(fr.P, W, D), wv = findWaves(f, E), w = soft(() => ask(P_WAVE(W, D), planCuts(cv, fr, E))), tr = traceBalloons(cv, f, fr, E, H, ask), sp = upright(fr.F, H).map((e, i) => [['左の辺', '右の辺'][i], spotsOn(f, e, SIZES)]).filter(e => e[1].length).map(([k, l]) => `${k}：${l.join('、')}`).join('\n'), zs = twice(async () => { const hi = await soft(() => ask(P_HIGH(H, !!fr.S, sp), elevCuts(cv, fr, H))); const l = await tr; return (hi || l.some(p => p.v === 'F')) && heights(f, fr, H, hi, l); }, z => z.bad); zs.catch(() => {}); tr.catch(() => {}); return {a, fr, E, wv, sc: fr.sc, w, zs, tr}; };
+  const side = async (q, waves) => { const [W, D] = q.a, zs = await q.zs, tr = await q.tr; if(!zs) return null; for(const p of tr) if(p.v === 'P' && !zs.some(o => o.na === p.na)) zs.push({na: p.na, kei: p.kei, at: p.k, z: []}); if(!zs.length) return [];
+    const nm = {L: '左の面', R: '右の面', F: '前の面（下の辺）', B: '後の面（上の辺）', FB: '前か後の面（下か上の辺）', RL: '右か左の面'}, on = k => zs.filter(o => o.at.includes(k)), where = g => tr.filter(p => p.v === 'P' && p.na === g.na).map(p => Math.round(p.t / 10) * 10), list = Object.keys(nm).map(k => [k, zs.filter(o => o.at === k)]).filter(e => e[1].length).map(([k, l]) => `${nm[k]}：${l.flatMap(g => where(g).length ? where(g).map(t => `${g.na}（${g.kei}）${t}のあたり`) : [`${g.na}（${g.kei}）`]).join('、')}`).join('\n');
+    const spots = [...'LRFB'].map(k => [k, spotsOn(f, q.E[k], [...new Set(on(k).filter(g => !where(g).length).map(g => g.kei))])]).filter(e => e[1].length).map(([k, l]) => `${nm[k]}：${l.join('、')}`).join('\n');
+    return twice(async () => { const s = await soft(() => ask(P_SIDE(W, D, list, spots), edgeCuts(cv, q.fr, q.E))); return (s || tr.length) && placeNoz(f, q.E, zs, s, waves, W, D, tr); }, it => it.filter(x => x.how).length + zs.filter(g => !it.some(x => x.g === g)).length); };
   let q = look(size(bx && bx.soto)); const j = await main, {v, note} = fromGemini(j), a = size(v);
   if(a && !(q && String(q.a) === String(a))){ const p = look(a); if(p && (!q || p.sc >= q.sc)) q = p; else if(q){ note.push(`外寸が、読み取りのたびに違いました（${a.join('×')} と ${q.a.join('×')}）。図の形と合う ${q.a.join('×')} を入れました。確かめてください`); ['W', 'D', 'H'].forEach((k, i) => v[k] = String(q.a[i])); } }
   if(!q){ bx = await soft(() => ask(P_BOX, [im[0]])); q = look(a || size(bx && bx.soto)); }                    // 枠が見つからなければ、枠の質問だけもう一度
