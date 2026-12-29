@@ -70,12 +70,18 @@ summary{padding:4px 8px;cursor:pointer;font-weight:700}details>div{padding:2px 8
 #save{border-top:2px solid var(--ink);padding:7px 9px;display:grid;gap:6px}
 #save .r{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 #svNote{color:var(--mu)}
+/* 合言葉 */
+dialog{width:340px;max-width:calc(100vw - 24px);padding:16px 18px;border:0;border-top:4px solid var(--ac);background:var(--bg);color:var(--ink);font-size:13px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog b{display:block;font-size:15px;margin-bottom:6px}dialog p{margin:0 0 10px;line-height:1.6}
+#askIn{height:32px;padding:0 8px;font-size:16px}#askMsg{margin:6px 0;padding:2px 6px;min-height:25px}
+dialog div{display:flex;gap:6px;justify-content:flex-end}dialog button{height:30px;padding:0 16px}
 @media(max-width:1180px){body{height:auto;display:block}main{grid-template-columns:minmax(0,1fr) 404px}#s3{grid-column:1/3}.view{height:56vw;flex:none}#s1 .view{height:auto;flex:1}}
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#s3{grid-column:auto}#s1 .view,.view{height:72vw;flex:none}header{flex-wrap:wrap;gap:4px 14px}header small{margin-left:0}input,select,textarea{font-size:16px;height:30px}td input,td select{height:30px;padding:1px 1px}td select{font-size:14px}button{min-height:30px}#form{overflow:visible}}
 </style>
 </head>
 <body>
-<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 6:54</small></header>
+<header><h1>角タンク 板図面</h1><ol><li>1 図面を入れる</li><li>2 数値を確かめる</li><li>3 保存する</li></ol><small>改定 2026年12月29日 12:45</small></header>
 <main>
 <section id="s1">
   <h2>1　図面</h2>
@@ -132,9 +138,6 @@ summary{padding:4px 8px;cursor:pointer;font-weight:700}details>div{padding:2px 8
       <label class="ck"><input type="checkbox" id="s_fixed">角Rと波の寸法は、これで確定（図面の「仮」を消す）</label>
       <button type="button" id="stdReset" style="margin-top:6px">最初の値に戻す</button>
       <p class="mu" style="margin:5px 0 0">ここの変更は、このパソコンだけに残ります。</p></div></details>
-    <details id="conn"><summary>読み取り（Gemini）の接続</summary><div>
-      <div class="g" style="grid-template-columns:62px 1fr"><label for="cUrl">接続先URL</label><input id="cUrl" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"><label for="cPass">合言葉</label><input id="cPass" type="password" autocomplete="off"></div>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:5px"><button type="button" id="cTest">接続を試す</button><span id="cMsg" style="padding:1px 5px"></span></div></div></details>
   </div>
 </section>
 
@@ -148,6 +151,9 @@ summary{padding:4px 8px;cursor:pointer;font-weight:700}details>div{padding:2px 8
     <div class="r"><button type="button" class="sv p" data-s="all">4つとも保存</button><button type="button" class="sv" data-s="o-pdf">発注図 PDF</button><button type="button" class="sv" data-s="o-dxf">発注図 DXF</button><button type="button" class="sv" data-s="k-pdf">罫書き図 PDF</button><button type="button" class="sv" data-s="k-dxf">罫書き図 DXF</button><span id="svNote" role="status"></span></div></div>
 </section>
 </main>
+<dialog id="ask" aria-labelledby="askT"><form id="askF" autocomplete="off"><b id="askT">合言葉を入れてください</b><p>図面を読み取るには合言葉が必要です。このパソコンでは最初の1回だけです。</p>
+  <input id="askIn" aria-label="合言葉" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><p id="askMsg" role="alert"></p>
+  <div><button type="button" id="askNo">やめる</button><button class="p" id="askOk">OK</button></div></form></dialog>
 <script>
 'use strict';
 /* ============================================================
@@ -773,7 +779,8 @@ async function toPDF(sheets, font, title){
 /* ============================================================
    10. 図面の読み取り（Gemini。鍵は専用GASの中にあり、この画面には入っていない）
    ============================================================ */
-const GAS_URL = '';                                   // 決まったらここに入れると、全員の画面で設定がいらなくなる
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwK0tSadPVU0mN5gs9mhsyl-bs0ZSO7s0FyubAKelh909lvg4VCUF6H-jvP9ea8HD93/exec';   // 専用GASの入口。合言葉がないと使えない
+const BADPASS = '合言葉が違います';                     // 専用GASが返す言葉と同じにしておく
 const READ_KEYS = ['seiban', 'zuban', 'koji', 'hinmei', 'dai', 'mat', 'jis', 'W', 'D', 'H', 'ts', 'tl', 'tb', 'wF', 'wB', 'wL', 'wR'];
 const PROMPT = `あなたは製缶工場で図面を読む係です。角型タンクの製作図面1枚を渡します。
 1枚目の画像は図面の全体です。2枚目から7枚目は、同じ図面を拡大して6つに分けたものです（2＝左上、3＝中上、4＝右上、5＝左下、6＝中下、7＝右下。となりどうしは少し重なっています）。
@@ -818,15 +825,12 @@ async function tiles(cv){
   for(let r = 0; r < 2; r++) for(let c = 0; c < 3; c++){ const x0 = Math.max(0, w * (c - m)), y0 = Math.max(0, h * (r - m)), x1 = Math.min(W, w * (c + 1 + m)), y1 = Math.min(H, h * (r + 1 + m)); out.push(await jpg(x0, y0, x1 - x0, y1 - y0, 1500)); }
   return out.map(data => ({mime: 'image/jpeg', data}));
 }
-async function callGas(body, sec = 150){
-  const c = LS.get('conn', {}), url = GAS_URL || c.url, ac = new AbortController(), tm = setTimeout(() => ac.abort(), sec * 1000);
-  if(!url) throw new Error('読み取りの接続先がまだ設定されていません');
+async function callGas(body, sec = 150){              // 返事をそのまま返す（「合言葉が違います」も返事のうち）
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), sec * 1000);
   try {
-    const r = await fetch(url, {method: 'POST', body: JSON.stringify({...body, aikotoba: c.pass || ''}), signal: ac.signal}), t = await r.text();
-    let j; try { j = JSON.parse(t); } catch(e){ throw new Error('接続先から正しい返事がありません。URLが「/exec」で終わっているか、公開の範囲が「全員」かを確かめてください'); }
-    if(j.result !== 'success') throw new Error(j.message || '読み取りに失敗しました');
-    return j;
-  } catch(e){ if(e.name === 'AbortError') throw new Error(`${sec}秒たっても返事がないので止めました`); if(e instanceof TypeError) throw new Error('接続できません。インターネットの接続と、接続先のURLを確かめてください'); throw e; }
+    const r = await fetch(GAS_URL, {method: 'POST', body: JSON.stringify(body), signal: ac.signal}), t = await r.text();
+    try { return JSON.parse(t); } catch(e){ throw new Error('読み取り用のGASから正しい返事がありません。続けて出るときは、GASのデプロイの「アクセスできるユーザー」が「全員」かを確かめてください'); }
+  } catch(e){ if(e.name === 'AbortError') throw new Error(`${sec}秒たっても返事がないので止めました`); if(e instanceof TypeError) throw new Error('接続できません。インターネットの接続を確かめてください'); throw e; }
   finally { clearTimeout(tm); }
 }
 /* Geminiの答え → 入力欄の値。おかしい所は note に入れる */
@@ -963,46 +967,78 @@ const loadFont = () => once('font', async () => {
 });
 
 /* ---- 図面を入れる ---- */
-let DOC = null, PAGE = 1, ROT = 0, CV = null, FNAME = '';
+let DOC = null, PAGE = 1, ROT = 0, CV = null, FNAME = '', busy = 0, reading = false, drawn = 0;     // busy＝いちばん新しい作業の番号。古い番号の答えは捨てる
 const stat = (t, c = '') => { const e = $('stat'); e.textContent = t; e.className = c; };
 async function openFile(f){
   if(!f) return;
+  const me = ++busy; let doc; reading = false;
   try {
-    stat('図面を開いています…', 'go'); FNAME = f.name; ROT = 0; PAGE = 1; DOC = null; CV = null;
-    if(/\.pdf$/i.test(f.name) || f.type === 'application/pdf'){ await loadPdf(); DOC = await pdfjsLib.getDocument({data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false, cMapUrl: CDN + 'pdfjs-dist@3.11.174/cmaps/', cMapPacked: true}).promise; }
-    else if(/^image\//.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)) DOC = await createImageBitmap(f);
+    stat('図面を開いています…', 'go');
+    if(/\.pdf$/i.test(f.name) || f.type === 'application/pdf'){ await loadPdf(); doc = await pdfjsLib.getDocument({data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false, cMapUrl: CDN + 'pdfjs-dist@3.11.174/cmaps/', cMapPacked: true}).promise; }
+    else if(/^image\//.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)) doc = await createImageBitmap(f);
     else throw new Error('PDFか画像（JPEG・PNG）の図面を入れてください');
-    await render(); loadFont().catch(() => {}); $('drop').hidden = true; $('zbar').hidden = false; $('fname').textContent = FNAME; $('fname').title = FNAME;
+    if(me !== busy) return;                                                                      // 開いている間に、次の図面が入った
+    const cv = await paint(doc, 1, 0); if(me !== busy) return;
+    DOC = doc; FNAME = f.name; ROT = 0; PAGE = 1; drawn++; put(cv);                              // 開けたときだけ入れ替える
+    loadFont().catch(() => {}); $('drop').hidden = true; $('zbar').hidden = false; $('fname').textContent = FNAME; $('fname').title = FNAME;
     const n = DOC.numPages || 1; $('pgBox').hidden = n < 2; $('pg').textContent = ''; for(let i = 1; i <= n; i++) $('pg').add(new Option(`${i} / ${n}ページ`, i));
     const has = ['W', 'D', 'H', 'seiban', 'wF'].some(k => String(D[k]).trim()), same = has && D.src === FNAME;
-    if(has && D.src && !same){ D = {...BLANK(), view: D.view}; READ.clear(); NOTE = []; OK = false; TAB = 0; }
+    if(D.src && D.src !== FNAME){ D = {...BLANK(), view: D.view}; READ.clear(); NOTE = []; OK = false; TAB = 0; }
     D.src = FNAME; fill(); keep(); draw();
-    if(same){ stat('前に入れた数値を残しています。', 'go'); $('reread').hidden = !connected(); } else await readNow(true);
-  } catch(e){ stat(e && e.name === 'PasswordException' ? 'パスワード付きのPDFは開けません' : e.message || '図面を開けませんでした', 'ng'); }
+    if(same){ stat('前に入れた数値を残しています。図面から読み直すときは「読み直す」を押してください。', 'go'); $('reread').hidden = false; } else await readNow();
+  } catch(e){ if(me === busy){ stat(e && e.name === 'PasswordException' ? 'パスワード付きのPDFは開けません' : e && e.name === 'InvalidPDFException' ? 'このPDFは壊れていて開けません' : e.message || '図面を開けませんでした', 'ng'); $('reread').hidden = !CV; } }
 }
-async function render(){
-  const cv = document.createElement('canvas'), x = cv.getContext('2d'); let src = DOC;
-  if(DOC.getPage){ const p = await DOC.getPage(PAGE), v0 = p.getViewport({scale: 1, rotation: (p.rotate + ROT) % 360}), k = Math.min(200 / 72, 5000 / Math.max(v0.width, v0.height)), v = p.getViewport({scale: k, rotation: (p.rotate + ROT) % 360}); cv.width = Math.round(v.width); cv.height = Math.round(v.height); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await p.render({canvasContext: x, viewport: v}).promise; }
-  else { const k = Math.min(1, 5000 / Math.max(src.width, src.height)), w = src.width * k, h = src.height * k, t = ROT % 180 !== 0; cv.width = Math.round(t ? h : w); cv.height = Math.round(t ? w : h); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.translate(cv.width / 2, cv.height / 2); x.rotate(ROT * Math.PI / 180); x.drawImage(src, -w / 2, -h / 2, w, h); }
-  CV = cv; $('zvIn').textContent = ''; $('zvIn').append(cv); PZ.size(cv.width, cv.height); PZ.fit();
+async function paint(src, page, rot){
+  const cv = document.createElement('canvas'), x = cv.getContext('2d');
+  if(src.getPage){ const p = await src.getPage(page), v0 = p.getViewport({scale: 1, rotation: (p.rotate + rot) % 360}), k = Math.min(200 / 72, 5000 / Math.max(v0.width, v0.height)), v = p.getViewport({scale: k, rotation: (p.rotate + rot) % 360}); cv.width = Math.round(v.width); cv.height = Math.round(v.height); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); await p.render({canvasContext: x, viewport: v}).promise; }
+  else { const k = Math.min(1, 5000 / Math.max(src.width, src.height)), w = src.width * k, h = src.height * k, t = rot % 180 !== 0; cv.width = Math.round(t ? h : w); cv.height = Math.round(t ? w : h); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.translate(cv.width / 2, cv.height / 2); x.rotate(rot * Math.PI / 180); x.drawImage(src, -w / 2, -h / 2, w, h); }
+  return cv;
 }
-const connected = () => !!(GAS_URL || LS.get('conn', {}).url);
-let busy = 0;
-async function readNow(first){
+function put(cv){ CV = cv; $('zvIn').textContent = ''; $('zvIn').append(cv); PZ.size(cv.width, cv.height); PZ.fit(); }
+/* 合言葉を聞く。正しいと確かめたものだけを、このパソコンに覚える。「やめる」なら空で返す */
+let PASS = LS.get('pass', ''), asking = null;
+function askPass(msg){
+  const d = $('ask'), say = (t, c = 'ng') => { $('askMsg').textContent = t; $('askMsg').className = t ? c : ''; }; say(msg);
+  return asking || (asking = new Promise(ok => {
+    let v = '', open = true; $('askIn').value = ''; $('askOk').disabled = false;
+    d.onclose = () => { open = false; asking = null; ok(v); };
+    $('askNo').onclick = () => d.close();
+    $('askF').onsubmit = async e => {
+      e.preventDefault(); const s = $('askIn').value.trim(); if(!s) return say('合言葉を入れてください。');
+      $('askOk').disabled = true; say('確かめています…', 'go'); let er = '';
+      try { for(const k of new Set([s, s.normalize('NFKC')])){ const j = await callGas({type: 'check', aikotoba: k}, 30); if(j.result === 'success'){ PASS = k; LS.set('pass', k); if(open){ v = k; d.close(); } return; } er = j.message === BADPASS ? '合言葉が違います。もう一度入れてください。' : j.message || '確かめられませんでした。'; } }      // 全角で打っても通るように
+      catch(x){ er = x.message + '。'; }
+      if(open){ say(er); $('askOk').disabled = false; $('askIn').select(); }
+    };
+    d.showModal(); $('askIn').focus();
+  }));
+}
+async function readNow(){
   if(!CV) return;
-  if(!connected()){ stat('読み取り（Gemini）の接続がまだなので、図面を見ながら数値を入れてください。', 'wa'); $('reread').hidden = true; return; }
-  const me = ++busy, t0 = Date.now(), tick = setInterval(() => { if(me === busy) stat(`読み取っています… ${Math.round((Date.now() - t0) / 1000)}秒（ふつう20〜60秒）`, 'go'); }, 500); $('reread').hidden = true; stat('読み取っています…', 'go');
+  const me = ++busy, name = FNAME; let t0 = 0, j; reading = true; $('reread').hidden = true; stat('読み取っています…', 'go');
+  const tick = setInterval(() => { if(me === busy && t0) stat(`読み取っています… ${Math.round((Date.now() - t0) / 1000)}秒（ふつう20〜60秒）`, 'go'); }, 500);
   try {
-    const j = await callGas({type: 'read', prompt: PROMPT, images: await tiles(CV)}); if(me !== busy) return;
+    const images = await tiles(CV);
+    for(let msg = '';;){
+      if(me !== busy) return;
+      if(!PASS){ t0 = 0; stat('合言葉を入れると読み取ります。', 'go'); if(!await askPass(msg)) throw new Error('合言葉が入っていないので、読み取っていません'); if(me !== busy) return; }
+      t0 = Date.now(); j = await callGas({type: 'read', prompt: PROMPT, images, aikotoba: PASS}); if(me !== busy) return;
+      if(j.result === 'success') break;
+      if(j.message !== BADPASS) throw new Error(j.message || '読み取りに失敗しました');
+      PASS = ''; LS.del('pass'); msg = '合言葉が変わっています。新しい合言葉を入れてください。';
+    }
     const {v, note} = fromGemini(j.fields || {});
-    D = {...BLANK(), src: FNAME, view: D.view, biko: first ? '' : D.biko, ...v}; NOTE = note; OK = false; READ = new Set([...READ_KEYS.filter(k => v[k]), 'noz']); fill(); keep(); draw();
+    D = {...BLANK(), src: name, view: D.view, biko: D.biko, ...v}; NOTE = note; OK = false; READ = new Set([...READ_KEYS.filter(k => v[k]), 'noz']); fill(); keep(); draw();
     stat('読み取りました。オレンジ色の欄を、図面と見比べてください。', 'ok');
   } catch(e){ if(me === busy) stat(`${e.message}。数値は手でも入れられます。`, 'ng'); }
-  finally { clearInterval(tick); if(me === busy) $('reread').hidden = false; }
+  finally { clearInterval(tick); if(me === busy){ reading = false; $('reread').hidden = false; } }
 }
-$('reread').onclick = () => readNow(false);
-$('rot').onclick = async () => { ROT = (ROT + 90) % 360; await render(); };
-$('pg').addEventListener('input', async e => { PAGE = +e.target.value; await render(); });
+/* 向き・ページを変えたとき。読み取りの途中なら、変える前の答えは使わない */
+async function turn(){ const cut = reading; if(cut){ busy++; reading = false; stat('読み取りを止めました。この向き・ページで読むときは「読み直す」を押してください。', 'wa'); } $('reread').hidden = true;
+  const me = ++drawn; try { const cv = await paint(DOC, PAGE, ROT); if(me !== drawn) return; put(cv); } catch(e){ if(me === drawn) stat('このページを表示できませんでした', 'ng'); } if(me === drawn) $('reread').hidden = false; }   // 続けて回したときは、最後の向きだけを出す
+$('reread').onclick = () => readNow();
+$('rot').onclick = () => { ROT = (ROT + 90) % 360; turn(); };
+$('pg').addEventListener('input', e => { PAGE = +e.target.value; turn(); });
 for(const id of ['file', 'file2']) $(id).addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
 let depth = 0; const hasF = e => [...(e.dataTransfer ? e.dataTransfer.types : [])].includes('Files');
 addEventListener('dragenter', e => { if(hasF(e)){ depth++; document.body.classList.add('drag'); } }); addEventListener('dragleave', e => { if(hasF(e) && --depth <= 0){ depth = 0; document.body.classList.remove('drag'); } });
@@ -1017,11 +1053,8 @@ async function save(what, how){
 }
 document.querySelectorAll('.sv').forEach(b => b.onclick = async () => { const t = b.textContent, n = $('svNote'); try { b.disabled = true; if(b.dataset.s === 'all'){ n.textContent = '保存しています…'; for(const [w, h] of [['o', 'pdf'], ['o', 'dxf'], ['k', 'pdf'], ['k', 'dxf']]){ await save(w, h); await new Promise(r => setTimeout(r, 350)); } } else { n.textContent = '保存しています…'; await save(...b.dataset.s.split('-')); } n.textContent = `保存しました（${t}）`; } catch(e){ n.textContent = e.message; } finally { b.disabled = !(R && !R.err.length && OK); } });
 
-/* ---- 接続の設定・全部消す・見本 ---- */
-{ const c = LS.get('conn', {}); $('cUrl').value = GAS_URL || c.url || ''; $('cUrl').disabled = !!GAS_URL; $('cPass').value = c.pass || ''; if(!connected()) $('conn').open = false; }
-for(const id of ['cUrl', 'cPass']) $(id).addEventListener('input', () => LS.set('conn', {url: $('cUrl').value.trim(), pass: $('cPass').value.trim()}));
-$('cTest').onclick = async () => { const e = $('cMsg'); e.textContent = '試しています…'; e.className = 'go'; try { await callGas({type: 'check'}, 30); e.textContent = 'つながりました。図面を入れると読み取ります。'; e.className = 'ok'; $('reread').hidden = !CV; } catch(x){ e.textContent = x.message; e.className = 'ng'; } };
-$('clear').onclick = () => { const b = $('clear'); if(b.dataset.a !== '1'){ b.dataset.a = '1'; b.textContent = 'もう一度押すと消します'; setTimeout(() => { b.dataset.a = ''; b.textContent = '全部消す'; }, 3000); return; } b.dataset.a = ''; b.textContent = '全部消す'; busy++; D = BLANK(); READ.clear(); NOTE = []; OK = false; TAB = 0; DOC = CV = null; $('zvIn').textContent = ''; PZ.clear(); $('drop').hidden = false; $('zbar').hidden = true; stat(''); fill(); keep(); draw(); };
+/* ---- 全部消す・見本 ---- */
+$('clear').onclick = () => { const b = $('clear'); if(b.dataset.a !== '1'){ b.dataset.a = '1'; b.textContent = 'もう一度押すと消します'; setTimeout(() => { b.dataset.a = ''; b.textContent = '全部消す'; }, 3000); return; } b.dataset.a = ''; b.textContent = '全部消す'; busy++; drawn++; reading = false; D = BLANK(); READ.clear(); NOTE = []; OK = false; TAB = 0; DOC = CV = null; $('zvIn').textContent = ''; PZ.clear(); $('drop').hidden = false; $('zbar').hidden = true; stat(''); fill(); keep(); draw(); };
 $('sample').onclick = () => { D = {...BLANK(), src: '見本', seiban: '見本', hinmei: '角タンク（見本）', mat: 'SUS304', jis: 'JIS G 4304', W: '2000', D: '2000', H: '1500', ts: '4', tl: '4', tb: '6', wF: '675,650,675', wL: '675,650,675', noz: [{name: 'N-1', size: '40A', face: 'R', x: '350', z: '150', zf: '下'}, {name: 'N-2', size: '80A', face: 'F', x: '1000', z: '150', zf: '上'}]}; READ.clear(); NOTE = []; OK = false; TAB = 1; fill(); keep(); draw(); };
 
 fill(); stdFill(); drawNow();
